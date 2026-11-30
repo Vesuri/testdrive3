@@ -2,13 +2,15 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
 	@echo 'make dos-disks      extract the three 360 KB images into tmp/dos/disks and verify them'
 	@echo 'make inspect        inventory the disks without running them (tmp/dos/inspect); INSPECT PASS'
 	@echo 'make test-inspect   planted defects against the unpack, census and FAT12 checks'
+	@echo 'make dos-install    install and configure with INSTALL.EXE and SETUP.EXE, scripted; INSTALL PASS'
+	@echo 'make dos-play       play the configured game in a DOSBox-X window (fresh copy; CYCLES=fixed 25000)'
 	@echo 'make check          verify the inputs, the shared toolchain and the pinned reference DOSBox-X'
 
 verify-input:
@@ -22,6 +24,15 @@ inspect: dos-disks
 
 test-inspect: inspect
 	@$(ENV) nice -n 10 python3 tools/test_inspect.py
+
+dos-install: inspect
+	@$(ENV) python3 tools/dos_install.py
+
+CYCLES ?= fixed 25000
+dos-play:
+	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
+	@$(ENV) python3 tools/dosref_run.py play --window --cycles '$(CYCLES)' --c tmp/dos/configured \
+		--exec 'c:' --exec 'cd \td3' --exec 'loadfix -a td3'
 
 check: verify-input
 	@$(ENV) m68k-amiga-elf-gcc --version | head -1

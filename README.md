@@ -1,13 +1,14 @@
 # Test Drive 3
 
 An Amiga port of Test Drive III: The Passion (Accolade, 1990), from the DOS release. The
-owner's floppy images are pinned, extracted and inventoried without running them. Nothing
-has been installed or run, and there is no port code yet.
+owner's floppy images are pinned, extracted and inventoried without running them, and the
+game is installed and configured by its own installer under the shared reference DOSBox-X.
+There is no port code yet.
 
 ## Inputs
 
 AmigaXDev's `make setup` supplies the shared tools (`~/.local/share/amiga/env.sh`),
-including 7zz and DOSBox-X. Supply the original yourself, read-only, at the path below.
+including 7zz and the scripted reference DOSBox-X (`$AMIGA_DOSBOX_X`). Supply the original yourself, read-only, at the path below.
 Git ignores it; `manifest/originals.sha256` pins its SHA-256.
 
 | Path | What |
@@ -21,6 +22,8 @@ make verify-input   # the archive against manifest/originals.sha256
 make dos-disks      # disk1-3.img into tmp/dos/disks, checked; prints DISKS PASS
 make inspect        # the disks' files, headers, unpacked executables and census; INSPECT PASS
 make test-inspect   # planted defects against the inspect checks; INSPECT SABOTAGE PASS
+make dos-install    # INSTALL.EXE and SETUP.EXE, scripted, twice; prints INSTALL PASS
+make dos-play       # the configured game in a DOSBox-X window, on a fresh copy
 make check          # the inputs, the m68k toolchain, amigaxdev, dosbox-x and 7zz
 ```
 

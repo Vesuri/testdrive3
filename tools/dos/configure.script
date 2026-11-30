@@ -1,0 +1,15 @@
+# SETUP.EXE in C:\TD3 with the owner's choices (docs/design.md): A = VGA/MCGA 256 colours,
+# E = Ad Lib or Sound Blaster.
+text to continue
+key c
+text Select Video System
+key a
+text Select Audio Type
+key e
+text VGA/MCGA (320 x 200), 256 colors
+text Ad Lib or Sound Blaster
+text Press Y or N
+key y
+text Setup is complete.
+text C:\TD3>
+done

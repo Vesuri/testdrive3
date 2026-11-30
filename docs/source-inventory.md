@@ -66,6 +66,30 @@ executables link the Microsoft C run-time library (copyright 1988, MEASURED stri
   analog, with a joystick calibration prompt, and asks for 556K free (VGA, Tandy) or 526K
   (EGA) (MEASURED strings).
 
+## The installed and configured tree
+
+`make dos-install` (`tools/dos_install.py`) runs `INSTALL.EXE` and `SETUP.EXE` on the shared
+reference DOSBox-X from a union A: of the disks' files and an empty C: holding only
+DOSBox-X's `COMMAND.COM` (MEASURED):
+
+- `INSTALL.EXE` proposes drive C, directory `\TD3`; with every disk's files on A: it asks for
+  no disk and copies 19 files to `C:\TD3`: every disk file but itself, byte-identical to the
+  disks (MEASURED; `manifest/dos-installed.sha256`). Two independent installs are identical.
+- `SETUP.EXE` asks video (A–C) then audio (A–E) and confirms; A and E (the owner's choice)
+  write a 6-byte `TD3.CFG`, `00 00 04 00 00 00`, and change nothing else (MEASURED;
+  `manifest/dos-configured.sha256`). The bytes read as video index 0 and audio index 4 in
+  menu order (INFERRED).
+- The EXEPACK stubs run as on a PC in this build and print `Packed file is corrupt` when
+  loaded below 64 KiB with A20 on (MEASURED: the install without `loadfix` is the negative
+  control). `loadfix -a` fills the low 64 KiB only; a full `loadfix` (64K) leaves 544K free
+  and `TD3.EXE` then stops with its `Not enough RAM` message (MEASURED). The DOSBox-X machine
+  gives 608K free conventional memory, DOS high, 80K UMB, 15 MB EMS and XMS (MEASURED, `mem`).
+- With A: lacking disk 3's files the installer waits for the MASTER PLAY DISK (MEASURED: the
+  second negative control).
+- `TD3.EXE` is in mode 13h by 1.5 s and shows its title screen at 9.5 s of emulated time at
+  fixed 25,000 cycles (MEASURED, headless, VGA dump); `make dos-play` opens it in a window on
+  a fresh copy.
+
 ## Data files
 
 `DATAA.DAT`, `DATAB.DAT` and `DATAC.DAT` hold no names; the member names (`*.LZ` images,
@@ -126,6 +150,6 @@ transfers and far transfers whose segment field is a relocated word:
 
 ## Not yet known
 
-The installed tree and `td3.cfg` (open work: the scripted install), how the game paces itself
+How the game paces itself
 and whether it calibrates to CPU speed, its memory and EMS/XMS use, the copy protection, the
 `.DAT` container and `.LZ` formats, and the code behind the unresolved indirect transfers.

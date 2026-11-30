@@ -1,0 +1,6 @@
+# INSTALL.EXE from the union A: (tools/dos_install.py). It proposes drive C, directory \TD3.
+text Is this correct ?
+key y
+text INSTALLATION COMPLETE
+text C:\TD3>
+done

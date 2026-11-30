@@ -4,7 +4,9 @@ Amiga port of Test Drive III: The Passion, from the owner's three-floppy DOS rel
 Current state: the owner's archive and its three 360 KB floppy images are pinned and
 extracted (`make dos-disks`) and inventoried without running anything (`make inspect`:
 three EXEPACK executables, independently unpacked, 8086-only in the statically reached
-code; `docs/source-inventory.md`). Nothing has been installed or run. The approach, the donor port, the target and the other owner decisions are open
+code; `docs/source-inventory.md`), and installed and configured by its own installer on the
+shared reference DOSBox-X (`make dos-install`; `make dos-play` opens a window). Nothing has
+been traced or measured yet. The approach, the donor port, the target and the other owner decisions are open
 (`docs/design.md`). Read `docs/open-work.md` first.
 
 ## Rules
