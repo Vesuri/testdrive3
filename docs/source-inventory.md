@@ -148,6 +148,25 @@ transfers and far transfers whose segment field is a relocated word:
   wait (DERIVED). 127 `in`/`out dx` sites reach the VGA, sound and joystick ports (to be
   mapped in P2).
 
+## Pacing (first look)
+
+- `TD3.EXE` installs its own IRQ0 handler (0C15:10E6, via INT 21h AX=2508h at 0C15:10B2) and
+  sets PIT channel 0 to divisor 2000h, 145.6 Hz; it restores divisor 0 on exit (0C15:10CD)
+  (MEASURED, static). Each tick calls the sound code (1AA1:03DA), increments the word at
+  DGROUP:00A0 and chains to the BIOS handler every eighth tick, keeping 18.2 Hz there
+  (MEASURED, static).
+- The game code reads that counter: once per pass of a loop at 078C:008A it stores the
+  ticks elapsed since the previous pass (byte DGROUP:B6C2); a loop at 078C:031D does not go
+  on before 5 ticks (34 ms, a cap near 29 frames a second); 01EE:0202 and 0C15:094F wait
+  for the next tick; 0C15:066F times the joystick read against it (DERIVED, static). Which
+  loop drives the car, and what the elapsed count feeds, needs the trace (open work 1).
+- The owner observed in `make dos-play` that the music keeps its speed at any cycle setting
+  while the game runs far too fast even at fixed 6,000 cycles, the simulation advancing
+  with the rendered frames (MEASURED by the owner, 2026-11-30). A per-frame physics step
+  under a 29 Hz cap, tuned on PCs that drew far fewer frames, would explain it (INFERRED).
+  A frame limiter or a fixed simulation rate in the port changes behaviour and is an owner
+  decision (shared `playbooks/fixed-time-simulation.md`).
+
 ## Not yet known
 
 How the game paces itself

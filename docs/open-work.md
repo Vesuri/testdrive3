@@ -12,7 +12,9 @@ decisions. Later phases are added from the donor's `docs/phases.md` in item 1.
    With the installed game: the frame-limiter probe on the heaviest scene the first minutes
    of driving reach (shared playbook §2, "Price the target"), the game's pacing and any
    CPU-speed calibration, the video modes, sound and input devices, memory, EMS and XMS
-   use, and copy protection. Put the approach, donor and commit, CPU, chipset, memory,
+   use, and copy protection. Pacing has a first static look (source inventory, "Pacing"):
+   trace which loop drives the car, whether its 5-tick wait at 078C:031D binds, and what the
+   elapsed-tick byte feeds; then put a frame-limiter row to the owner. Put the approach, donor and commit, CPU, chipset, memory,
    sound, input, copy-protection, IRQ0-delivery and early-release rows to the owner with
    this evidence and the census (source inventory).
    Acceptance: the owner's choices are in `docs/design.md`. Then P0 lands as one commit:
