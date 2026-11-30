@@ -7,17 +7,29 @@ In playbook order (shared `docs/playbooks/new-port-playbook.md`). The archive an
 owner the evidence for theirs. Later phases are added from the donor's `docs/phases.md` in
 item 3.
 
-1. Build the scripted reference DOSBox-X (shared `reference/dos-reference.md`, "The emulator
-   build" and "The patch set").
-   Copy the build script, tree check and generic patches from the sibling whose copy is
-   newest (UW's or Comanche's, both from X-Wing's; compare them and X-Wing's HEAD) at a
-   pinned commit, renamed to `TD3_`; build under `~/.local/src/`. Pin DOSBox-X by commit in
-   `manifest/references.tsv`. Take the run driver with the Sound Blaster left working
-   (no `-silent`, no `mixer nosound`), the relative C: mount and CPU-time bounds.
-   The owner has asked an AmigaXDev session to provide a built binary for every project
-   (2026-11-30): wait for it and check it against this item before building here.
-   Acceptance: `make dos-emulator` builds it; the tree check passes before every run and
-   fails on a planted edit to a patched source file and on a stale binary.
+1. The reference emulator and the run driver (shared `reference/dos-reference.md`, "The
+   emulator build", "The patch set", "The machine" and "Runs").
+   The emulator is AmigaXDev's shared scripted DOSBox-X, `$AMIGA_DOSBOX_X`, at the AmigaXDev
+   commit in `manifest/references.tsv`, with its base commit and series digest pinned in
+   `manifest/dosbox-x.tsv`; `tools/dosbox_x_check.sh` (in `make check`) checks the installed
+   build and the pins before every reference run. Copy no sibling's build script, tree check
+   or patches. Settings are the shared `DOSREF_` ones; `DOSREF_TRACE=1` needs `DOSREF_ROOT`
+   and `DOSREF_DATE`. Game-specific patches, if any are needed later, go in `tools/patches/`
+   with an `ORDER`, built with `"$AMIGA_DOSBOX_X_BUILD" --patches tools/patches
+   ~/.local/src/td3-dosbox-x` and checked before each run with `python3 -m
+   amigaxdev.dos.dosbox_x verify ~/.local/src/td3-dosbox-x --patches tools/patches`; only
+   then is a `make dos-emulator` target needed.
+   Remaining: the run code in `tools/` (no shared run driver yet, AmigaXDev open work 1): a
+   fresh run directory, C: mounted by a relative path, the mixer kept running
+   (`SDL_AUDIODRIVER=dummy`, no `-silent`, no `mixer nosound`), the PID recorded and stopped
+   through `fsuae_kill_recorded`, CPU-time limits and emulated-time limits.
+   All three executables are EXEPACK: DOSBox-X unpacks it itself by default (the trace arms at
+   the unpacked entry and maps the unpacked image); with `dos exepack=none` the stub runs as on
+   a PC and the trace arms at the stub (`DOSREF_IMAGE_BYTES=165744` for `TD3.EXE`). Choose one
+   in P1 before the first reference and record it in `docs/design.md`.
+   Acceptance: `make check` runs the installed-build check and fails on a changed series or
+   base pin (done); the run driver's limits and stop end a planted endless run with its
+   named exit status.
 2. Install and configure the game with its original installer, or copy it as the release
    documents if it has none.
    Script it on emulated time and screen state (shared `reference/dos-reference.md`,
