@@ -1,0 +1,7 @@
+project	commit	role
+AmigaXDev	05eecdf47620cae9fc430abaafc9f93756fbe857	setup conventions, the shared port playbook, the DOS reference, DOS runtime and x86 real-mode references, the AMIGA_JOBS rule
+Secret Weapons of Luftwaffe	b6fbf1770a7ca0db9287c7cf200f203669d6767c	lessons read for docs/port-plan.md; no code copied
+Wing Commander 2	4d57c7553acb0200cb3d3986e48c9dc85cd52f89	lessons read for docs/port-plan.md; no code copied
+X-Wing	ed523bf56482538d459990702e794d6be3c46376	setup layout and lessons read for docs/port-plan.md; no code copied
+Ultima Underworld	a85526386953d2e9514d302cdaa3b2b099a57e51	lessons read for docs/port-plan.md (committed state only); no code copied
+Comanche	ac74aca33313d720f3ad52cd2346ef634f128949	setup scaffold files copied from its setup commit 441e86b; lessons read for docs/port-plan.md (committed state only)
