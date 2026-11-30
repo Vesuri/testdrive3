@@ -53,6 +53,9 @@ tools/ghidra-proj/
 *.[cC][fF][gG]
 *.[sS][aA][vV]
 *.[nN][0-9][0-9]
+*.[lL][sS][tT]
+*.[pP][oO][bB]
+*.[lL][zZ]
 # Captures and build products
 *.png
 *.ppm

@@ -57,12 +57,13 @@ Per game and per scene; DERIVED here at best until re-measured on this game.
 | SWOTL | 240 ms goal on a 14 MHz 286 | 290–300 ms a frame on a 68020 |
 
 A 1990 game written for 8–12 MHz PCs is plausibly lighter than these (INFERRED); the
-probe of open work 4 decides.
+probe of open work 3 decides.
 
 ## Settle these about this game first
 
 Answer them from the files and the reference, with evidence classes, before copying
-anything (open work 1–4).
+anything. The inventory (`make inspect`, [source inventory](source-inventory.md)) has
+answered media, packer and the static census; open work 1–3 answers the rest.
 
 - **Media.** The disks are 360 KB 5.25" images, not the 1.44 MB the siblings' FAT12 readers
   were tested on: check the readers' geometry assumptions (40 tracks, 9 sectors, 2 sectors

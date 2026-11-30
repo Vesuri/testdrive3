@@ -1,9 +1,10 @@
 # Test Drive 3
 
 Amiga port of Test Drive III: The Passion, from the owner's three-floppy DOS release.
-Current state: project setup only. The owner's archive and its three 360 KB floppy images
-are pinned and extracted (`make dos-disks`); nothing has been installed, run or analysed.
-The approach, the donor port, the target and the other owner decisions are open
+Current state: the owner's archive and its three 360 KB floppy images are pinned and
+extracted (`make dos-disks`) and inventoried without running anything (`make inspect`:
+three EXEPACK executables, independently unpacked, 8086-only in the statically reached
+code; `docs/source-inventory.md`). Nothing has been installed or run. The approach, the donor port, the target and the other owner decisions are open
 (`docs/design.md`). Read `docs/open-work.md` first.
 
 ## Rules

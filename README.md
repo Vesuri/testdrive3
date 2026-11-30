@@ -1,8 +1,8 @@
 # Test Drive 3
 
-An Amiga port of Test Drive III: The Passion (Accolade, 1990), from the DOS release. Only
-the project setup exists: the owner's floppy images are pinned and extracted. Nothing has
-been installed, run or analysed, and there is no port code yet.
+An Amiga port of Test Drive III: The Passion (Accolade, 1990), from the DOS release. The
+owner's floppy images are pinned, extracted and inventoried without running them. Nothing
+has been installed or run, and there is no port code yet.
 
 ## Inputs
 
@@ -19,6 +19,8 @@ Git ignores it; `manifest/originals.sha256` pins its SHA-256.
 ```sh
 make verify-input   # the archive against manifest/originals.sha256
 make dos-disks      # disk1-3.img into tmp/dos/disks, checked; prints DISKS PASS
+make inspect        # the disks' files, headers, unpacked executables and census; INSPECT PASS
+make test-inspect   # planted defects against the inspect checks; INSPECT SABOTAGE PASS
 make check          # the inputs, the m68k toolchain, amigaxdev, dosbox-x and 7zz
 ```
 
