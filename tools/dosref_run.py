@@ -11,7 +11,8 @@ only, wall time.
 
 Exit status: 0 the script logged DONE; 2 no DONE (emulated time limit, or the emulator
 exited); 4 emulator failure (a script FAIL, CPU limit, host deadline). 3 is reserved for a
-guest fault (INT 0 or INT 6), which needs the trace and is not detected yet.
+guest fault (INT 0 or INT 6), which needs the trace and is not detected yet. An interactive
+window without a script returns 0 when closed normally and 4 otherwise.
 tools/dosbox_x_check.sh runs first and must pass.
 """
 from __future__ import annotations
@@ -140,6 +141,9 @@ def run(name, c_from=None, a_from=None, autoexec=(), script=None, time_limit_ms=
             print(f'RUN {name}: HOST DEADLINE ({wall_seconds} s wall)', file=sys.stderr)
             return 4, rd
     pidfile.unlink(missing_ok=True)
+    if window and not script:
+        # An interactive window has no DONE to wait for: closing it is the normal end.
+        return (0 if rc == 0 else 4), rd
     slog = (rd / 'script.log').read_text() if (rd / 'script.log').exists() else ''
     if rc == -signal.SIGXCPU or rc == -signal.SIGKILL:
         print(f'RUN {name}: CPU LIMIT ({cpu_seconds} s) or killed, status {rc}', file=sys.stderr)
