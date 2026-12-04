@@ -12,7 +12,18 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    With the installed game: the frame-limiter probe on the heaviest scene the first minutes
    of driving reach (shared playbook §2, "Price the target"), the game's pacing and any
    CPU-speed calibration, the video modes, sound and input devices, memory, EMS and XMS
-   use, and copy protection (a code wheel; a wrong answer allows two minutes of driving).
+   use, and copy protection (a code wheel; a wrong answer allows two minutes of driving;
+   the owner's decision is a complete bypass, design "Copy protection"). For the bypass:
+   find the question routine, the answer comparison and every flag or value it leaves;
+   find every reader of those in the static map and the traces (the two-minute limit and
+   anything else); look for further checks elsewhere: the `A:PLAYDISK.DAT` read and its
+   `MASTER PLAY DISK` contents, reads of the program's own code or data bytes (checksums),
+   later or delayed questions, and anything that depends on the answer screen having run.
+   Derive the right answer from the comparison so the reference can answer by script, then
+   compare traces of right and wrong answers: every divergence must be explained.
+   Acceptance for the bypass, later: with no question shown or any answer accepted, the
+   port matches the reference's right-answer run, including drives past two minutes and a
+   whole course.
    Pacing is traced (`make pace`, source inventory "Pacing"): the 29.1 Hz cap binds at
    25,000 cycles and the race clock advances 0.2 s a pass; put a frame-limiter row to the
    owner with this (decided: the port limits it, design "Frame rate"); trace what the
