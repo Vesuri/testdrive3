@@ -34,9 +34,10 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    generator steps in the wait. Put the approach, donor and commit, CPU, chipset, memory,
    sound, input, copy-protection, IRQ0-delivery and early-release rows to the owner with
    this evidence and the census (source inventory). The approach is set: the shared
-   AmigaXDev translator and runtime ([design](design.md)); send AmigaXDev the device and
-   interface facts as they are measured (ports, video registers, sound, PIT, input, EMS/XMS,
-   DOS and BIOS calls, code writes), since they set what the shared runtime covers first.
+   AmigaXDev translator and runtime ([design](design.md)); send AmigaXDev only the measured
+   facts that would change a shared module or its options (a device, service or code-write
+   form the shared runtime or translator does not yet cover); game-specific values (cycle
+   count, cap, wait site, tick variable) stay here, in `src/port/port_config.h` and the hooks.
    Acceptance: the owner's choices are in `docs/design.md`. Then P0 lands as one commit:
    the shared translator's rules and phase gates into `AGENTS.md` and `docs/phases.md` from
    AmigaXDev, `docs/port-plan.md` rewritten from draft to the plan.

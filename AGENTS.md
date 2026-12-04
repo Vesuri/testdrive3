@@ -65,7 +65,8 @@ runtime (real-mode path); the target and the other owner decisions are open (`do
 
 The translator and runtime are AmigaXDev's: never copy them from a sibling port and never
 edit the vendored copies here; report a shared doc or tool that is wrong or missing to
-AmigaXDev instead of working around it. The shared translator's rules and phase gates are
+AmigaXDev instead of working around it. Send AmigaXDev only facts that would change a shared
+module or its options; this game's values go in `src/port/port_config.h` and its hooks. The shared translator's rules and phase gates are
 copied into this file and `docs/phases.md` in P0 (open work).
 
 ## Validation scope
