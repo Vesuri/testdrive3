@@ -13,12 +13,12 @@ JOY PASS needs, in every run, the route's DONE, DS:0092 = 1, the calibration's r
 in joystick.csv, the steering bits of DS:9431 (8 right, 4 left) as the run's position gives
 them, and every sample's fate to follow the game's rule: a tick between its save of the tick
 count (0C7BF) and its compare (0C80F) drops it, by probes ordered against the IRQ0 handler.
-joystick.csv's `irq` column (AmigaXDev bcd9da8) must agree inside the read; the ticks at the
-window's two edges, which the column cannot place on either side (the write row's gap holds
-the save, a split-off button read's gap holds the compare), are counted. The centred stick
+joystick.csv's `irq` and `irq_at` columns (AmigaXDev d65d3eb) must predict exactly the same
+drops: a tick on a row inside the read, or on the write row or a split-off button read with
+`irq_at` from the write (0C7C3) to the compare (0C80F). The centred stick
 steers right: the first calibration averages its centre sample with DS:00C2, still 0 (source
 inventory "Devices and services"). --plant also checks that a wrong expected state and a
-moved tick each fail, and runs a route without Ctrl-J (DS:0092 stays 0) and one without the
+moved tick each fail, and so does joystick.csv read without its `irq` column, and runs a route without Ctrl-J (DS:0092 stays 0) and one without the
 button press (the calibration never ends), which must each fail.
 """
 from __future__ import annotations
@@ -35,7 +35,7 @@ TEMPLATE = ROOT / 'tools/dos/drive.script'
 DGROUP = 0x2C12
 PASS = 'TD3.EXE+0794A'
 CALIB = 'TD3.EXE+01BAB'
-PROBES = {'read': 0x0C7B2, 'save': 0x0C7BF, 'out': 0x0C7C3, 'cmp': 0x0C80F, 'stored': 0x0C815,
+PROBES = {'read': 0x0C7B2, 'save': 0x0C7BF, 'cmp': 0x0C80F, 'stored': 0x0C815,
           'irq0': 0x0D236}
 SWEEP = ['jx-1000', 'jy-1000', 'jx+1000', 'jy+1000', 'jx+0', 'jy+0']
 RANGE = {0xBC: 6, 0xBE: 86, 0xC0: 344}            # MEASURED at fixed 1,800 cycles
@@ -97,64 +97,76 @@ def check(status: int, rd: Path, held: str, want=None):
     return len(reads)
 
 
-def drops(rd: Path, held: str, move=False):
-    """Each read call's kept sample against the IRQ0s around it.
+WINDOW = (0x0C7C3, 0x0C80F)        # a tick taken before one of these counts: after the save, by the compare
+
+
+def drops(rd: Path, held: str, move=False, blind=False):
+    """Each read call's kept sample: the probes' order against the joystick.csv prediction.
 
     The probes order every IRQ0 against the game's save of the tick count (0C7BF), its write
     (0C7C3) and its compare (0C80F): a tick between the save and the compare drops the
-    sample. joystick.csv's `irq` column names the ticks taken before each run of accesses; a
-    tick on a row inside the read is in the window, while one on the write row (the gap since
-    the previous call) or on a button read split off the read's last run (the gap holds the
-    compare) can fall on either side of the window's edge.
+    sample. joystick.csv's `irq` column names the ticks taken before each run of accesses and
+    `irq_at` the instruction the last of them was taken before (AmigaXDev d65d3eb): a tick on
+    a row inside the read is in the window; on the write row (the gap since the previous call)
+    or on a button read split off the last run, it is in the window if `irq_at` is.
     """
     calls, cur = [], None
     for line in (rd / 'trace/probe.csv').read_text().splitlines()[1:]:
         name = line.split(',')[1]
         if name == 'read':
-            cur = dict(state=None, early=False, inside=False, kept=False)
+            cur = dict(state=None, window=False, kept=False)
             calls.append(cur)
         elif cur is None:
             continue
-        elif name in ('save', 'out', 'cmp'):
-            cur['state'] = {'save': 'saved', 'out': 'reading', 'cmp': None}[name]
-        elif name == 'irq0' and cur['state'] == 'saved':
-            cur['early'] = True
-        elif name == 'irq0' and cur['state'] == 'reading':
-            cur['inside'] = True
+        elif name in ('save', 'cmp'):
+            cur['state'] = 'open' if name == 'save' else None
+        elif name == 'irq0' and cur['state'] == 'open':
+            cur['window'] = True
         elif name == 'stored':
             cur['kept'] = True
     rows = []
     for line in (rd / 'trace/joystick.csv').read_text().splitlines()[1:]:
         f = line.split(',')
-        tick = any(v.split('x')[0] == '08' for v in f[5].split(';'))
+        vectors = [v.split('x')[0] for v in f[5].split(';')] if f[5] else []
+        at = int(f[6].split('+')[1], 16) if f[6].startswith('TD3.EXE+') else None
+        row = dict(value=int(f[3]), repeat=int(f[4]), tick='08' in vectors and not blind,
+                   last08=bool(vectors) and vectors[-1] == '08', at=at)
         if f[1] == '1':
-            rows.append(dict(write=tick, runs=[]))
+            rows.append(dict(write=row, runs=[]))
         elif rows:
-            rows[-1]['runs'].append((int(f[3]), int(f[4]), tick))
+            rows[-1]['runs'].append(row)
     if move:
-        k = next(i for i, c in enumerate(calls) if not (c['early'] or c['inside']))
-        calls[k]['inside'] = True
+        k = next(i for i, c in enumerate(calls) if not c['window'])
+        calls[k]['window'] = True
     if len(calls) != len(rows):
         raise Fail(f'JOY / {held}: {len(calls)} READ CALLS PROBED, {len(rows)} IN joystick.csv')
-    edge = dict(start=0, end_dropped=0, end_kept=0)
+
+    def edge(row, where):
+        if not row['tick']:
+            return False
+        if row['at'] is None:
+            raise Fail(f'{where}: AN IRQ0 AT AN EDGE THAT irq_at DOES NOT PLACE')
+        inside = WINDOW[0] <= row['at'] <= WINDOW[1]
+        if inside and not row['last08']:
+            # irq_at places only the last interrupt; an IRQ0 before it may be in the window too
+            raise Fail(f'{where}: ANOTHER INTERRUPT AFTER THE IRQ0 IN THE WINDOW: UNPLACED')
+        return inside        # outside: every listed IRQ0 came before the last interrupt
+    edges = 0
     for k, (c, r) in enumerate(zip(calls, rows)):
         where = f'JOY / {held}: READ CALL {k + 1}'
-        if c['kept'] == (c['early'] or c['inside']):
+        if c['kept'] == c['window']:
             raise Fail(f'{where} {"KEPT" if c["kept"] else "DROPPED"} ITS SAMPLE '
                        f'{"WITH" if c["kept"] else "WITHOUT"} AN IRQ0 BETWEEN THE SAVE AND THE COMPARE')
         runs = r['runs']
-        split = len(runs) > 1 and runs[-1][1] == 1 and runs[-1][0] == runs[-2][0] and runs[-1][2]
-        mid = any(tk for _, _, tk in (runs[:-1] if split else runs))
-        if c['early'] and not r['write']:
-            raise Fail(f'{where}: AN IRQ0 AFTER THE SAVE, NONE ON THE WRITE ROW')
-        if mid and not c['inside']:
-            raise Fail(f'{where}: joystick.csv HAS AN IRQ0 IN THE READ, THE PROBES DO NOT')
-        if c['inside'] and not (mid or split):
-            raise Fail(f'{where}: AN IRQ0 IN THE READ THAT joystick.csv DOES NOT SHOW')
-        edge['start'] += c['early']
-        if split and not mid:
-            edge['end_dropped' if c['inside'] else 'end_kept'] += 1
-    return len(calls), sum(not c['kept'] for c in calls), edge
+        split = (len(runs) > 1 and runs[-1]['repeat'] == 1 and runs[-1]['value'] == runs[-2]['value']
+                 and runs[-1]['tick'])
+        inside = any(x['tick'] for x in (runs[:-1] if split else runs))
+        at_edge = edge(r['write'], where) or (split and edge(runs[-1], where))
+        if (inside or at_edge) != c['window']:
+            raise Fail(f'{where}: joystick.csv {"PUTS" if not c["window"] else "DOES NOT PUT"} '
+                       f'AN IRQ0 IN THE WINDOW, THE PROBES {"DO NOT" if not c["window"] else "DO"}')
+        edges += at_edge and not inside
+    return len(calls), sum(not c['kept'] for c in calls), edges
 
 
 def main():
@@ -167,17 +179,17 @@ def main():
     for held in HELD:
         status, rd = run(f'joy-{held}', a.cycles, answer, held)
         n = check(status, rd, held)
-        calls, dropped, edge = drops(rd, held)
+        calls, dropped, edges = drops(rd, held)
         done[held] = (status, rd)
         print(f'{held}: DS:00C2 {HELD[held][1]}, steering bits {HELD[held][2]:02X}; '
-              f'{n} gameport access runs; {dropped} of {calls} samples dropped by an IRQ0 in the '
-              f'window; at its edges, on the write row {edge["start"]} (dropped), on a split button '
-              f'read {edge["end_dropped"]} dropped and {edge["end_kept"]} kept')
+              f'{n} gameport access runs; {dropped} of {calls} samples dropped, each predicted by '
+              f'joystick.csv ({edges} by irq_at at the window edges)')
     if a.plant:
         status, rd = done['left']
         tries = {
             'a wrong expected state': lambda: check(status, rd, 'left', ('', 6, 0x08)),
             'a moved tick': lambda: drops(rd, 'left', move=True),
+            'joystick.csv read without its irq column': lambda: drops(rd, 'left', blind=True),
             'a route without Ctrl-J': lambda: check(
                 *run('joy-plant-off', a.cycles, answer, 'left', enable=False), 'left'),
             'a calibration without the button': lambda: check(
