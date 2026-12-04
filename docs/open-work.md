@@ -17,7 +17,9 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    25,000 cycles and the race clock advances 0.2 s a pass; put a frame-limiter row to the
    owner with this (decided: the port limits it, design "Frame rate"); trace what the
    (ticks + 17) step at 0A81:000A drives and measure the pass rate at which the game runs
-   at real-time speed, for the cap's rate. Put the approach, donor and commit, CPU, chipset, memory,
+   at real-time speed, for the cap's rate. Send AmigaXDev the measured rate and the wait
+   point (078C:031D's tick wait or the pass head 078C:008A) for the shared runtime's pass
+   limiter hook (AmigaXDev fe61254). Put the approach, donor and commit, CPU, chipset, memory,
    sound, input, copy-protection, IRQ0-delivery and early-release rows to the owner with
    this evidence and the census (source inventory). The approach is set: the shared
    AmigaXDev translator and runtime ([design](design.md)); send AmigaXDev the device and
