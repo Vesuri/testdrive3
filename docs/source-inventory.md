@@ -161,12 +161,14 @@ transfers and far transfers whose segment field is a relocated word:
 
   | Cycles | Passes a second | Ticks per pass |
   |---|---:|---|
-  | fixed 25000 | 29.13 | 5 on all 822 |
-  | fixed 6000 | 15.63 | 8–15 (8 on 269 of 633) |
+  | fixed 25000 | 26.89 | 5 on 929 of 1,105, 6–9 on 175, one pause of 239 |
+  | fixed 6000 | 15.31 | 8–15 (8 on 252 of 619) |
 
-  At 25,000 cycles the 5-tick cap binds and the game runs at its ceiling, 145.6/5 = 29.1
-  passes a second; at 6,000 a pass takes longer than the cap. Both runs are deterministic
-  (the 6,000-cycle numbers repeat exactly).
+  At 25,000 cycles the 5-tick cap binds on most passes, 145.6/5 = 29.1 a second, and the
+  heavier scenery later in the drive takes 6–9 ticks; at 6,000 every pass takes longer than
+  the cap. The route answers the code wheel right, so the drive is not cut at two race-clock
+  minutes (with a wrong answer the first 28 s gave 29.13 and 15.63, all capped at 25,000).
+  The runs are deterministic (repeated runs give the same numbers).
 - The only executed reader of DGROUP:B6C2 is 0A81:000A, which multiplies (ticks + 17) by the
   word DGROUP:121E and by 7 before a chain of long-arithmetic calls (MEASURED: the executed
   bitmap; what the product drives is not yet known). A step of (ticks + 17) grows only from
@@ -210,13 +212,17 @@ segment:offset form where it helps (MEASURED unless marked).
   |---|---|---|
   | 0000D | write 0 | start-up |
   | 00182 | write 1 | right answer |
-  | 055B4 | write 0 | leaving the selection screen at 01EE:3636 with a different DS:0AFE selection (it calls 01EE:2736 first): the question is asked again |
+  | 055B4 | write 0 | leaving the course selection (01EE:3636) with a different course in DS:0AFE (it calls 01EE:2736 first): the question is asked again for the new course |
   | 03DA9 | read | the question routine returns at once when set |
   | 07BBD | read | in the driving loop, before the 5-tick wait: unset and DS:B6C0 = 2 (two race-clock minutes, 5.8 times faster than real time at the cap) ends the drive (message 1Fh through 0:1774, DS:008A = 3) |
   | 0027B | read | four 1Bh-byte records at DS:E7BC get 5 when set and 1 when not: lives (INFERRED from the right-answer run's "This is your last life...") |
-  | 00621, 00673 | read | when unset, the call 01EE:1D22 is skipped and DS:09D6/09D8 are cleared after a drive (result keeping; not yet named) |
-  | 00206, 00758, 00799 | read | state-machine branches (DS:0086 states 2, 4, 5; DS:09C1) |
-  | 086F6, 088AC, 0969D | read | with DS:0B05 set and DS:09C0 clear, features run only when set (not yet named) |
+  | 00621, 00673 | read | after a drive: when set (and DS:0B06 ≠ DS:0B07) the state's music through 01EE:1D22; when unset, the 24-bit total at DS:09D6/09D8 is cleared, so nothing carries over (INFERRED) |
+  | 00206 | read | leaving the main select screen to drive: unset goes to state 2 (the question), set to state 5 (the drive) |
+  | 00758, 00799 | read | after a drive: set goes on to the next leg (DS:09C1 counts legs against DS:0B04) or starts again at leg 1; unset returns to the main select screen (state 4) (INFERRED) |
+  | 086F6, 088AC, 0969D | read | with DS:0B05 set and DS:09C0 clear, the opponent car (DS:CE4C/CE52 chosen from DS:0B02 and DS:0AFA) runs only when set (INFERRED) |
+
+  The top-level state machine (DS:0086 at 00150): 1 the introduction, 2 the question, 4 the
+  main select screen, 5 the drive, 6 back to 4 (DERIVED).
 
 - **Read watch** (shared `DOSREF_READ_WATCH` on DS:0088–0089, `DOSREF_CODE_READS`; a
   right-answer and a wrong-answer route, each through the menu, the question and over two
@@ -227,9 +233,13 @@ segment:offset form where it helps (MEASURED unless marked).
   header: the reads are variables kept in code segments (the saved IRQ0 vector at
   0C15:1099 and others), not a checksum (MEASURED for these routes). No route opened
   `TD3.EXE` as a file.
+- **`PLAYDISK.DAT` is a catalogue, not a key-disk check:** a play disk's name (`MASTER PLAY
+  DISK`), car slots (CCERV, CDIAB, CMYTH, the rest `?????`), course slots (SCENE01, the rest
+  empty) and a few counts (MEASURED, the installed file). DS:0AFE indexes the course table at
+  DS:0A30 (`SCENETT`, Tom's Test Track, then the play disk's courses), which 01EE:3636 selects
+  (DERIVED).
 - **Not yet excluded:** checks on paths these routes did not reach (a finished course, other
-  play disks and cars, the selection at 01EE:3636), what the unnamed gated features are, and
-  what `PLAYDISK.DAT` holds. A right-answer and a wrong-answer run diverge from the first
+  courses and cars, the course selection), and the INFERRED names above. A right-answer and a wrong-answer run diverge from the first
   frame of the drive (different traffic), so an executed-code diff alone cannot separate the
   gated code from ordinary divergence; the read watch can.
 - The game wrote no file in either run; it tries `SCENE01.HI`, which does not exist yet.

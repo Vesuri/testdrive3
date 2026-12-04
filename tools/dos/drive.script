@@ -5,7 +5,7 @@ key enter
 delay 6000
 key enter
 delay 6000
-key 1 2 3 enter
+key @ANSWER@ enter
 delay 10000
 vga d00.vga
 key up up up
