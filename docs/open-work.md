@@ -6,7 +6,7 @@ three EXEPACK executables, 8086 in the statically reached code. The game is inst
 configured by its own INSTALL.EXE and SETUP.EXE on the shared reference DOSBox-X
 (`make dos-install`, `tools/dosref_run.py`) and plays in a window (`make dos-play`)
 ([source inventory](source-inventory.md)). Item 1 brings the owner the evidence for their
-decisions. Later phases are added from the donor's `docs/phases.md` in item 1.
+decisions. Later phases are added from AmigaXDev's phase gates in P0.
 
 1. Feasibility and the owner decisions.
    With the installed game: the frame-limiter probe on the heaviest scene the first minutes
@@ -16,13 +16,14 @@ decisions. Later phases are added from the donor's `docs/phases.md` in item 1.
    trace which loop drives the car, whether its 5-tick wait at 078C:031D binds, and what the
    elapsed-tick byte feeds; then put a frame-limiter row to the owner. Put the approach, donor and commit, CPU, chipset, memory,
    sound, input, copy-protection, IRQ0-delivery and early-release rows to the owner with
-   this evidence and the census (source inventory).
+   this evidence and the census (source inventory). The approach is set: the shared
+   AmigaXDev translator and runtime ([design](design.md)); send AmigaXDev the device and
+   interface facts as they are measured (ports, video registers, sound, PIT, input, EMS/XMS,
+   DOS and BIOS calls, code writes), since they set what the shared runtime covers first.
    Acceptance: the owner's choices are in `docs/design.md`. Then P0 lands as one commit:
-   the donor's translator rules into `AGENTS.md`, its `docs/phases.md` and
-   `docs/translator-design.md` copied with each decision marked kept or changed, the
-   donor pinned in `manifest/references.tsv`, `docs/upstream.md` started, and
-   `docs/port-plan.md` rewritten from draft to the plan.
-2. P1, the reference loop: the gate 1 exit in the donor's `docs/phases.md`.
+   the shared translator's rules and phase gates into `AGENTS.md` and `docs/phases.md` from
+   AmigaXDev, `docs/port-plan.md` rewritten from draft to the plan.
+2. P1, the reference loop: the gate 1 exit in `docs/phases.md`.
    Before the first reference: the EXEPACK row in [design](design.md) (the stubs run as on a
    PC in this build; trace from the stub with `DOSREF_IMAGE_BYTES=165744`, or another choice
    the owner makes), the fixed cycle count (after the calibration search of item 1), and the
@@ -32,7 +33,7 @@ decisions. Later phases are added from the donor's `docs/phases.md` in item 1.
    script if present) by guest state, with scene checks at each route's end, writes
    reproducible RAM, VRAM and DAC captures, and the entry dump agrees with the image
    rebuilt from the files and the loader model.
-3. P2, the static and live map: the gate 2 exit in the donor's `docs/phases.md`.
+3. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
    Acceptance (before the copy): the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped; static map and traces
    agree, no executed byte is unclassified, and the sync set is frozen with its

@@ -6,8 +6,8 @@ extracted (`make dos-disks`) and inventoried without running anything (`make ins
 three EXEPACK executables, independently unpacked, 8086-only in the statically reached
 code; `docs/source-inventory.md`), and installed and configured by its own installer on the
 shared reference DOSBox-X (`make dos-install`; `make dos-play` opens a window). Nothing has
-been traced or measured yet. The approach, the donor port, the target and the other owner decisions are open
-(`docs/design.md`). Read `docs/open-work.md` first.
+been traced or measured yet. The approach is the shared AmigaXDev x86 translator and DOS-port
+runtime (real-mode path); the target and the other owner decisions are open (`docs/design.md`). Read `docs/open-work.md` first.
 
 ## Rules
 
@@ -62,8 +62,10 @@ been traced or measured yet. The approach, the donor port, the target and the ot
 - Owner decisions live in `docs/design.md` and change only with owner authorization. Ask
   at genuine decision points; proceed on documented defaults otherwise.
 
-The donor's translator rules and phase gates are copied into this file and
-`docs/phases.md` in P0, once the owner has chosen the approach (open work).
+The translator and runtime are AmigaXDev's: never copy them from a sibling port and never
+edit the vendored copies here; report a shared doc or tool that is wrong or missing to
+AmigaXDev instead of working around it. The shared translator's rules and phase gates are
+copied into this file and `docs/phases.md` in P0 (open work).
 
 ## Validation scope
 

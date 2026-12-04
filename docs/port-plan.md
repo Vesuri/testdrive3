@@ -1,7 +1,9 @@
 # Port plan (draft)
 
-Nothing here is decided: the approach, the donor and the target are open owner decisions
-([design](design.md)). This page collects what the five earlier DOS→Amiga ports learned,
+The approach is decided: the shared AmigaXDev x86 translator and DOS-port runtime, with no
+sibling donor for either (owner, 2026-12-04, [design](design.md)); the target is open. The
+sibling rows below now guide tools outside the translator and runtime and what to tell
+AmigaXDev the shared parts need. This page collects what the five earlier DOS→Amiga ports learned,
 so the plan made after open work items 1–4 starts from their end state and not from their
 first attempts. Each fact names the project and document it comes from; re-read the source
 at the commit pinned in `manifest/references.tsv` before relying on a number. Facts about
