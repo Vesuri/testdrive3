@@ -385,8 +385,13 @@ marked). Image offsets of `TD3.EXE`.
   gameport routine, 0C15:0662 (image 0C7B2), writes 201h once and counts its reads until
   each axis bit drops, 8 a read, then shifts right by 3 (the count of reads); it
   runs with interrupts enabled (FLAGS 7202h at its first `in`) and keeps the new sample
-  (DS:00C2 x, DS:00CC y) only if the tick count DS:00A0 is unchanged across the read, so a
-  tick inside the read drops it: 131 of 659 samples on the route, in both repeats. 0C15:06D6
+  (DS:00C2 x, DS:00CC y) only if the tick count DS:00A0, saved at 0C7BF just before the
+  write, is unchanged at the compare at 0C80F, so a tick in that window drops it: 131 of 659
+  samples on one route, in both repeats, and 62–85 of 590 on each `make joy` run. The trace's
+  `irq` column (AmigaXDev bcd9da8) gives the read index of every tick inside the read, but a
+  tick on the write row (the gap since the previous call, which holds the save) or on a
+  button read split off the last run (the gap holds the compare and the store) can fall on
+  either side of the window: 0–1 of each kind a run, told apart only by ordered probes. 0C15:06D6
   wraps it, clamps each axis to 4 × the centre and returns the buttons (port bits 4–5,
   inverted). In the drive the input routine at 01DE4 reads it once a pass while DS:0092 is
   set; 01E44 widens the range and sets DS:9431 bit 3 (8h) right of centre + (max − centre)/8
