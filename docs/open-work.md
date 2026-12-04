@@ -1,42 +1,27 @@
 # Open work
 
-In playbook order (shared `docs/playbooks/new-port-playbook.md`). The three 360 KB floppy
-images are pinned (`make dos-disks`) and inventoried without running them (`make inspect`):
-three EXEPACK executables, 8086 in the statically reached code. The game is installed and
-configured by its own INSTALL.EXE and SETUP.EXE on the shared reference DOSBox-X
-(`make dos-install`, `tools/dosref_run.py`) and plays in a window (`make dos-play`)
-([source inventory](source-inventory.md)). Item 1 brings the owner the evidence for their
-decisions. Later phases are added from AmigaXDev's phase gates in P0.
+In phase order ([phases](phases.md); shared `docs/playbooks/new-port-playbook.md`). The three
+360 KB floppy images are pinned (`make dos-disks`) and inventoried without running them
+(`make inspect`); the game is installed and configured by its own INSTALL.EXE and SETUP.EXE
+on the shared reference DOSBox-X (`make dos-install`, `tools/dosref_run.py`) and plays in a
+window (`make dos-play`) ([source inventory](source-inventory.md)). The owner decisions are in
+[design](design.md); the minimum CPU model and whether the 68040 and 68060 get their own
+builds are still to be put to the owner.
 
-1. Feasibility and the owner decisions.
-   With the installed game,
-   copy protection (a code wheel; a wrong answer allows two minutes of driving;
-   the owner's decision is a complete bypass, design "Copy protection"). For the bypass (source inventory, "Copy protection": the question,
-   the comparison, the flag DS:0088 and its 12 direct accesses are traced): confirm the INFERRED
-   names (lives, totals, legs, opponent) by trace; run the read watch (no indirect reads and
-   no checksum on four routes, including a car change and the course selection) on a route
-   that finishes a leg and a course. The reference route answers right
-   (`tools/code_wheel.py` derives the answer each run). The bypass then sets DS:0088 from start-up and removes the clear at 055B4, so
-   every reader takes the right-answer path. Acceptance for the bypass, later: no question
-   shown, and the port matches the reference's right-answer run, including drives past two
-   race-clock minutes and a whole course.
-   Pacing is traced (`make pace`, source inventory "Pacing"): the 29.1 Hz cap binds at
-   25,000 cycles; the race clock and the car's motion step 0.2 s a pass, so real time is
-   5 passes a second, a 29-tick wait; the only per-tick term is the (ticks + 17) steering
-   step; the waits advance the random-number generator once an iteration. The cap is decided:
-   5 passes a second (design "Frame rate"). Sent to AmigaXDev
-   for the pass-limiter hook (fe61254): the rate, the wait point 078C:031D and the
-   generator steps in the wait. The owner rows are decided (design, 2026-12-04): base
-   version 2.0, AGA only, the packed original on the reference, asynchronous IRQ0, a playable
-   pre-alpha; the minimum memory is set once the translated code's size is measured, and the
-   minimum CPU model and the 68040/68060 builds at P0. The approach is the shared
-   AmigaXDev translator and runtime ([design](design.md)); send AmigaXDev only the measured
-   facts that would change a shared module or its options (a device, service or code-write
-   form the shared runtime or translator does not yet cover); game-specific values (cycle
-   count, cap, wait site, tick variable) stay here, in `src/port/port_config.h` and the hooks.
-   Acceptance: the evidence above is in. Then P0 lands as one commit:
-   the shared translator's rules and phase gates into `AGENTS.md` and `docs/phases.md` from
-   AmigaXDev, `docs/port-plan.md` rewritten from draft to the plan.
+1. Copy protection: the evidence for the bypass (a code wheel; a wrong answer allows two
+   minutes of driving; the owner's decision is a complete bypass, design "Copy
+   protection"). Traced so far (source inventory, "Copy protection"): the question, the
+   comparison, the flag DS:0088 and its 12 direct accesses, and the read watch on four routes
+   (no indirect reads, no checksum, including a car change and the course selection).
+   Still open: confirm the INFERRED names (lives, totals, legs, opponent) by trace; run the
+   read watch on routes through the third car, the play-disk drive selection and a finished
+   leg and course (the last needs a route that steers along the road: keys chosen pass by
+   pass from snapshots of repeated deterministic runs). The reference route answers right
+   (`tools/code_wheel.py` derives the answer each run). The bypass then sets DS:0088 from
+   start-up and removes the clear at 055B4, so every reader takes the right-answer path.
+   Acceptance for the bypass, in the port: no question shown, and the port matches the
+   reference's right-answer run, including drives past two race-clock minutes and a whole
+   course.
 2. P1, the reference loop: the gate 1 exit in `docs/phases.md`.
    Built ahead of the other decisions, at the reference's fixed 1,800 cycles (design "Reference
    machine"): `make ref` runs the right-answer
@@ -46,16 +31,17 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    07BEB) for the shared pass limiter's replay (AmigaXDev 12f83eb); `make entry` checks the
    entry dump against the image rebuilt from the files and the loader model (all 165,744
    bytes at load segment 105B). Both have planted defects.
-   Still open: scene checks (stable
-   crops) at each route's end, and the gate 1 text from AmigaXDev in P0. Every reference
-   run starts with `tools/dosbox_x_check.sh`.
-   Acceptance (before the copy): one command boots the installed game from a disposable
+   Still open: scene checks (stable crops) at each route's end. Every reference run starts
+   with `tools/dosbox_x_check.sh`.
+   Acceptance: one command boots the installed game from a disposable
    copy, reaches the first named milestones past the intro (copy protection answered by
    script) by guest state, with scene checks at each route's end, writes reproducible RAM,
    VRAM and DAC captures, and the entry dump agrees with the image rebuilt from the files
    and the loader model.
 3. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
-   Acceptance (before the copy): the module mechanism, entry points, indirect targets,
+   Starts when AmigaXDev's translator tree is vendored (`translator/`, its port interface and
+   annotation formats; layout in `AGENTS.md`, "Translator and runtime").
+   Acceptance: the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped (the code writes are
    classified, source inventory "Writes to code segments": a data ring, 22 patched
    immediates in executed code, a saved vector; sent to AmigaXDev); static map and traces

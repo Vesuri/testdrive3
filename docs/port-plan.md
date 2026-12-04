@@ -1,14 +1,32 @@
-# Port plan (draft)
+# Port plan
 
-The approach is decided: the shared AmigaXDev x86 translator and DOS-port runtime, with no
-sibling donor for either (owner, 2026-12-04, [design](design.md)); the target is open. The
-sibling rows below now guide tools outside the translator and runtime and what to tell
-AmigaXDev the shared parts need. This page collects what the five earlier DOS→Amiga ports learned,
-so the plan made after open work items 1–4 starts from their end state and not from their
-first attempts. Each fact names the project and document it comes from; re-read the source
-at the commit pinned in `manifest/references.tsv` before relying on a number. Facts about
-those games are theirs until re-derived here. The shared method is AmigaXDev's
-`docs/playbooks/new-port-playbook.md` with `reference/dos-reference.md`,
+The plan: the shared AmigaXDev x86 translator and DOS-port runtime on the real-mode path, no
+sibling donor for either, Test Drive 3 the first port built on them from the start (owner,
+2026-12-04, [design](design.md)). The target is an AGA Amiga with a 68030 or better; the
+scope a playable pre-alpha before whole-game lockstep. The phases and their gates are in
+[phases](phases.md); the open items of the current phase in [open work](open-work.md).
+
+- **P1** proves the reference loop and the runtime image on the pinned DOSBox-X at fixed
+  1,800 cycles (`make ref`, `make entry`, with `make pace`, `make price` and `make joy` for
+  the timing, the cost and the joystick).
+- **P2** maps the original statically and live into `port/`, `annotations/*.csv` and
+  `disasm/symbols.csv`, once AmigaXDev's translator tree is vendored with its port interface
+  and annotation formats.
+- **P3–P5** take this game's instruction forms through the shared translator's Unicorn
+  differential and 68020 back end to a vertical slice on the `a1200-030` model; the runtime
+  modules arrive from AmigaXDev in the order the first host run needs them (EXEC/PSP, the
+  INT 21h set and INT 20h, INT 10h, IRQ0 at 145.65 Hz with the BIOS chain and INT 1Ah, the
+  game's own INT 9 with 60h/61h and the BIOS keyboard flags, the PIT reads, mode 13h with the
+  DAC, 3DAh and the CRTC start, Ad Lib with its status reads, the gameport read with IF set).
+- Game values (cycles, cap, wait site, tick variable, gameport window) stay in `src/port/`
+  and `port/`; AmigaXDev gets only facts that change a shared module or its options.
+
+This page also keeps what the five earlier DOS→Amiga ports learned, for the tools outside
+the translator and runtime (reference runs, inspection, release) and for what to tell
+AmigaXDev the shared parts need. Each fact names the project and document it comes from;
+re-read the source at the commit pinned in `manifest/references.tsv` before relying on a
+number. Facts about those games are theirs until re-derived here. The shared method is
+AmigaXDev's `docs/playbooks/new-port-playbook.md` with `reference/dos-reference.md`,
 `reference/dos-runtime.md` and `reference/x86-real-mode.md`.
 
 ## What the earlier ports have
@@ -22,12 +40,11 @@ those games are theirs until re-derived here. The shared method is AmigaXDev's
 | Comanche | 11 days from setup: steps 1–12 and 14, nineteen milestones in lockstep, live on the 68030 model; X-Wing `7d52e3c` imported, then replaced | the 386 path, if the census needs it: a 386/32-bit decoder clean against Capstone, a little-endian guest-RAM contract, GDT segment loads, SS B-bit stacks, the reference's undefined-flag profile (`docs/translator-design.md`); an LZEXE unpack proved against the file's own stub (`tools/unlzexe.py`, `docs/source-inventory.md`); XMS; a gameport model that counts reads; `tools/ledger.py` (results stand until inputs change, runs bounded by measured cost); coverage-chosen milestones (`tools/route_gain.py`) |
 
 Both of the latest ports reached a live Amiga image in under a week of working days by
-copying a sibling whole at one commit (WC2 before them did the same). The pattern
-(shared playbook §6, "Starting from a sibling port"): copy as-is at one pinned commit, one
-mechanical rename commit (here `TD3_`), empty the annotation tables to their headers, drop
-the donor's game-specific modules, banner copied docs "rules apply, facts are the donor's
-until re-derived", and log each later change in `docs/upstream.md`. Check every sibling's
-newer commits before building any surface: UW and Comanche each found fixes that way.
+copying a sibling whole at one commit. This port does not: the translator and runtime come
+vendored from AmigaXDev, and only tools outside them are copied from a sibling, with a
+provenance header and a row in `docs/upstream.md` for each later change. Check every
+sibling's newer commits before building any surface: UW and Comanche each found fixes that
+way.
 
 ## Choices the donors made late, made here first
 
@@ -61,52 +78,25 @@ Per game and per scene; DERIVED here at best until re-measured on this game.
 A 1990 game written for 8–12 MHz PCs is plausibly lighter than these (INFERRED); the
 probe of open work 1 decides.
 
-## Settle these about this game first
+## Settled about this game
 
-Answer them from the files and the reference, with evidence classes, before copying
-anything. The inventory (`make inspect`, [source inventory](source-inventory.md)) has
-answered media, packer and the static census, and `make dos-install` the installer and
-configuration; open work 1–2 answers the rest.
+From the files and the reference, with the evidence in the [source
+inventory](source-inventory.md) and the decisions in [design](design.md).
 
-- **Media.** The disks are 360 KB 5.25" images, not the 1.44 MB the siblings' FAT12 readers
-  were tested on: check the readers' geometry assumptions (40 tracks, 9 sectors, 2 sectors
-  per cluster, 112 root entries).
-- **CPU mode.** The census over code reached by recursive descent and the trace (shared
-  `reference/x86-real-mode.md`, "The CPU mode decides the contract"). A 1990 game is most
-  likely 8086/80186 real mode (INFERRED); a runtime may still probe for a 386 and take an
-  optional path (UW's did, without executing 386 forms).
-- **Packer.** Whether the executables are packed (LZEXE, PKLITE, EXEPACK, Accolade's own):
-  `python3 -m amigaxdev.dos.mz_info`. A packed file is trusted only after an independent
-  unpack matches the reference's entry image (Comanche's method); the reference always runs
-  the packed original.
-- **Installer and configuration.** Whether there is an installer or a documented copy to
-  hard disk, and which program writes the configuration (video, sound, input). Pin the
-  configuration separately; a game can be silent or default to an unwanted device without
-  it (Comanche's setup defaulted to MT-32).
-- **Video.** The modes the release offers (EGA, VGA 16-colour, VGA 256, Tandy) and the one
-  the port takes, chained or unchained, page flips, 3DAh spins. SWOTL's EGA model and UW's
-  unchained VGA model are both available.
-- **Overlays and modules.** Overlays, runtime-loaded drivers or data-driven code
-  (shared `reference/dos-runtime.md`, "Overlays and loaded modules"). Map drivers by ports
-  and callers, never by name.
-- **Memory.** Conventional, EMS and XMS use; for a 1990 game possibly conventional only.
-- **Sound.** PC speaker, AdLib, Tandy, Sound Blaster, MT-32. AdLib fits SWOTL's re-hoster;
-  PC-speaker and Tandy (SN76489) tones fit the shared "re-host synthesised sound chips"
-  rule (shared `reference/amiga-hardware.md`, "Paula audio"); MT-32 is covered by no port.
-- **Input.** Keyboard, joystick through 201h (Comanche counts reads, speed-independent),
-  mouse. A driving game's analogue steering may want the proportional joystick (shared
-  `reference/amiga-hardware.md`, "Input").
-- **Copy protection.** Manual-lookup questions were common in 1990 Accolade titles
-  (INFERRED). Answer from the key script under the pinned clock with a wrong-answer control;
-  a bypass is an owner decision with its own oracle (shared `reference/dos-reference.md`,
-  "Determinism").
-- **Timing.** How the game paces itself (PIT reprogramming, BIOS ticks, 3DAh, delay loops
-  calibrated at start-up). A calibration loop measures the CPU and changes behaviour with
-  the cycle setting: find it before fixing the cycles.
-- **Shortcuts for reference routes.** Debug switches in the argument parser; recorded
-  replays, if the game has them, as seed files.
-- **Cost.** A filled-polygon 3D road and scenery renderer. Measure before the owner sets the
-  CPU (shared playbook §2, "Price the target").
+| Question | Answer |
+|---|---|
+| Media | Three 360 KB 5.25" floppy images, pinned and read (`make dos-disks`) |
+| CPU mode | 8086 in all statically reached code, no CPU probe (MEASURED); the 30 unresolved indirect transfers are covered by the P2 map |
+| Packer | EXEPACK, unpacked independently and proved against the reference's entry image (`make entry`); the reference runs the packed original (design "EXEPACK handling") |
+| Installer and configuration | INSTALL.EXE copies, SETUP.EXE writes `td3.cfg` (VGA/MCGA 256, Ad Lib or Sound Blaster); scripted (`make dos-install`) |
+| Video | Mode 13h, chained; frames drawn to a buffer in conventional memory and copied by `rep movsw`; the CRTC start written after a retrace wait; AGA only (design "Chipset") |
+| Overlays and modules | A single MZ, no overlay data, no EXEC (no INT 21h AH=4Bh): the sound and video code is inside `TD3.EXE` |
+| Memory | Conventional only, no EMS or XMS; the highest block ends at 9848h; the Amiga minimum is set after the build (design "Memory") |
+| Sound | Ad Lib (OPL) only: no Sound Blaster DSP, no PC-speaker bits (design "Sound") |
+| Input | The game's own INT 9 and the joystick through 201h, read with interrupts enabled and dropped when a tick lands in the read (`make joy`); Ctrl-J turns it on in the drive (design "Input") |
+| Copy protection | A code-wheel question; bypassed in the port, kept and answered by script on the reference (design "Copy protection") |
+| Timing | The game's own IRQ0 at 145.65 Hz, a per-pass world step and a 5-tick wait; capped at 5 passes a second in the port (design "Frame rate"); no CPU-speed calibration |
+| Cost | A median of about 410,000–440,000 instructions of work a pass, set by the work (`make price`); estimates of 2.3 passes a second on a 50 MHz 68030 and about 4 on a 25 MHz 68040, before any speed work (DERIVED from shared ratios, source inventory "Pacing") |
 
 ## In the shared docs
 
