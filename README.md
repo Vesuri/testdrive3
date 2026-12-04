@@ -27,6 +27,7 @@ make dos-play       # the configured game in a DOSBox-X window, on a fresh copy
 make pace           # the driving loop's pacing, traced (CYCLES='fixed N'); prints PACE PASS
 make entry          # the memory at the game's entry against the rebuilt image, with planted defects; prints ENTRY PASS
 make ref            # the reference loop: two runs to named milestones, equal captures, wait steps; prints REF PASS
+make vendor-check   # the vendored AmigaXDev translator and runtime against their VENDOR pins
 make price          # instructions of work a driving pass, inputs on pass counts, with planted defects; prints PRICE PASS
 make joy            # joystick steering on the reference: calibration, stick left, right, centre, with planted defects; prints JOY PASS
 make check          # the inputs, the m68k toolchain, amigaxdev, dosbox-x and 7zz

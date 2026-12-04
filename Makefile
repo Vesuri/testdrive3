@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy vendor-check check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -13,6 +13,7 @@ help:
 	@echo 'make pace           measure the driving loop pacing on the reference (CYCLES=fixed 1800)'
 	@echo 'make entry          the memory at the game entry against the image rebuilt from the files'
 	@echo 'make ref            the reference loop: two runs, milestones, equal captures (CYCLES=fixed 1800)'
+	@echo 'make vendor-check   the vendored AmigaXDev translator (and runtime) are unedited copies of their pins'
 	@echo 'make price          instructions of work a driving pass, inputs on pass counts (CYCLES=fixed 1800)'
 	@echo 'make joy            joystick steering on the reference: calibration, left, right, centre'
 	@echo 'make dos-play       play the configured game in a DOSBox-X window (fresh copy; CYCLES=fixed 1800)'
@@ -50,6 +51,9 @@ entry:
 ref:
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
 	@$(ENV) nice -n 10 python3 tools/ref_loop.py --plant --cycles '$(CYCLES)'
+
+vendor-check:
+	@$(ENV) python3 -m amigaxdev.x86tr verify .
 
 price:
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
