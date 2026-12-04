@@ -8,7 +8,7 @@ code; `docs/source-inventory.md`), and installed and configured by its own insta
 shared reference DOSBox-X (`make dos-install`; `make dos-play` opens a window). The driving loop's pacing is
 traced (`make pace`), and the reference loop (`make ref`) and the entry check (`make entry`)
 pass. The approach is the shared AmigaXDev x86 translator and DOS-port
-runtime (real-mode path); the target and the other owner decisions are open (`docs/design.md`). Read `docs/open-work.md` first.
+runtime (real-mode path); the owner decisions are in `docs/design.md` (AGA, 68030 and up, asynchronous IRQ0; the minimum memory is set after the build). Read `docs/open-work.md` first.
 
 ## Rules
 

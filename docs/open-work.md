@@ -31,14 +31,15 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    step; the waits advance the random-number generator once an iteration. The cap is decided:
    5 passes a second (design "Frame rate"). Sent to AmigaXDev
    for the pass-limiter hook (fe61254): the rate, the wait point 078C:031D and the
-   generator steps in the wait. Put the approach, donor and commit, CPU, chipset, memory,
-   sound, input, copy-protection, IRQ0-delivery and early-release rows to the owner with
-   this evidence and the census (source inventory). The approach is set: the shared
+   generator steps in the wait. The owner rows are decided (design, 2026-12-04): base
+   version 2.0, AGA only, the packed original on the reference, asynchronous IRQ0, a playable
+   pre-alpha; the minimum memory is set once the translated code's size is measured, and the
+   minimum CPU model and the 68040/68060 builds at P0. The approach is the shared
    AmigaXDev translator and runtime ([design](design.md)); send AmigaXDev only the measured
    facts that would change a shared module or its options (a device, service or code-write
    form the shared runtime or translator does not yet cover); game-specific values (cycle
    count, cap, wait site, tick variable) stay here, in `src/port/port_config.h` and the hooks.
-   Acceptance: the owner's choices are in `docs/design.md`. Then P0 lands as one commit:
+   Acceptance: the evidence above is in. Then P0 lands as one commit:
    the shared translator's rules and phase gates into `AGENTS.md` and `docs/phases.md` from
    AmigaXDev, `docs/port-plan.md` rewritten from draft to the plan.
 2. P1, the reference loop: the gate 1 exit in `docs/phases.md`.
@@ -50,9 +51,7 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    07BEB) for the shared pass limiter's replay (AmigaXDev 12f83eb); `make entry` checks the
    entry dump against the image rebuilt from the files and the loader model (all 165,744
    bytes at load segment 105B). Both have planted defects.
-   Still open: the EXEPACK row in [design](design.md) (the stubs run as on a PC in this
-   build; trace from the stub with `DOSREF_IMAGE_BYTES=165744`, or another choice the owner
-   makes), the machine's memory (the game uses conventional memory only), scene checks (stable
+   Still open: scene checks (stable
    crops) at each route's end, and the gate 1 text from AmigaXDev in P0. Every reference
    run starts with `tools/dosbox_x_check.sh`.
    Acceptance (before the copy): one command boots the installed game from a disposable
