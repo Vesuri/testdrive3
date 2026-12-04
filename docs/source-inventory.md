@@ -231,9 +231,15 @@ transfers and far transfers whose segment field is a relocated word:
   9.9 68k instructions an x86 instruction at 1.3–1.5 cycles each gives 5.7–6.6 million cycles
   a pass, about 4 a second on a 25 MHz 68040, 6–7 at 40 MHz (and 7.6–8.8 on a 50 MHz 68060 if
   its cycles an instruction are no worse, INFERRED).
-  Real time needs 5 passes a second. The repeat at double the cycles needs the route's keys
-  triggered on pass counts (they are timed in emulated milliseconds, so at 50,000 cycles the
-  drive differs and pass 1,050 is not reached).
+  Real time needs 5 passes a second. The repeat at double the cycles (`make price`: 40 up
+  taps on pass counts, then 60 passes measured) counts a median of 411,672 instructions of
+  work a pass at fixed 1,800 cycles (316,703–504,673) and 426,864 at 3,600 (328,282–553,553),
+  and 8 in the wait at both (MEASURED): the work in instructions does not follow the cycle
+  setting. Pass-counted inputs do not make the two drives the same: the passes' elapsed ticks
+  differ and feed the simulation, so the runs agree on their first measured pass (331,904
+  instructions at both, 1,800 cycles six passes later) and drift after it; a pass-for-pass
+  match needs the reference's ticks replayed per pass (the shared pass limiter's replay). At
+  3,600 cycles the drive leaves the driving loop after about 190 passes.
 - The waits for the next tick at 01EE:0202 and 0C15:094F run during loading and the
   introduction, not while driving (MEASURED).
 - A frame limiter or a fixed simulation rate in the port changes behaviour and is an owner

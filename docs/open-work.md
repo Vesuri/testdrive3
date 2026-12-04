@@ -9,9 +9,7 @@ configured by its own INSTALL.EXE and SETUP.EXE on the shared reference DOSBox-X
 decisions. Later phases are added from AmigaXDev's phase gates in P0.
 
 1. Feasibility and the owner decisions.
-   With the installed game: the doubled-cycles repeat of the pricing probe (source inventory
-   "Pacing": a median 442,786 instructions of work a pass on the heaviest stretch, set by the
-   work), with the route's keys triggered on pass counts; and
+   With the installed game,
    copy protection (a code wheel; a wrong answer allows two minutes of driving;
    the owner's decision is a complete bypass, design "Copy protection"). For the bypass (source inventory, "Copy protection": the question,
    the comparison, the flag DS:0088 and its 12 direct accesses are traced): confirm the INFERRED
