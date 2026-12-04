@@ -5,8 +5,7 @@ In phase order ([phases](phases.md); shared `docs/playbooks/new-port-playbook.md
 (`make inspect`); the game is installed and configured by its own INSTALL.EXE and SETUP.EXE
 on the shared reference DOSBox-X (`make dos-install`, `tools/dosref_run.py`) and plays in a
 window (`make dos-play`) ([source inventory](source-inventory.md)). The owner decisions are in
-[design](design.md); the minimum CPU model and whether the 68040 and 68060 get their own
-builds are still to be put to the owner.
+[design](design.md).
 
 1. Copy protection: the evidence for the bypass (a code wheel; a wrong answer allows two
    minutes of driving; the owner's decision is a complete bypass, design "Copy

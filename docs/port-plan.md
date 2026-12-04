@@ -2,7 +2,7 @@
 
 The plan: the shared AmigaXDev x86 translator and DOS-port runtime on the real-mode path, no
 sibling donor for either, Test Drive 3 the first port built on them from the start (owner,
-2026-12-04, [design](design.md)). The target is an AGA Amiga with a 68030 or better; the
+2026-12-04, [design](design.md)). The target is an AGA Amiga with a 68020 or better, one build for every CPU first; the
 scope a playable pre-alpha before whole-game lockstep. The phases and their gates are in
 [phases](phases.md); the open items of the current phase in [open work](open-work.md).
 
