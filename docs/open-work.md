@@ -15,7 +15,9 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    use, and copy protection (a code wheel; a wrong answer allows two minutes of driving).
    Pacing is traced (`make pace`, source inventory "Pacing"): the 29.1 Hz cap binds at
    25,000 cycles and the race clock advances 0.2 s a pass; put a frame-limiter row to the
-   owner with this, and trace what the (ticks + 17) step at 0A81:000A drives. Put the approach, donor and commit, CPU, chipset, memory,
+   owner with this (decided: the port limits it, design "Frame rate"); trace what the
+   (ticks + 17) step at 0A81:000A drives and measure the pass rate at which the game runs
+   at real-time speed, for the cap's rate. Put the approach, donor and commit, CPU, chipset, memory,
    sound, input, copy-protection, IRQ0-delivery and early-release rows to the owner with
    this evidence and the census (source inventory). The approach is set: the shared
    AmigaXDev translator and runtime ([design](design.md)); send AmigaXDev the device and
@@ -42,3 +44,6 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    handling); static map and traces
    agree, no executed byte is unclassified, and the sync set is frozen with its
    fingerprint.
+4. After the port is done: separate the simulation from the rendering (design "Frame
+   rate"): a fixed-rate simulation step, rendering as fast as the machine allows,
+   interpolated between world steps. Planned with its validation once the port plays.
