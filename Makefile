@@ -13,7 +13,7 @@ help:
 	@echo 'make pace           measure the driving loop pacing on the reference (CYCLES=fixed 1800)'
 	@echo 'make entry          the memory at the game entry against the image rebuilt from the files'
 	@echo 'make ref            the reference loop: two runs, milestones, equal captures (CYCLES=fixed 1800)'
-	@echo 'make vendor-check   the vendored AmigaXDev translator (and runtime) are unedited copies of their pins'
+	@echo 'make vendor-check   the vendored AmigaXDev translator and runtime are unedited copies of their pins'
 	@echo 'make price          instructions of work a driving pass, inputs on pass counts (CYCLES=fixed 1800)'
 	@echo 'make joy            joystick steering on the reference: calibration, left, right, centre'
 	@echo 'make dos-play       play the configured game in a DOSBox-X window (fresh copy; CYCLES=fixed 1800)'
@@ -54,6 +54,7 @@ ref:
 
 vendor-check:
 	@$(ENV) python3 -m amigaxdev.x86tr verify .
+	@$(ENV) python3 -m amigaxdev.dosrt verify .
 
 price:
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
