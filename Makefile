@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace entry check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -11,6 +11,7 @@ help:
 	@echo 'make test-inspect   planted defects against the unpack, census and FAT12 checks'
 	@echo 'make dos-install    install and configure with INSTALL.EXE and SETUP.EXE, scripted; INSTALL PASS'
 	@echo 'make pace           measure the driving loop pacing on the reference (CYCLES=fixed 25000)'
+	@echo 'make entry          the memory at the game entry against the image rebuilt from the files'
 	@echo 'make dos-play       play the configured game in a DOSBox-X window (fresh copy; CYCLES=fixed 25000)'
 	@echo 'make check          verify the inputs, the shared toolchain and the pinned reference DOSBox-X'
 
@@ -38,6 +39,10 @@ dos-play:
 pace:
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
 	@$(ENV) nice -n 10 python3 tools/pace_probe.py --cycles '$(CYCLES)'
+
+entry:
+	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
+	@$(ENV) nice -n 10 python3 tools/entry_check.py --plant
 
 check: verify-input
 	@$(ENV) m68k-amiga-elf-gcc --version | head -1

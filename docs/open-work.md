@@ -51,7 +51,8 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    copy, reaches the first named milestones past the intro (copy protection answered by
    script if present) by guest state, with scene checks at each route's end, writes
    reproducible RAM, VRAM and DAC captures, and the entry dump agrees with the image
-   rebuilt from the files and the loader model.
+   rebuilt from the files and the loader model (met: `make entry`, all 165,744 image bytes at
+   load segment 105B, with planted defects).
 3. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
    Acceptance (before the copy): the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped (classify the cs:[bx+di]
