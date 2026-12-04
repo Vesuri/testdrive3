@@ -16,8 +16,8 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    the owner's decision is a complete bypass, design "Copy protection"). For the bypass (source inventory, "Copy protection": the question,
    the comparison, the flag DS:0088 and its 12 direct accesses are traced): confirm the INFERRED
    names (lives, totals, legs, opponent) by trace; run the read watch (no indirect reads and
-   no checksum on the first two routes) on routes that finish a course, change course and
-   car, and pass the course selection (01EE:3636). The reference route answers right
+   no checksum on four routes, including a car change and the course selection) on a route
+   that finishes a leg and a course. The reference route answers right
    (`tools/code_wheel.py` derives the answer each run). The bypass then sets DS:0088 from start-up and removes the clear at 055B4, so
    every reader takes the right-answer path. Acceptance for the bypass, later: no question
    shown, and the port matches the reference's right-answer run, including drives past two
@@ -42,6 +42,9 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    PC in this build; trace from the stub with `DOSREF_IMAGE_BYTES=165744`, or another choice
    the owner makes), the fixed cycle count (after the calibration search of item 1), and the
    machine's memory, EMS and XMS. Every reference run starts with `tools/dosbox_x_check.sh`.
+   Every reference run records the generator steps of each driving-loop wait (a probe at
+   07BEB, source inventory "Pacing"): the shared pass limiter (AmigaXDev 12f83eb) replays
+   them in validation runs.
    Acceptance (before the copy): one command boots the installed game from a disposable
    copy, reaches the first named milestones past the intro (copy protection answered by
    script if present) by guest state, with scene checks at each route's end, writes

@@ -242,7 +242,7 @@ segment:offset form where it helps (MEASURED unless marked).
   | 07BBD | read | in the driving loop, before the 5-tick wait: unset and DS:B6C0 = 2 (two race-clock minutes, 5.8 times faster than real time at the cap) ends the drive (message 1Fh through 0:1774, DS:008A = 3) |
   | 0027B | read | four 1Bh-byte records at DS:E7BC get 5 when set and 1 when not: lives (INFERRED from the right-answer run's "This is your last life...") |
   | 00621, 00673 | read | after a drive: when set (and DS:0B06 ≠ DS:0B07) the state's music through 01EE:1D22; when unset, the 24-bit total at DS:09D6/09D8 is cleared, so nothing carries over (INFERRED) |
-  | 00206 | read | leaving the main select screen to drive: unset goes to state 2 (the question), set to state 5 (the drive) |
+  | 00206 | read | leaving the main select screen to drive: unset goes to state 2 (the question), set to state 5 (the drive) (MEASURED: on the second drive of a route it is read again and the question routine does not run) |
   | 00758, 00799 | read | after a drive: set goes on to the next leg (DS:09C1 counts legs against DS:0B04) or starts again at leg 1; unset returns to the main select screen (state 4) (INFERRED) |
   | 086F6, 088AC, 0969D | read | with DS:0B05 set and DS:09C0 clear, the opponent car (DS:CE4C/CE52 chosen from DS:0B02 and DS:0AFA) runs only when set (INFERRED) |
 
@@ -258,13 +258,24 @@ segment:offset form where it helps (MEASURED unless marked).
   header: the reads are variables kept in code segments (the saved IRQ0 vector at
   0C15:1099 and others), not a checksum (MEASURED for these routes). No route opened
   `TD3.EXE` as a file.
+  Two more right-answer routes (`DOSREF_READ_WATCH` and `DOSREF_CODE_READS` again, fixed
+  25,000 cycles): a drive, Esc and Y back to the main select screen, the car changed to the
+  Lamborghini Diablo, a second drive; and a drive, back to the menu, through the course
+  selection (01EE:3636 ran) keeping the course, a second drive. Every read of DS:0088–0089
+  comes from the same sites as before, the question is asked once per route, and the
+  clear at 055B4 did not run (MEASURED). The only code read not seen before is one word
+  (image 17EB4) of a jump table at code-segment offset 02AEh, indexed by DS:BCF8, read by
+  `jmp cs:[bx]` at image 17C08: a dispatch, not a checksum (MEASURED; its targets belong to the P2 map).
+- **One course on the installed play disk:** the course selection offers only Pacific –
+  Yosemite, and up and down do not change it (MEASURED, screen dumps), so the clear at 055B4
+  cannot run with this data.
 - **`PLAYDISK.DAT` is a catalogue, not a key-disk check:** a play disk's name (`MASTER PLAY
   DISK`), car slots (CCERV, CDIAB, CMYTH, the rest `?????`), course slots (SCENE01, the rest
   empty) and a few counts (MEASURED, the installed file). DS:0AFE indexes the course table at
   DS:0A30 (`SCENETT`, Tom's Test Track, then the play disk's courses), which 01EE:3636 selects
   (DERIVED).
-- **Not yet excluded:** checks on paths these routes did not reach (a finished course, other
-  courses and cars, the course selection), and the INFERRED names above. A right-answer and a wrong-answer run diverge from the first
+- **Not yet excluded:** checks on paths these routes did not reach (a finished leg or course,
+  the third car, the play-disk drive selection), and the INFERRED names above. A right-answer and a wrong-answer run diverge from the first
   frame of the drive (different traffic), so an executed-code diff alone cannot separate the
   gated code from ordinary divergence; the read watch can.
 - The game wrote no file in either run; it tries `SCENE01.HI`, which does not exist yet.
