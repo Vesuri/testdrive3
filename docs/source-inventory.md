@@ -326,6 +326,11 @@ all 54 executed-byte bitmaps (MEASURED unless marked). Three kinds:
 - **A saved vector, data.** 0C15:10A5 and 0C15:10AA (image 0D1F5, 0D1FA) store the old INT 08h
   vector at 0C15:1099–109C (image 0D1E9–0D1EC), never executed bytes between executed code.
 
+Handling, by the shared DOS reference's rules (AmigaXDev 2419791): writes to bytes that never
+execute are data, so the ring and the saved vector stay plain data; the 22 patched immediates
+are a static site set (the DS:BA98 table) and become live operands read from their code
+addresses through the shared translator's self-modifying-code option, re-patched or not.
+
 ## Devices and services
 
 The right-answer car-change route (two drives, about 1,000 passes) with the shared
