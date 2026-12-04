@@ -372,7 +372,29 @@ marked). Image offsets of `TD3.EXE`.
   index 0Ch/0Dh (display start, 14 writes at 17545 after a retrace wait), input status 3DAh
   (8.1 million polls). No Sound Blaster DSP port (22xh): with the Ad Lib or Sound Blaster
   setting the game uses the OPL only on these routes; no joystick port (201h) on these
-  routes, which leave the in-game options unchanged and drive with the arrow keys.
+  routes, which leave the in-game options unchanged and drive with the arrow keys (the
+  joystick below).
+- **Joystick** (`make joy`: the right-answer route at fixed 1,800 cycles with the shared
+  trace's joystick A, MEASURED unless marked). Steering is chosen in the drive by key, not
+  by SETUP: the game's INT 9 handler translates scancodes through three tables at 0C15:0CC0
+  (Ctrl held, DS:9109), 0D30 and 0DA0 (Shift) into DS:9111, and its key routine at 00F78
+  takes 14h (Ctrl-J) as joystick on (DS:0092 = 1, then the calibration at 01B6C, the
+  "Move joystick all over" prompt) and 15h (Ctrl-K) as off (DS:0092 = 0). The calibration
+  takes two samples for the centre (DS:00BE, 00C8), then loops on the read at 01BAB, which
+  keeps the axes' minimum and maximum (DS:00BC/00C0, 00C6/00CA), until a button. The one
+  gameport routine, 0C15:0662 (image 0C7B2), writes 201h once and counts its reads until
+  each axis bit drops, 8 a read, then shifts right by 3 (the count of reads); it
+  runs with interrupts enabled (FLAGS 7202h at its first `in`) and keeps the new sample
+  (DS:00C2 x, DS:00CC y) only if the tick count DS:00A0 is unchanged across the read, so a
+  tick inside the read drops it: 131 of 659 samples on the route, in both repeats. 0C15:06D6
+  wraps it, clamps each axis to 4 × the centre and returns the buttons (port bits 4–5,
+  inverted). In the drive the input routine at 01DE4 reads it once a pass while DS:0092 is
+  set; 01E44 widens the range and sets DS:9431 bit 3 (8h) right of centre + (max − centre)/8
+  and bit 2 (4h) left of centre − (centre − min)/4 (DERIVED from the code). Counts on the
+  reference: 6 at full left or up, 173 centred, 339–340 at full right or down. The first
+  calibration averages its first sample with DS:00C2, still 0, so the centre is 86, half the
+  centred count, and a centred stick then steers right (DS:9431 = 0Ah, as at full right;
+  06h at full left): the original's behaviour, kept by the port.
 - **Video**: mode 13h, chained. Frames are drawn in a buffer in conventional memory (segment
   in DS:9086) and copied to VRAM row by row by `rep movsw` at 0D703 (31.9 million words on
   the long route, about one 320 × 200 frame a pass) (MEASURED, the VGA aggregate; the buffer
