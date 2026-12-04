@@ -10,9 +10,10 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
 
 1. Feasibility and the owner decisions.
    With the installed game: the frame-limiter probe on the heaviest scene the first minutes
-   of driving reach (shared playbook §2, "Price the target"), the game's pacing and any
-   CPU-speed calibration, the video modes, sound and input devices, memory, EMS and XMS
-   use, and copy protection (a code wheel; a wrong answer allows two minutes of driving;
+   of driving reach (shared playbook §2, "Price the target"); the joystick and the other
+   sound devices if the owner wants them (the census, source inventory "Devices and
+   services", covers keyboard and Ad Lib: no EMS, XMS, mouse or CPU-speed calibration); and
+   copy protection (a code wheel; a wrong answer allows two minutes of driving;
    the owner's decision is a complete bypass, design "Copy protection"). For the bypass (source inventory, "Copy protection": the question,
    the comparison, the flag DS:0088 and its 12 direct accesses are traced): confirm the INFERRED
    names (lives, totals, legs, opponent) by trace; run the read watch (no indirect reads and

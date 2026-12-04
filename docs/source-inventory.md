@@ -196,8 +196,10 @@ transfers and far transfers whose segment field is a relocated word:
   bits (MEASURED, static). The driving loop calls it once a pass at 078C:0295 and once on
   every iteration of the 5-tick wait at 078C:031D, and discards both results, so they only
   advance the generator (MEASURED, static: the locals are never read). The wait for the next
-  tick at 01EE:0202 calls it on each iteration too (01EE:01FA) and keeps the last value in a
-  local whose address 01EE:02A6 passes on (MEASURED, static; what reads it is not yet known). At 25,000 cycles the
+  tick at 01EE:0202, in the introduction's tick-paced animation (145 steps), calls it on each
+  iteration too (01EE:01FA); its local is passed to 0000:0F58, which writes 0 to it on entry,
+  so that result is discarded as well (MEASURED, static). None of these waits counts its
+  iterations: no CPU-speed calibration was found in them (MEASURED, static). At 25,000 cycles the
   right-answer route makes a median 6,817 wait iterations a pass (0 on 187 of 1,105 passes,
   at most 14,449) and exactly one other call a pass; at 6,000 cycles the wait never iterates
   (MEASURED, call probes). Every random choice therefore depends on the machine's speed:
@@ -280,7 +282,43 @@ segment:offset form where it helps (MEASURED unless marked).
   gated code from ordinary divergence; the read watch can.
 - The game wrote no file in either run; it tries `SCENE01.HI`, which does not exist yet.
 
+## Devices and services
+
+The right-answer car-change route (two drives, about 1,000 passes) with the shared
+`DOSREF_SERVICES` log and the port, interrupt and VGA aggregates, and a shorter right-answer
+route to the first drive for the service registers, at fixed 25,000 cycles (MEASURED unless
+marked). Image offsets of `TD3.EXE`.
+
+- **DOS (INT 21h)**: AH 19h, 25h and 35h (vectors 00h, 08h, 09h and 24h), 30h, 3Dh, 3Eh, 3Fh,
+  40h (2 calls), 42h, 43h, 44h (IOCTL 00h on handles 0–5), 47h, 48h, 49h, 4Ah. Files opened:
+  only the game's own (`DATAA/B/C.DAT`, `INSTR.DAT`, `PLAYDISK.DAT`, `TD3.CFG`, the cars'
+  `.DAT`/`.POB`/`.LST`, `SCENE01.DAT/.LST`, the absent `SCENE01.HI`).
+- **BIOS**: INT 10h AX=0003h and 0013h, AH=0Fh and AX=1A00h (display combination), and INT
+  1Ah AH=00h. The INT 1Ah calls are a delay routine at 16D31 that polls the BIOS tick count
+  until a given number of 18.2 Hz ticks has passed (317 calls, 66.9 million polls on the long
+  route): the runtime's INT 1Ah time has to come from the BIOS ticks the game's IRQ0 handler
+  chains every eighth tick (DERIVED). No INT 16h, INT 15h, INT 33h (no mouse), INT 67h or
+  INT 2Fh.
+- **Memory**: conventional only. Ten INT 21h AH=48h allocations, none refused, and AH=4Ah
+  resizes; the highest block ends at segment 9848h, about 544 KiB from the PSP at 104Bh,
+  which agrees with the installer's 556K free (MEASURED, the service returns). The reference
+  offers 15 MB of EMS and XMS (`mem`); the game neither calls INT 67h or INT 2Fh nor opens
+  `EMMXXXX0` (MEASURED: the service log records every software interrupt from the game's
+  code and every file open).
+- **Ports**: PIT 40h–43h (one mode word 36h on channel 0; 40h and 42h read 8 times each),
+  PIC 20h (EOI), keyboard 60h and 61h (the game's own INT 9 handler; 61h is written only with
+  20h, 30h, A0h and B0h, bit 7 the keyboard acknowledge, never the speaker bits 0–1), Ad Lib
+  388h/389h (status reads 754,036, 18,144 register writes), VGA DAC 3C8h/3C9h, CRTC 3D4h
+  index 0Ch/0Dh (display start, 14 writes at 17545 after a retrace wait), input status 3DAh
+  (8.1 million polls). No Sound Blaster DSP port (22xh): with the Ad Lib or Sound Blaster
+  setting the game uses the OPL only on these routes; no joystick port (201h) on these
+  routes, which leave the in-game options unchanged and drive with the arrow keys.
+- **Video**: mode 13h, chained. Frames are drawn in a buffer in conventional memory (segment
+  in DS:9086) and copied to VRAM row by row by `rep movsw` at 0D703 (31.9 million words on
+  the long route, about one 320 × 200 frame a pass) (MEASURED, the VGA aggregate; the buffer
+  layout is DERIVED from the code).
+
 ## Not yet known
 
-What the (ticks + 17) step drives, whether anything calibrates to CPU speed, its memory and EMS/XMS use, the copy protection's code, the
-`.DAT` container and `.LZ` formats, and the code behind the unresolved indirect transfers.
+The `.DAT` container and `.LZ` formats, the code behind the unresolved indirect transfers,
+and what a finished leg or course reads.
