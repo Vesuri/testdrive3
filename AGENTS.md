@@ -6,7 +6,8 @@ extracted (`make dos-disks`) and inventoried without running anything (`make ins
 three EXEPACK executables, independently unpacked, 8086-only in the statically reached
 code; `docs/source-inventory.md`), and installed and configured by its own installer on the
 shared reference DOSBox-X (`make dos-install`; `make dos-play` opens a window). The driving loop's pacing is
-traced (`make pace`). The approach is the shared AmigaXDev x86 translator and DOS-port
+traced (`make pace`), and the reference loop (`make ref`) and the entry check (`make entry`)
+pass. The approach is the shared AmigaXDev x86 translator and DOS-port
 runtime (real-mode path); the target and the other owner decisions are open (`docs/design.md`). Read `docs/open-work.md` first.
 
 ## Rules

@@ -40,19 +40,25 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    the shared translator's rules and phase gates into `AGENTS.md` and `docs/phases.md` from
    AmigaXDev, `docs/port-plan.md` rewritten from draft to the plan.
 2. P1, the reference loop: the gate 1 exit in `docs/phases.md`.
-   Before the first reference: the EXEPACK row in [design](design.md) (the stubs run as on a
-   PC in this build; trace from the stub with `DOSREF_IMAGE_BYTES=165744`, or another choice
-   the owner makes), the fixed cycle count (after the calibration search of item 1), and the
-   machine's memory, EMS and XMS. Every reference run starts with `tools/dosbox_x_check.sh`.
-   Every reference run records the generator steps of each driving-loop wait (a probe at
-   07BEB, source inventory "Pacing"): the shared pass limiter (AmigaXDev 12f83eb) replays
-   them in validation runs.
+   Built ahead of the decisions, at fixed 25,000 cycles: `make ref` runs the right-answer
+   route twice from disposable copies, reaches the milestones question, right and the 300th
+   driving pass by guest state (DS:0086, DS:0088), requires RAM, VRAM and DAC equal between
+   the runs at each, and writes each run's per-pass wait steps (`waits.csv`, a probe at
+   07BEB) for the shared pass limiter's replay (AmigaXDev 12f83eb); `make entry` checks the
+   entry dump against the image rebuilt from the files and the loader model (all 165,744
+   bytes at load segment 105B). Both have planted defects.
+   Still open: the EXEPACK row in [design](design.md) (the stubs run as on a PC in this
+   build; trace from the stub with `DOSREF_IMAGE_BYTES=165744`, or another choice the owner
+   makes), the fixed cycle count (no CPU-speed calibration was found, source inventory
+   "Devices and services"; the cycle count sets the generator's steps and the question),
+   the machine's memory (the game uses conventional memory only), scene checks (stable
+   crops) at each route's end, and the gate 1 text from AmigaXDev in P0. Every reference
+   run starts with `tools/dosbox_x_check.sh`.
    Acceptance (before the copy): one command boots the installed game from a disposable
    copy, reaches the first named milestones past the intro (copy protection answered by
-   script if present) by guest state, with scene checks at each route's end, writes
-   reproducible RAM, VRAM and DAC captures, and the entry dump agrees with the image
-   rebuilt from the files and the loader model (met: `make entry`, all 165,744 image bytes at
-   load segment 105B, with planted defects).
+   script) by guest state, with scene checks at each route's end, writes reproducible RAM,
+   VRAM and DAC captures, and the entry dump agrees with the image rebuilt from the files
+   and the loader model.
 3. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
    Acceptance (before the copy): the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped (classify the cs:[bx+di]
