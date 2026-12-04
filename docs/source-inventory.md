@@ -298,6 +298,34 @@ segment:offset form where it helps (MEASURED unless marked).
   gated code from ordinary divergence; the read watch can.
 - The game wrote no file in either run; it tries `SCENE01.HI`, which does not exist yet.
 
+## Writes to code segments
+
+Every write into `TD3.EXE`'s image after the EXEPACK stub, from the shared trace's
+`code-writes.csv` on the reference loop's route and the car-change route, classified against
+all 54 executed-byte bitmaps (MEASURED unless marked). Three kinds:
+
+- **A record ring, data.** 0AAD:020D–0AAD:120C (image 0ACDD–0BCDC), 4 KiB in code segment
+  0AAD, cleared as 800h words by 0AAD:120D and written through `cs:[bx+di]` with di = 020Dh and
+  bx masked to 0FFFh: by 0AAD:1215–1285 (an FFFFh separator, then the words DS:9CA9, 9F29,
+  A1A9, 9447 and 9445, each decremented when it equals FFFFh) and by the routine at 0AAD:1542
+  (image 0C012). The index DS:16D0 starts at 0 and only steps by 2 (masked 0FFFh, or 07FFh at
+  image 12C19, which writes a separator through ES = 0AAD), so it stays even and
+  the highest word written is 0AAD:120B–120C (DERIVED, static). No byte of the ring executed
+  in any trace, and every ring write lands inside it. The last ring paragraph (image 0BCD0)
+  also holds code from 0AAD:120D (image 0BCDD), which is never written. 0AAD:14B7 (image
+  0BF87) reads the records back (not reached by the routes); a recording of the cars' state
+  for a replay is INFERRED.
+- **Patched immediates, code.** 0E0A:4004–409F (image 120A4–1213F) writes the 16-bit
+  immediates of 22 executed instructions (`cmp ax/cx, imm16` and `add ax, imm16`), at the code
+  offsets listed in the table DS:BA98–BAC3, all in segment 0E0A (image 10B33–124E5), from
+  DS:BA49 (+20h, +8020h, −20h) and a width (halved into DS:BA4B, and divided by 16). On the
+  reference route the file's 2800h, A800h, 27E0h, A7E0h and 140h become 2000h, A000h, 1FE0h,
+  9FE0h and 100h with DS:BA49 = 1FE0h, so the patched code differs from the file. The patcher
+  runs again at each set-up: 6 times for 20 targets and 5 times for 2 on the car-change route.
+  These are view-window bounds and widths in the drawing code (INFERRED from the values).
+- **A saved vector, data.** 0C15:10A5 and 0C15:10AA (image 0D1F5, 0D1FA) store the old INT 08h
+  vector at 0C15:1099–109C (image 0D1E9–0D1EC), never executed bytes between executed code.
+
 ## Devices and services
 
 The right-answer car-change route (two drives, about 1,000 passes) with the shared

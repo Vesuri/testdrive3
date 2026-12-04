@@ -61,10 +61,9 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    and the loader model.
 3. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
    Acceptance (before the copy): the module mechanism, entry points, indirect targets,
-   interrupts, ports, video use and driver interface are mapped (classify the cs:[bx+di]
-   word stores from 0AAD:1215–0AAD:1285 into 0FFFh-masked rings in executed paragraphs as
-   data or code, and send the answer to AmigaXDev for the shared translator's code-write
-   handling); static map and traces
+   interrupts, ports, video use and driver interface are mapped (the code writes are
+   classified, source inventory "Writes to code segments": a data ring, 22 patched
+   immediates in executed code, a saved vector; sent to AmigaXDev); static map and traces
    agree, no executed byte is unclassified, and the sync set is frozen with its
    fingerprint.
 4. After the port is done: separate the simulation from the rendering (design "Frame
