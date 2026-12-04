@@ -9,8 +9,9 @@ configured by its own INSTALL.EXE and SETUP.EXE on the shared reference DOSBox-X
 decisions. Later phases are added from AmigaXDev's phase gates in P0.
 
 1. Feasibility and the owner decisions.
-   With the installed game: the frame-limiter probe on the heaviest scene the first minutes
-   of driving reach (shared playbook §2, "Price the target"); the joystick and the other
+   With the installed game: the doubled-cycles repeat of the pricing probe (source inventory
+   "Pacing": a median 442,786 instructions of work a pass on the heaviest stretch, set by the
+   work), with the route's keys triggered on pass counts; the joystick and the other
    sound devices if the owner wants them (the census, source inventory "Devices and
    services", covers keyboard and Ad Lib: no EMS, XMS, mouse or CPU-speed calibration); and
    copy protection (a code wheel; a wrong answer allows two minutes of driving;

@@ -207,6 +207,22 @@ transfers and far transfers whose segment field is a relocated word:
   `tools/code_wheel.py`). A port comparable with the reference has to make the reference's
   number of generator steps in each wait, recorded per wait in the reference run, or the
   comparison has to start from a captured generator state (DERIVED).
+- **Work per pass, for pricing the target** (shared playbook §2): snapshots at the pass head
+  and at the wait's entry on passes 1,050–1,099 of the right-answer route at fixed 25,000
+  cycles, the heaviest stretch of the drive (6–9 ticks a pass in `make pace`), count a
+  median 442,786 instructions of work a pass (428,008–513,972) and a median of 8 in the wait
+  (MEASURED, the snapshots' instruction counts). These passes are set by the work, not by the
+  cap. Their 41–62 ms are 1.0–1.5 million emulated cycles, 2.5 to 3.4 cycles an instruction,
+  so DOSBox-X's cycles are not instructions here (the 754,036 Ad Lib status reads and the
+  retrace polls are the likely cost, INFERRED); price from instructions. With the shared
+  ratios (DERIVED, not yet checked on this game): about 50 cycles of a 68030 an x86
+  instruction gives 22 million cycles a pass, about 2.3 passes a second on a 50 MHz 68030;
+  9.9 68k instructions an x86 instruction at 1.3–1.5 cycles each gives 5.7–6.6 million cycles
+  a pass, about 4 a second on a 25 MHz 68040, 6–7 at 40 MHz (and 7.6–8.8 on a 50 MHz 68060 if
+  its cycles an instruction are no worse, INFERRED).
+  Real time needs 5 passes a second. The repeat at double the cycles needs the route's keys
+  triggered on pass counts (they are timed in emulated milliseconds, so at 50,000 cycles the
+  drive differs and pass 1,050 is not reached).
 - The waits for the next tick at 01EE:0202 and 0C15:094F run during loading and the
   introduction, not while driving (MEASURED).
 - A frame limiter or a fixed simulation rate in the port changes behaviour and is an owner
