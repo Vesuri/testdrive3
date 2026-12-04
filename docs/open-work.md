@@ -11,9 +11,10 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
 1. Feasibility and the owner decisions.
    With the installed game: the doubled-cycles repeat of the pricing probe (source inventory
    "Pacing": a median 442,786 instructions of work a pass on the heaviest stretch, set by the
-   work), with the route's keys triggered on pass counts; the joystick and the other
-   sound devices if the owner wants them (the census, source inventory "Devices and
-   services", covers keyboard and Ad Lib: no EMS, XMS, mouse or CPU-speed calibration); and
+   work), with the route's keys triggered on pass counts; a route steering with the
+   joystick, tracing its gameport reads (design "Input": keyboard and joystick; the census,
+   source inventory "Devices and services", covers keyboard and Ad Lib: no EMS, XMS, mouse
+   or CPU-speed calibration); and
    copy protection (a code wheel; a wrong answer allows two minutes of driving;
    the owner's decision is a complete bypass, design "Copy protection"). For the bypass (source inventory, "Copy protection": the question,
    the comparison, the flag DS:0088 and its 12 direct accesses are traced): confirm the INFERRED
@@ -27,8 +28,8 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    Pacing is traced (`make pace`, source inventory "Pacing"): the 29.1 Hz cap binds at
    25,000 cycles; the race clock and the car's motion step 0.2 s a pass, so real time is
    5 passes a second, a 29-tick wait; the only per-tick term is the (ticks + 17) steering
-   step; the waits advance the random-number generator once an iteration. Put the cap's
-   rate to the owner (decided: the port limits it, design "Frame rate"). Sent to AmigaXDev
+   step; the waits advance the random-number generator once an iteration. The cap is decided:
+   5 passes a second (design "Frame rate"). Sent to AmigaXDev
    for the pass-limiter hook (fe61254): the rate, the wait point 078C:031D and the
    generator steps in the wait. Put the approach, donor and commit, CPU, chipset, memory,
    sound, input, copy-protection, IRQ0-delivery and early-release rows to the owner with

@@ -163,6 +163,17 @@ transfers and far transfers whose segment field is a relocated word:
   |---|---:|---|
   | fixed 25000 | 26.89 | 5 on 929 of 1,105, 6–9 on 175, one pause of 239 |
   | fixed 6000 | 15.31 | 8–15 (8 on 252 of 619) |
+  | fixed 3000 | 8.76 | 14–33 (15 on 114 of 344) |
+  | fixed 2500 | 7.18 | 16–36 (19 on 64 of 280) |
+  | fixed 2000 | 5.62 | 22–44 (23 on 109 of 216) |
+  | fixed 1800 | 4.87 | 24–50 (25 on 68 of 186) |
+
+  At 5 passes a second the game runs at real time (the race clock, below), so relative to
+  real time the game runs 0.97 times at 1,800 cycles, 1.12 at 2,000, 1.44 at 2,500, 1.75 at
+  3,000, 3.1 at 6,000 and 5.4 at 25,000 (DERIVED). Below about 6,000 cycles no pass meets the
+  cap, so the 5-tick wait never iterates, and the rate follows the scene: on the same route
+  a pass takes from 24 to 50 ticks at 1,800 cycles, so the game's speed swings by a factor of
+  two between scenes.
 
   At 25,000 cycles the 5-tick cap binds on most passes, 145.6/5 = 29.1 a second, and the
   heavier scenery later in the drive takes 6–9 ticks; at 6,000 every pass takes longer than
