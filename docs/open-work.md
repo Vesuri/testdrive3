@@ -15,9 +15,9 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    use, and copy protection (a code wheel; a wrong answer allows two minutes of driving;
    the owner's decision is a complete bypass, design "Copy protection"). For the bypass (source inventory, "Copy protection": the question,
    the comparison, the flag DS:0088 and its 12 direct accesses are traced): name the gated
-   features at 00206, 00621/00673, 00758/00799 and 086F6/088AC/0969D; catch indirect reads
-   of DS:0088/0089 and reads of the program's own code bytes with a data-read watch
-   (requested from AmigaXDev); find what `PLAYDISK.DAT` and the selection at 01EE:3636 do;
+   features at 00206, 00621/00673, 00758/00799 and 086F6/088AC/0969D; run the read watch (no
+   indirect reads and no checksum on the first two routes) on routes that finish a course,
+   change play disk and car, and pass 01EE:3636; find what `PLAYDISK.DAT` and the selection at 01EE:3636 do;
    move the reference route to the right answer (from the table, so it holds if the question
    changes). The bypass then sets DS:0088 from start-up and removes the clear at 055B4, so
    every reader takes the right-answer path. Acceptance for the bypass, later: no question

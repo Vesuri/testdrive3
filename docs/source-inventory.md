@@ -218,11 +218,20 @@ segment:offset form where it helps (MEASURED unless marked).
   | 00206, 00758, 00799 | read | state-machine branches (DS:0086 states 2, 4, 5; DS:09C1) |
   | 086F6, 088AC, 0969D | read | with DS:0B05 set and DS:09C0 clear, features run only when set (not yet named) |
 
-- **Not yet excluded:** indirect reads of DS:0088 or DS:0089, other checks not tied to them
-  (reads of the program's own bytes, the `PLAYDISK.DAT` contents, timing), and what the
-  unnamed gated features are. A right-answer and a wrong-answer run diverge from the first
-  frame of the drive (different traffic), so an executed-code diff alone cannot separate
-  the gated code from ordinary divergence.
+- **Read watch** (shared `DOSREF_READ_WATCH` on DS:0088–0089, `DOSREF_CODE_READS`; a
+  right-answer and a wrong-answer route, each through the menu, the question and over two
+  minutes of driving or to game over, at fixed 25,000 cycles): every read of DS:0088 and
+  DS:0089 comes from a site in the table above or from the EXEPACK stub moving the image
+  (MEASURED); 0969D and 00758 did not run on these routes. No reader of executed code bytes
+  reads more than 8 distinct words outside the EXEPACK stub's read of its own 32-byte
+  header: the reads are variables kept in code segments (the saved IRQ0 vector at
+  0C15:1099 and others), not a checksum (MEASURED for these routes). No route opened
+  `TD3.EXE` as a file.
+- **Not yet excluded:** checks on paths these routes did not reach (a finished course, other
+  play disks and cars, the selection at 01EE:3636), what the unnamed gated features are, and
+  what `PLAYDISK.DAT` holds. A right-answer and a wrong-answer run diverge from the first
+  frame of the drive (different traffic), so an executed-code diff alone cannot separate the
+  gated code from ordinary divergence; the read watch can.
 - The game wrote no file in either run; it tries `SCENE01.HI`, which does not exist yet.
 
 ## Not yet known
