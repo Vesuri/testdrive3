@@ -169,18 +169,43 @@ transfers and far transfers whose segment field is a relocated word:
   the cap. The route answers the code wheel right, so the drive is not cut at two race-clock
   minutes (with a wrong answer the first 28 s gave 29.13 and 15.63, all capped at 25,000).
   The runs are deterministic (repeated runs give the same numbers).
-- The only executed reader of DGROUP:B6C2 is 0A81:000A, which multiplies (ticks + 17) by the
-  word DGROUP:121E and by 7 before a chain of long-arithmetic calls (MEASURED: the executed
-  bitmap; what the product drives is not yet known). A step of (ticks + 17) grows only from
-  22 at 5 ticks to 46 at 29, so it compensates a slow frame only in part (DERIVED).
-- The race clock on the dashboard advances about 0.2 game seconds per pass at both speeds:
-  5.79 game seconds per emulated second at 29.13 passes (0.199 a pass) and 3.04 at 15.63
-  (0.195 a pass), read from the script's screen dumps to the clock's 1-second resolution
-  (MEASURED). On a machine at the cap the clock runs 5.8 times faster than real time; it
-  would match real time at about 5 passes a second, a rate a 1990 PC may have drawn
-  (INFERRED). This agrees with the owner's observation that the game runs far too fast at
-  any usable cycle setting while the music, on IRQ0, keeps its speed (owner, 2026-11-30).
-- Waits for the next tick at 01EE:0202 and 0C15:094F run during loading and the
+- The only executed reader of DGROUP:B6C2 is 0A81:000A, in the routine 096F:0000 (called at image
+  offset 156C5, after the race-clock update at 0EA0:00BC): it multiplies (ticks + 17) by the word DGROUP:121E and by 7, scales
+  the product through long-arithmetic calls and adds it to, or with DGROUP:124C negative
+  subtracts it from, the word DGROUP:1248; DGROUP:1246 then follows DGROUP:1248 by a limited
+  step (MEASURED, static and the executed bitmap). The names steering target and steering
+  angle are INFERRED. This is the only per-tick term found: a step of (ticks + 17) grows only
+  from 22 at 5 ticks to 46 at 29, so it compensates a slow pass only in part (DERIVED).
+- The race clock advances exactly one count a pass: 0EA0:00D2 increments DGROUP:B6BC, and at
+  5 it clears it and increments the seconds (DGROUP:B6BF), at 60 the minutes (DGROUP:B6C0),
+  which stop at 59; DGROUP:9441 nonzero holds the clock (MEASURED, static; snapshots on six
+  consecutive passes at 25,000 cycles show one count each and the seconds stepping on the
+  fifth). So a pass is 0.2 race-clock seconds whatever the ticks, and the clock runs at real
+  time at 5 passes a second, a wait of 29 ticks (145.65 / 29 = 5.02 a second) (DERIVED). At
+  the cap the clock runs 5.8 times faster than real time, which agrees with the owner's
+  observation that the game runs far too fast while the music, on IRQ0, keeps its speed
+  (owner, 2026-11-30).
+- The car's motion is per pass too. Holding the accelerator from the 30th pass (Chevrolet
+  CERV III, the default car, 25,000 cycles) the word DGROUP:1292 went 6, 15, 29, 34, 50, 55,
+  68 at 5-pass steps and levelled at 134–138 by pass 100 (MEASURED, a call probe at 09ED8
+  that sees it on the stack). Read as miles an hour (INFERRED: the name, from its range), that
+  is 0 to 60 in about 32 passes: 6.4 s at 0.2 s a pass, about 1.1 s at the cap. The physics
+  steps at the same 0.2 s a pass as the clock (INFERRED from the plausible 0–60 time).
+- The random-number generator is 0000:0F30, a linear congruential step on the long word
+  DGROUP:00D2 (multiplier 41C64E6Dh, increment 3039h), returning the high word masked to 15
+  bits (MEASURED, static). The driving loop calls it once a pass at 078C:0295 and once on
+  every iteration of the 5-tick wait at 078C:031D, and discards both results, so they only
+  advance the generator (MEASURED, static: the locals are never read). The wait for the next
+  tick at 01EE:0202 calls it on each iteration too (01EE:01FA) and keeps the last value in a
+  local whose address 01EE:02A6 passes on (MEASURED, static; what reads it is not yet known). At 25,000 cycles the
+  right-answer route makes a median 6,817 wait iterations a pass (0 on 187 of 1,105 passes,
+  at most 14,449) and exactly one other call a pass; at 6,000 cycles the wait never iterates
+  (MEASURED, call probes). Every random choice therefore depends on the machine's speed:
+  the code-wheel question at 6,000 cycles differs from the one at 25,000 (MEASURED,
+  `tools/code_wheel.py`). A port comparable with the reference has to make the reference's
+  number of generator steps in each wait, recorded per wait in the reference run, or the
+  comparison has to start from a captured generator state (DERIVED).
+- The waits for the next tick at 01EE:0202 and 0C15:094F run during loading and the
   introduction, not while driving (MEASURED).
 - A frame limiter or a fixed simulation rate in the port changes behaviour and is an owner
   decision (shared `playbooks/fixed-time-simulation.md`).

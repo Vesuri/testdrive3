@@ -23,12 +23,12 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    shown, and the port matches the reference's right-answer run, including drives past two
    race-clock minutes and a whole course.
    Pacing is traced (`make pace`, source inventory "Pacing"): the 29.1 Hz cap binds at
-   25,000 cycles and the race clock advances 0.2 s a pass; put a frame-limiter row to the
-   owner with this (decided: the port limits it, design "Frame rate"); trace what the
-   (ticks + 17) step at 0A81:000A drives and measure the pass rate at which the game runs
-   at real-time speed, for the cap's rate. Send AmigaXDev the measured rate and the wait
-   point (078C:031D's tick wait or the pass head 078C:008A) for the shared runtime's pass
-   limiter hook (AmigaXDev fe61254). Put the approach, donor and commit, CPU, chipset, memory,
+   25,000 cycles; the race clock and the car's motion step 0.2 s a pass, so real time is
+   5 passes a second, a 29-tick wait; the only per-tick term is the (ticks + 17) steering
+   step; the waits advance the random-number generator once an iteration. Put the cap's
+   rate to the owner (decided: the port limits it, design "Frame rate"). Sent to AmigaXDev
+   for the pass-limiter hook (fe61254): the rate, the wait point 078C:031D and the
+   generator steps in the wait. Put the approach, donor and commit, CPU, chipset, memory,
    sound, input, copy-protection, IRQ0-delivery and early-release rows to the owner with
    this evidence and the census (source inventory). The approach is set: the shared
    AmigaXDev translator and runtime ([design](design.md)); send AmigaXDev the device and
