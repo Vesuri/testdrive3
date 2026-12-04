@@ -10,10 +10,10 @@ help:
 	@echo 'make inspect        inventory the disks without running them (tmp/dos/inspect); INSPECT PASS'
 	@echo 'make test-inspect   planted defects against the unpack, census and FAT12 checks'
 	@echo 'make dos-install    install and configure with INSTALL.EXE and SETUP.EXE, scripted; INSTALL PASS'
-	@echo 'make pace           measure the driving loop pacing on the reference (CYCLES=fixed 25000)'
+	@echo 'make pace           measure the driving loop pacing on the reference (CYCLES=fixed 1800)'
 	@echo 'make entry          the memory at the game entry against the image rebuilt from the files'
-	@echo 'make ref            the reference loop: two runs, milestones, equal captures (CYCLES=fixed 25000)'
-	@echo 'make dos-play       play the configured game in a DOSBox-X window (fresh copy; CYCLES=fixed 25000)'
+	@echo 'make ref            the reference loop: two runs, milestones, equal captures (CYCLES=fixed 1800)'
+	@echo 'make dos-play       play the configured game in a DOSBox-X window (fresh copy; CYCLES=fixed 1800)'
 	@echo 'make check          verify the inputs, the shared toolchain and the pinned reference DOSBox-X'
 
 verify-input:
@@ -31,7 +31,7 @@ test-inspect: inspect
 dos-install: inspect
 	@$(ENV) python3 tools/dos_install.py
 
-CYCLES ?= fixed 25000
+CYCLES ?= fixed 1800
 dos-play:
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
 	@$(ENV) python3 tools/dosref_run.py play --window --cycles '$(CYCLES)' --c tmp/dos/configured \

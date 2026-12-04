@@ -6,7 +6,7 @@ tools/code_wheel.py) from disposable copies of the configured tree, each with sn
 named milestones, checked by guest state:
   question  0000:0176  the call of the code-wheel question (image 00176), DS:0086 = 2
   right     0000:0187  after the right-answer store, DS:0086 = 2 and DS:0088 = 1
-  drive     078C:008A  the 300th pass of the driving loop (image 0794A), DS:0086 = 5, DS:0088 = 1
+  drive     078C:008A  the 150th pass of the driving loop (image 0794A), DS:0086 = 5, DS:0088 = 1
 and call probes at the pass head and in the driving loop's 5-tick wait (07BEB, one
 random-number step an iteration, source inventory "Pacing"), written per pass to
 waits.csv in each run directory (pass, steps), for the shared pass limiter's replay.
@@ -29,7 +29,7 @@ import dosref_run
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / 'tools/dos/drive.script'
 DGROUP = 0x2C12                      # DS at run time (load segment 105B + 1BB7)
-DRIVE_PASS = 300
+DRIVE_PASS = 150                     # about 190 passes at the reference's 1,800 cycles
 MILESTONES = [                       # (name, image offset, visits after the previous, state)
     ('question', 0x00176, 1, {0x86: 2}),
     ('right', 0x00187, 1, {0x86: 2, 0x88: 1}),
@@ -102,7 +102,7 @@ def check_same(a: Path, b: Path, wa, wb, flip=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--cycles', default='fixed 25000')
+    ap.add_argument('--cycles', default='fixed 1800')
     ap.add_argument('--plant', action='store_true', help='also run the planted defects')
     a = ap.parse_args()
     answer = code_wheel.answer(TEMPLATE, a.cycles)

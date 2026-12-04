@@ -47,7 +47,7 @@ def analyse(probe_csv: Path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--cycles', default='fixed 25000')
+    ap.add_argument('--cycles', default='fixed 1800')
     ap.add_argument('--script', default=SCRIPT, help='another route (planted defects)')
     a = ap.parse_args()
     template = Path(a.script)

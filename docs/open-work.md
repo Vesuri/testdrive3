@@ -41,8 +41,9 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    the shared translator's rules and phase gates into `AGENTS.md` and `docs/phases.md` from
    AmigaXDev, `docs/port-plan.md` rewritten from draft to the plan.
 2. P1, the reference loop: the gate 1 exit in `docs/phases.md`.
-   Built ahead of the decisions, at fixed 25,000 cycles: `make ref` runs the right-answer
-   route twice from disposable copies, reaches the milestones question, right and the 300th
+   Built ahead of the other decisions, at the reference's fixed 1,800 cycles (design "Reference
+   machine"): `make ref` runs the right-answer
+   route twice from disposable copies, reaches the milestones question, right and the 150th
    driving pass by guest state (DS:0086, DS:0088), requires RAM, VRAM and DAC equal between
    the runs at each, and writes each run's per-pass wait steps (`waits.csv`, a probe at
    07BEB) for the shared pass limiter's replay (AmigaXDev 12f83eb); `make entry` checks the
@@ -50,9 +51,7 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    bytes at load segment 105B). Both have planted defects.
    Still open: the EXEPACK row in [design](design.md) (the stubs run as on a PC in this
    build; trace from the stub with `DOSREF_IMAGE_BYTES=165744`, or another choice the owner
-   makes), the fixed cycle count (no CPU-speed calibration was found, source inventory
-   "Devices and services"; the cycle count sets the generator's steps and the question),
-   the machine's memory (the game uses conventional memory only), scene checks (stable
+   makes), the machine's memory (the game uses conventional memory only), scene checks (stable
    crops) at each route's end, and the gate 1 text from AmigaXDev in P0. Every reference
    run starts with `tools/dosbox_x_check.sh`.
    Acceptance (before the copy): one command boots the installed game from a disposable
