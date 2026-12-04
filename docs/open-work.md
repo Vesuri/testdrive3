@@ -13,17 +13,16 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    of driving reach (shared playbook §2, "Price the target"), the game's pacing and any
    CPU-speed calibration, the video modes, sound and input devices, memory, EMS and XMS
    use, and copy protection (a code wheel; a wrong answer allows two minutes of driving;
-   the owner's decision is a complete bypass, design "Copy protection"). For the bypass:
-   find the question routine, the answer comparison and every flag or value it leaves;
-   find every reader of those in the static map and the traces (the two-minute limit and
-   anything else); look for further checks elsewhere: the `A:PLAYDISK.DAT` read and its
-   `MASTER PLAY DISK` contents, reads of the program's own code or data bytes (checksums),
-   later or delayed questions, and anything that depends on the answer screen having run.
-   Derive the right answer from the comparison so the reference can answer by script, then
-   compare traces of right and wrong answers: every divergence must be explained.
-   Acceptance for the bypass, later: with no question shown or any answer accepted, the
-   port matches the reference's right-answer run, including drives past two minutes and a
-   whole course.
+   the owner's decision is a complete bypass, design "Copy protection"). For the bypass (source inventory, "Copy protection": the question,
+   the comparison, the flag DS:0088 and its 12 direct accesses are traced): name the gated
+   features at 00206, 00621/00673, 00758/00799 and 086F6/088AC/0969D; catch indirect reads
+   of DS:0088/0089 and reads of the program's own code bytes with a data-read watch
+   (requested from AmigaXDev); find what `PLAYDISK.DAT` and the selection at 01EE:3636 do;
+   move the reference route to the right answer (from the table, so it holds if the question
+   changes). The bypass then sets DS:0088 from start-up and removes the clear at 055B4, so
+   every reader takes the right-answer path. Acceptance for the bypass, later: no question
+   shown, and the port matches the reference's right-answer run, including drives past two
+   race-clock minutes and a whole course.
    Pacing is traced (`make pace`, source inventory "Pacing"): the 29.1 Hz cap binds at
    25,000 cycles and the race clock advances 0.2 s a pass; put a frame-limiter row to the
    owner with this (decided: the port limits it, design "Frame rate"); trace what the

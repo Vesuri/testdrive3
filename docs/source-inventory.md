@@ -185,11 +185,45 @@ transfers and far transfers whose segment field is a relocated word:
 
 ## Copy protection
 
-After the main select screen the game asks for a code-wheel answer ("Use the Pacific --
-Yosemite wheel, Jaguar Top Speed, and enter the correct answer"). A wrong answer gives
-"Wrong. You may play for 2 minutes." and starts the drive (MEASURED, `make pace` route);
-`tools/dos/drive.script` enters a wrong answer. Where the check lives, and what ends the drive
-after two minutes, is not yet traced.
+Traced with differential runs (typed answer without and with Enter; right and wrong answers
+with the same keys) and RAM snapshots; addresses are `TD3.EXE` image offsets with the
+segment:offset form where it helps (MEASURED unless marked).
+
+- **The question.** The routine at 01EE:1EC2 (03DA2) is called once from the top-level state
+  machine at 00176. It returns 0 at once when the flag DS:0088 is set. It picks one of two
+  wheels, at random through 0:0F30 unless DS:0089 holds a wheel to ask again
+  (DS:0089 − 1), draws the question and reads up to four characters into DS:EA26.
+- **The comparison** (01EE:2454–2496): for k = 1..4, the nibble swap of FFh minus character
+  k must equal the table byte at DS:8DB9 + si + k, si chosen with the question; a mismatch
+  ends the loop and counts an error. The table therefore gives every answer:
+  character = FFh − nibble-swap(byte). The answer derived this way for the reference route's
+  question (fixed 25,000 cycles, `tools/dos/drive.script`'s timing) shows "Right." (MEASURED;
+  the answer itself is byte-derived and not committed).
+- **What the answer leaves behind.**
+  - A right answer shows "Right." (DS:1DAE), clears DS:0089 and returns 0, and the caller sets DS:0088 = 1.
+  - A wrong answer shows "Wrong. You may play for 2 minutes." (DS:1DB7), sets DS:0089 to the wheel + 1, returns 1 and leaves DS:0088 at 0.
+- **Every direct access to DS:0088** (a scan of the image for the address as a direct
+  memory operand, cross-checked against all traces' executed bytes; indirect accesses
+  would not show):
+
+  | Site | Access | Effect (DERIVED from the code) |
+  |---|---|---|
+  | 0000D | write 0 | start-up |
+  | 00182 | write 1 | right answer |
+  | 055B4 | write 0 | leaving the selection screen at 01EE:3636 with a different DS:0AFE selection (it calls 01EE:2736 first): the question is asked again |
+  | 03DA9 | read | the question routine returns at once when set |
+  | 07BBD | read | in the driving loop, before the 5-tick wait: unset and DS:B6C0 = 2 (two race-clock minutes, 5.8 times faster than real time at the cap) ends the drive (message 1Fh through 0:1774, DS:008A = 3) |
+  | 0027B | read | four 1Bh-byte records at DS:E7BC get 5 when set and 1 when not: lives (INFERRED from the right-answer run's "This is your last life...") |
+  | 00621, 00673 | read | when unset, the call 01EE:1D22 is skipped and DS:09D6/09D8 are cleared after a drive (result keeping; not yet named) |
+  | 00206, 00758, 00799 | read | state-machine branches (DS:0086 states 2, 4, 5; DS:09C1) |
+  | 086F6, 088AC, 0969D | read | with DS:0B05 set and DS:09C0 clear, features run only when set (not yet named) |
+
+- **Not yet excluded:** indirect reads of DS:0088 or DS:0089, other checks not tied to them
+  (reads of the program's own bytes, the `PLAYDISK.DAT` contents, timing), and what the
+  unnamed gated features are. A right-answer and a wrong-answer run diverge from the first
+  frame of the drive (different traffic), so an executed-code diff alone cannot separate
+  the gated code from ordinary divergence.
+- The game wrote no file in either run; it tries `SCENE01.HI`, which does not exist yet.
 
 ## Not yet known
 
