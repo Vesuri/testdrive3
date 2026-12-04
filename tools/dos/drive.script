@@ -1,0 +1,41 @@
+delay 1500
+mode 13
+delay 15000
+key enter
+delay 6000
+key enter
+delay 6000
+key 1 2 3 enter
+delay 10000
+vga d00.vga
+key up up up
+delay 3000
+vga d01.vga
+key up up up
+delay 3000
+vga d02.vga
+key up up up
+delay 3000
+vga d03.vga
+key up up up
+delay 3000
+vga d04.vga
+key up up up
+delay 3000
+vga d05.vga
+key up up up
+delay 3000
+vga d06.vga
+key up up up
+delay 3000
+vga d07.vga
+key up up up
+delay 3000
+vga d08.vga
+key up up up
+delay 3000
+vga d09.vga
+key up up up
+delay 3000
+vga d10.vga
+done

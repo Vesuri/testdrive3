@@ -12,9 +12,10 @@ decisions. Later phases are added from AmigaXDev's phase gates in P0.
    With the installed game: the frame-limiter probe on the heaviest scene the first minutes
    of driving reach (shared playbook §2, "Price the target"), the game's pacing and any
    CPU-speed calibration, the video modes, sound and input devices, memory, EMS and XMS
-   use, and copy protection. Pacing has a first static look (source inventory, "Pacing"):
-   trace which loop drives the car, whether its 5-tick wait at 078C:031D binds, and what the
-   elapsed-tick byte feeds; then put a frame-limiter row to the owner. Put the approach, donor and commit, CPU, chipset, memory,
+   use, and copy protection (a code wheel; a wrong answer allows two minutes of driving).
+   Pacing is traced (`make pace`, source inventory "Pacing"): the 29.1 Hz cap binds at
+   25,000 cycles and the race clock advances 0.2 s a pass; put a frame-limiter row to the
+   owner with this, and trace what the (ticks + 17) step at 0A81:000A drives. Put the approach, donor and commit, CPU, chipset, memory,
    sound, input, copy-protection, IRQ0-delivery and early-release rows to the owner with
    this evidence and the census (source inventory). The approach is set: the shared
    AmigaXDev translator and runtime ([design](design.md)); send AmigaXDev the device and

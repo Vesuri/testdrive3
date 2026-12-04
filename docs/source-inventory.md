@@ -148,27 +148,50 @@ transfers and far transfers whose segment field is a relocated word:
   wait (DERIVED). 127 `in`/`out dx` sites reach the VGA, sound and joystick ports (to be
   mapped in P2).
 
-## Pacing (first look)
+## Pacing
 
 - `TD3.EXE` installs its own IRQ0 handler (0C15:10E6, via INT 21h AX=2508h at 0C15:10B2) and
   sets PIT channel 0 to divisor 2000h, 145.6 Hz; it restores divisor 0 on exit (0C15:10CD)
   (MEASURED, static). Each tick calls the sound code (1AA1:03DA), increments the word at
   DGROUP:00A0 and chains to the BIOS handler every eighth tick, keeping 18.2 Hz there
-  (MEASURED, static).
-- The game code reads that counter: once per pass of a loop at 078C:008A it stores the
-  ticks elapsed since the previous pass (byte DGROUP:B6C2); a loop at 078C:031D does not go
-  on before 5 ticks (34 ms, a cap near 29 frames a second); 01EE:0202 and 0C15:094F wait
-  for the next tick; 0C15:066F times the joystick read against it (DERIVED, static). Which
-  loop drives the car, and what the elapsed count feeds, needs the trace (open work 1).
-- The owner observed in `make dos-play` that the music keeps its speed at any cycle setting
-  while the game runs far too fast even at fixed 6,000 cycles, the simulation advancing
-  with the rendered frames (MEASURED by the owner, 2026-11-30). A per-frame physics step
-  under a 29 Hz cap, tuned on PCs that drew far fewer frames, would explain it (INFERRED).
-  A frame limiter or a fixed simulation rate in the port changes behaviour and is an owner
+  (MEASURED, static). The handler runs at 145.65 Hz on the reference (MEASURED, `make pace`).
+- The driving loop's head is 078C:008A: each pass stores the ticks elapsed since the previous
+  pass in the byte DGROUP:B6C2, and the loop at 078C:031D does not start the next pass before
+  5 ticks have passed (MEASURED, `make pace`, traced with call probes):
+
+  | Cycles | Passes a second | Ticks per pass |
+  |---|---:|---|
+  | fixed 25000 | 29.13 | 5 on all 822 |
+  | fixed 6000 | 15.63 | 8–15 (8 on 269 of 633) |
+
+  At 25,000 cycles the 5-tick cap binds and the game runs at its ceiling, 145.6/5 = 29.1
+  passes a second; at 6,000 a pass takes longer than the cap. Both runs are deterministic
+  (the 6,000-cycle numbers repeat exactly).
+- The only executed reader of DGROUP:B6C2 is 0A81:000A, which multiplies (ticks + 17) by the
+  word DGROUP:121E and by 7 before a chain of long-arithmetic calls (MEASURED: the executed
+  bitmap; what the product drives is not yet known). A step of (ticks + 17) grows only from
+  22 at 5 ticks to 46 at 29, so it compensates a slow frame only in part (DERIVED).
+- The race clock on the dashboard advances about 0.2 game seconds per pass at both speeds:
+  5.79 game seconds per emulated second at 29.13 passes (0.199 a pass) and 3.04 at 15.63
+  (0.195 a pass), read from the script's screen dumps to the clock's 1-second resolution
+  (MEASURED). On a machine at the cap the clock runs 5.8 times faster than real time; it
+  would match real time at about 5 passes a second, a rate a 1990 PC may have drawn
+  (INFERRED). This agrees with the owner's observation that the game runs far too fast at
+  any usable cycle setting while the music, on IRQ0, keeps its speed (owner, 2026-11-30).
+- Waits for the next tick at 01EE:0202 and 0C15:094F run during loading and the
+  introduction, not while driving (MEASURED).
+- A frame limiter or a fixed simulation rate in the port changes behaviour and is an owner
   decision (shared `playbooks/fixed-time-simulation.md`).
+
+## Copy protection
+
+After the main select screen the game asks for a code-wheel answer ("Use the Pacific --
+Yosemite wheel, Jaguar Top Speed, and enter the correct answer"). A wrong answer gives
+"Wrong. You may play for 2 minutes." and starts the drive (MEASURED, `make pace` route);
+`tools/dos/drive.script` enters a wrong answer. Where the check lives, and what ends the drive
+after two minutes, is not yet traced.
 
 ## Not yet known
 
-How the game paces itself
-and whether it calibrates to CPU speed, its memory and EMS/XMS use, the copy protection, the
+What the (ticks + 17) step drives, whether anything calibrates to CPU speed, its memory and EMS/XMS use, the copy protection's code, the
 `.DAT` container and `.LZ` formats, and the code behind the unresolved indirect transfers.

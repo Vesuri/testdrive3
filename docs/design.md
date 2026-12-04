@@ -20,7 +20,7 @@ proposal, it is a default to put to the owner, not a decision.
 | Memory | Open; sized from measurements of the original's conventional, EMS and XMS use |
 | Sound | Open. The release supports PC speaker, Tandy 3-voice, CMS, MT-32/LAPC-1 and Ad Lib/Sound Blaster |
 | Input | Open. The release offers keyboard only, digital and analogue joystick steering; no mouse calls in the reached code |
-| Copy protection | Open; not yet known whether the release has any (manual-lookup questions were common in 1990) |
+| Copy protection | Open. MEASURED: a code-wheel question after the main select screen; a wrong answer allows two minutes of driving ([source inventory](source-inventory.md)). Bypass, scripted answer or kept as is is the owner's choice |
 | EXEPACK handling | Open; chosen in P1 before the first reference (open work 2). MEASURED: in the shared build the `dos exepack` setting has no effect (its unpacker is compiled only into OSFREE builds), so every stub runs as on a PC and fails when loaded below 64 KiB with A20 on. The install and play runs use `loadfix -a` with the automatic A20 and LOADFIX retries off; a trace would arm at the stub (`DOSREF_IMAGE_BYTES=165744` for `TD3.EXE`) |
 | Reference machine | Open; a scripted DOSBox-X 386 normal core at fixed cycles set once, chosen in P1 (shared `reference/dos-reference.md`) |
 | IRQ0 delivery | Open. The shared playbook prefers asynchronous delivery; Comanche's owner chose poll points in every build with asynchronous delivery priced later. Put both to the owner with the census and the handler's footprint |

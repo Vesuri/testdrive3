@@ -24,6 +24,7 @@ make inspect        # the disks' files, headers, unpacked executables and census
 make test-inspect   # planted defects against the inspect checks; INSPECT SABOTAGE PASS
 make dos-install    # INSTALL.EXE and SETUP.EXE, scripted, twice; prints INSTALL PASS
 make dos-play       # the configured game in a DOSBox-X window, on a fresh copy
+make pace           # the driving loop's pacing, traced (CYCLES='fixed N'); prints PACE PASS
 make check          # the inputs, the m68k toolchain, amigaxdev, dosbox-x and 7zz
 ```
 

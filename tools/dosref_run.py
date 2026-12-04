@@ -13,7 +13,8 @@ Exit status: 0 the script logged DONE; 2 no DONE (emulated time limit, or the em
 exited); 4 emulator failure (a script FAIL, CPU limit, host deadline). 3 is reserved for a
 guest fault (INT 0 or INT 6), which needs the trace and is not detected yet. An interactive
 window without a script returns 0 when closed normally and 4 otherwise.
-tools/dosbox_x_check.sh runs first and must pass.
+tools/dosbox_x_check.sh runs first and must pass. DOSREF_ settings come only from the
+caller (extra_env), never from the calling shell.
 """
 from __future__ import annotations
 
@@ -87,7 +88,7 @@ def kill_recorded(pidfile: Path):
 
 
 def run(name, c_from=None, a_from=None, autoexec=(), script=None, time_limit_ms=600_000,
-        cpu_seconds=600, wall_seconds=1800, cycles='max', window=False, keep_c_from=None):
+        cpu_seconds=600, wall_seconds=1800, cycles='max', window=False, keep_c_from=None, extra_env=None):
     """Returns (status, run directory)."""
     check_emulator()
     emulator = os.environ['AMIGA_DOSBOX_X']
@@ -111,7 +112,8 @@ def run(name, c_from=None, a_from=None, autoexec=(), script=None, time_limit_ms=
     (rd / 'dosbox-x.conf').write_text(CONF.format(
         output='opengl' if window else 'surface', cycles=cycles,
         autoexec='\n'.join(lines)))
-    env = dict(os.environ)
+    env = {k: v for k, v in os.environ.items() if not k.startswith('DOSREF_')}
+    env.update(extra_env or {})
     args = [emulator, '-conf', 'dosbox-x.conf', '-fastlaunch', '-nomenu']
     if not window:
         env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy')
