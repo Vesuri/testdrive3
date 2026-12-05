@@ -122,7 +122,7 @@
 #define RT_DOS_GET_DTA 0
 #define RT_DOS_BREAK_FLAG 0
 #define RT_COMMAND_TAIL 0          /* launched without arguments */
-#define RT_EXEC_WHOLE_PAGES 1
+#define RT_EXEC_WHOLE_PAGES 0      /* the file ends at the header's module length, 1E41Fh (MEASURED) */
 #define RT_EXEC_BUFFERED 1
 #define RT_BIOS_DATA 1
 #define RT_BIOS_CONFIG 0           /* no INT 15h, no ROM read */
@@ -149,6 +149,39 @@
 #define RT_VGA_CRTC_UNDERLINE_OK(v) ((void)(v), 0)
 #define RT_VGA_CRTC_MODE_OK(v) ((void)(v), 0)
 
+/* -- options added since the runtime's a331ea7 (AmigaXDev de4cd66), from this game's
+ * profile: the services and ports MEASURED on the reference (the service log and the port
+ * aggregates; source inventory "Devices and services"); a 0 stops on the call or access -- */
+#define RT_ASYNC_HANDLER_TABLE 1   /* the translator's async_handler_table (port/ options) */
+#define RT_BENCH 1
+#define RT_DAC_CHANGES 1
+#define RT_DAC_READS 0             /* the game never reads 3C7h/3C9h */
+#define RT_DAC_WORD_OUT 0          /* byte writes to 3C8h only */
+#define RT_DOS_CURRENT_DIR 1       /* AH=47h at start, from C:\TD3; no AH=3Bh */
+#define RT_DOS_DIR_ENTRIES 0       /* no AH=4Eh/4Fh */
+#define RT_DOS_DRIVE_SDA 1         /* AH=19h */
+#define RT_DOS_EMM_HOLDS_SFT 0     /* no EMMXXXX0 open */
+#define RT_DOS_EMM_INFO 0
+#define RT_DOS_FREE_OWNED 1        /* AH=49h frees its own block: any other stops */
+#define RT_DOS_GET_DATE 0          /* no AH=2Ah */
+#define RT_DOS_LOAD_OVERLAY 0
+#define RT_DOS_RAW_INPUT 0         /* no AH=07h */
+#define RT_DOS_SELECT_DRIVE 0      /* no AH=0Eh */
+#define RT_DOS_STATUS_FILES 0      /* AH=44h only AL=00h (handles 0-5), never 4407h */
+#define RT_DSP_BUSY_ALTERNATE 0    /* no Sound Blaster DSP */
+#define RT_DSP_CARD 0
+#define RT_EMS_HANDLE_PAGES 0      /* no EMS */
+#define RT_EMS_MERGED_ALIASES 0
+#define RT_EMS_SAVE_MAP 0
+#define RT_GAMEPORT_ABSENT 0       /* the joystick is an input (design "Input") */
+#define RT_GUEST_VECTOR_TOP 1      /* the game's handlers (IRQ0 1C70:10E6, INT 09h) lie between its PSP and RT_TOP_SEG */
+#define RT_IRQ0_BIOS_TICK 1        /* the handler chains the BIOS tick every eighth IRQ0 */
+#define RT_IRQ_POST_RAISES 1
+#define RT_KEY_IDLE 0              /* no key wait: RT_KEY_READS is 0 */
+#define RT_MOUSE_SCALE 0           /* no mouse */
+#define RT_SMC_WINDOW 1            /* the translator's smc_window (port/ options) */
+#define RT_VRAM_WINDOW 0           /* the drawn-frame model (RT_FRAME_DRAWN) */
+
 /* -- tuning (not yet measured: set with the host bench) -- */
 #define RT_BENCH_FRAME_TICKS 8
 #define RT_BENCH_FRAME_SERVICES 4
@@ -166,6 +199,10 @@
 #define FM_EFFECT_TICK_HZ (1193182.0 / 8192.0)
 #define FM_EFFECT_FIXES 1
 #define FM_STATICS_ALIGNED 1
+#define FM_LOOP_INDEX 1
+#define FM_EFFECT_ATTACK_END 1
+#define FM_EFFECT_SHORT_FADE 1
+#define SB_QUEUE 0                 /* no Sound Blaster */
 #define FM_LEVEL_SHIFT 5           /* no sample channel: full scale */
 #define FM_RESERVE_SLOTS 0
 #ifndef FILE_BUFFER_BYTES

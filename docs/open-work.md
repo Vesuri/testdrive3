@@ -22,7 +22,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    reference's right-answer run, including drives past two race-clock minutes and a whole
    course.
 2. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
-   Started: the translator (AmigaXDev 0a5241e) and the runtime (a331ea7) are vendored
+   Started: the translator (AmigaXDev 0a5241e) and the runtime (de4cd66) are vendored
    (`make vendor-check`); the image model `tools/td3_model.py` (the unpacked image, 35 code
    segments from the static descent, the trace corpus), `port/` (8086, no overlays, async
    interrupts, no drivers, no EMS; load segment 105Bh; vectors 00h, 08h, 09h and 24h; the BIOS
@@ -43,13 +43,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    AmigaXDev. `src/port/` is in, every value measured on
    the reference (`make port-check`, `make dos-probe`): the PSP and MCBs as LOADFIX leaves
    them, 113 vectors, the BDA, the SDA, the drive answers, the attribute palette, the PIC
-   mask; every runtime module compiles against it. It already sets three names AmigaXDev
-   agreed to add to the runtime: `RT_EXEC_EXEPACK` (the runtime unpacks the EXEPACK root
-   and enters with the stub's exit state; the stub's 18 bytes of interrupt frames below its
-   stack are masked in lockstep), `RT_PIT_UNLATCHED` (the seed mix at 0C850 reads 40h and 42h
-   without a latch; the platform answers channel 2's frozen 0529h) and `RT_PSP_HANDLER_SEG`
-   (the PSP's INT 23h/24h segment, COMMAND.COM's 0701h, not the parent LOADFIX's 0814h).
-   Next: those reads bounded and the three runtime options synced; then generation's next
+   mask; every runtime module compiles against it, and the runtime's own EXEC
+   (`RT_EXEC_EXEPACK`, `tools/exepack_dump.c` on the host) unpacks TD3.EXE into the entry
+   snapshot's image and stub copy byte for byte and enters with its registers (the stub's
+   18 bytes of interrupt frames below its stack are not reproduced: masked in lockstep). It
+   already sets two names AmigaXDev is adding: `RT_PIT_UNLATCHED` (the seed mix at 0C850
+   reads 40h and 42h without a latch; the platform answers channel 2's frozen 0529h) and
+   `RT_PSP_HANDLER_SEG` (the PSP's INT 23h/24h segment, COMMAND.COM's 0701h, not the parent
+   LOADFIX's 0814h: the 4 PSP bytes `make port-check` holds pending).
+   Next: those reads bounded and the two runtime options synced; then generation's next
    stops.
    Acceptance: the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped (the code writes are

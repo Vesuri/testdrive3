@@ -19,6 +19,10 @@ RT_VRAM_STRAY_AT	macro
 	endm
 FM_EFFECT_FIXES	macro
 	endm
+RT_BENCH	macro
+	endm
+RT_SMC_WINDOW	macro
+	endm
 
 ; The private guest stack of interrupt handlers (port_config.h RT_IRQ_SS, RT_IRQ_SP): the
 ; monochrome window, unmapped in the game's colour modes.

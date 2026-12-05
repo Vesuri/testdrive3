@@ -12,9 +12,12 @@ runtime gives, RT_EXEC_EXEPACK), the media byte in RAM, the private IRQ stack un
 the PIC mask, and (tools/dos_probe.py) the drive answers and the attribute palette. Every
 runtime module must compile against src/port/ on the host with -Werror, and the shared
 runtime lint (`python3 -m amigaxdev.dosrt lint`, port_entry.i against port_config.h) must
-pass. PORT PASS needs all of it. --plant also checks that a changed vector, a changed BDA
-byte, a changed constant, a dropped port_config.h name and a port_entry.i macro out of step
-each fail.
+pass. The runtime's own EXEC (tools/exepack_dump.c, machine.c's rt_start on the host) must
+unpack TD3.EXE into the image and the stub copy of the entry snapshot byte for byte, build its
+PSP and enter with its registers. PORT PASS needs all of it. --plant also checks that a
+changed vector, a changed BDA byte, a changed constant, a dropped port_config.h name, a
+port_entry.i macro out of step, whole-page reads, a broken EXEPACK signature and a flipped
+image byte each fail.
 """
 from __future__ import annotations
 
@@ -182,12 +185,84 @@ def compare(have: dict, want: dict):
             raise Fail(f'PORT / {k}: THE REFERENCE HAS {show(v)}, src/port/ GIVES {show(have.get(k))}')
 
 
+IMAGE_BYTES = 165744                 # the unpacked image at the load segment (make entry)
+STUB = (0x38D20, 0xC0F)               # the stub's copy at 38D2:0000, its exepack_size bytes
+FRAMES = range(0x3999E, 0x399B0)      # the timer's frames below the stub's stack: not reproduced
+# Bytes the runtime does not give yet, each with the runtime item that will: the PSP's INT 23h
+# and INT 24h segments (0701h, COMMAND.COM's, against the parent's 0814h) wait for
+# RT_PSP_HANDLER_SEG. A pending byte that starts to match fails too, so the list is removed.
+PENDING = {PSP * 16 + o: 'RT_PSP_HANDLER_SEG' for o in (0x10, 0x11, 0x14, 0x15)}
+
+
+def exec_check(rd: Path, port: Path = PORT, exe_dir: Path | None = None, flip=None) -> str:
+    """The runtime's own EXEC of TD3.EXE (src/runtime/machine.c, rt_start, on the host through
+    tools/exepack_dump.c) against the reference's entry snapshot: the unpacked image and the
+    stub's copy byte for byte, the PSP, and every entry register."""
+    exe = ROOT / 'tmp/work/exepack_dump'
+    r = subprocess.run(['cc', '-O1', '-w', f'-I{port}', f'-I{RUNTIME}', '-DTD3_SYNC',
+                        str(ROOT / 'tools/exepack_dump.c'), str(ROOT / 'tools/exepack_stubs.c'),
+                        str(RUNTIME / 'machine.c'), '-o', str(exe)], capture_output=True, text=True)
+    if r.returncode:
+        raise Fail(f'PORT / THE EXEC HARNESS DOES NOT BUILD: {r.stderr.strip()[:300]}')
+    out = ROOT / 'tmp/work/exepack_dump.bin'
+    r = subprocess.run([str(exe), str(exe_dir or ROOT / 'tmp/dos/configured/TD3'), str(out)],
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise Fail(f'PORT / THE RUNTIME\'S EXEC STOPPED: {(r.stderr + r.stdout).strip()[:200]}')
+    got = bytearray(out.read_bytes())
+    if flip is not None:
+        got[flip] ^= 1
+    snap = rd / 'trace/snap-entry'
+    ref = (snap / 'ram.bin').read_bytes()
+    spans = [('the image', LOAD * 16, LOAD * 16 + IMAGE_BYTES), ('the stub copy', STUB[0], STUB[0] + STUB[1]),
+             ('the PSP', PSP * 16, PSP * 16 + 0x100)]
+    for name, lo, hi in spans:
+        for a in range(lo, hi):
+            if a in FRAMES:
+                continue
+            same = ref[a] == got[a]
+            if a in PENDING:
+                if same:
+                    raise Fail(f'PORT / {name} {a:05X} NOW MATCHES: drop its PENDING entry ({PENDING[a]})')
+                continue
+            if not same:
+                raise Fail(f'PORT / THE RUNTIME\'S EXEC: {name} differs at {a:05X} '
+                           f'(reference {ref[a]:02X}, runtime {got[a]:02X})')
+    regs = dict(kv.split('=') for kv in (snap / 'regs.txt').read_text().split() if '=' in kv)
+    want = {k: int(v, 16) for k, v in regs.items()}
+    have = dict(l.split() for l in r.stdout.splitlines())
+    for k in ('ax', 'bx', 'cx', 'dx', 'si', 'di', 'bp', 'sp', 'cs', 'ip', 'ss', 'ds', 'es', 'flags'):
+        if k not in want:
+            raise Fail(f'PORT / THE ENTRY SNAPSHOT HAS NO {k}')
+        if int(have[k], 16) != want[k]:
+            raise Fail(f'PORT / THE RUNTIME\'S EXEC ENTERS WITH {k.upper()} {have[k].upper()}, '
+                       f'THE REFERENCE {want[k]:04X}')
+    return (f'the runtime\'s EXEC unpacks TD3.EXE as the reference: {IMAGE_BYTES:,} image bytes and the '
+            f'stub\'s {STUB[1]:X}h, the PSP ({len(PENDING)} bytes pending {", ".join(sorted(set(PENDING.values())))}), '
+            f'the entry registers; {len(FRAMES)} frame bytes not reproduced')
+
+
 def plant_port(edit) -> Path:
     d = ROOT / 'tmp/work/port-plant'
     if d.exists():
         shutil.rmtree(d)
     shutil.copytree(PORT, d)
     edit(d)
+    return d
+
+
+def broken_exe() -> Path:
+    """A copy of TD3.EXE whose EXEPACK header lacks its "RB" (in ignored tmp/)."""
+    d = ROOT / 'tmp/work/exe-plant'
+    d.mkdir(parents=True, exist_ok=True)
+    b = bytearray((ROOT / 'tmp/dos/configured/TD3/TD3.EXE').read_bytes())
+    hdr = struct.unpack_from('<H', b, 8)[0] * 16
+    ip, cs = struct.unpack_from('<HH', b, 0x14)        # the stub's entry, CS:IP in the MZ header
+    at = hdr + cs * 16 + ip - 2
+    if b[at:at + 2] != b'RB':
+        raise Fail('PORT / THE PLANT FINDS NO "RB" BEFORE THE ENTRY')
+    b[at:at + 2] = b'XX'
+    (d / 'TD3.EXE').write_bytes(bytes(b))
     return d
 
 
@@ -203,10 +278,12 @@ def main():
     rd = run()
     want = measure(rd, dos_probe.check(prd))
     compare(have, want)
+    exec_note = exec_check(rd)
     print(f'src/port/ equals the reference at the entry: {len(want["vectors"])} vectors, '
           f'{len(want["bda"])} BDA bytes, {len(have["environment"])} environment bytes, '
           f'PSP, MCBs, SDA {want["RT_DOS_SDA"]:04X}, PIC mask {want["RT_PIC_MASK"]:02X}, '
           f'the stub exit state; every runtime module compiles against it, the lint passes')
+    print(exec_note)
     if a.plant:
         def sub(name, old, new):
             def edit(d):
@@ -224,6 +301,10 @@ def main():
                 'port_config.h', '#define RT_DOS_SDA 0x0a30u', ''))),
             'a port_entry.i macro out of step': lambda: build(plant_port(sub(
                 'port_entry.i', 'RT_IRQ1_GUEST\tmacro\n\tendm\n', ''))),
+            'whole-page reads': lambda: exec_check(rd, plant_port(sub(
+                'port_config.h', '#define RT_EXEC_WHOLE_PAGES 0', '#define RT_EXEC_WHOLE_PAGES 1'))),
+            'a broken EXEPACK signature': lambda: exec_check(rd, exe_dir=broken_exe()),
+            'a flipped image byte': lambda: exec_check(rd, flip=LOAD * 16 + 0x1234),
         }
         for what, f in tries.items():
             try:
