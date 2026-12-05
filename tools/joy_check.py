@@ -17,8 +17,10 @@ joystick.csv's `irq` and `irq_at` columns (AmigaXDev d65d3eb) must predict exact
 drops: a tick on a row inside the read, or on the write row or a split-off button read with
 `irq_at` from the write (0C7C3) to the compare (0C80F). The centred stick
 steers right: the first calibration averages its centre sample with DS:00C2, still 0 (source
-inventory "Devices and services"). --plant also checks that a wrong expected state and a
-moved tick each fail, and so does joystick.csv read without its `irq` column, and runs a route without Ctrl-J (DS:0092 stays 0) and one without the
+inventory "Devices and services"). Each snapshot's scene is checked too (tools/scenes.py,
+rows joy-POSITION in manifest/scenes.tsv: the cockpit with the wheel as held, the sky band,
+the road ahead). --plant also checks that a wrong expected state, the left frame against the
+right scene and a moved tick each fail, and so does joystick.csv read without its `irq` column, and runs a route without Ctrl-J (DS:0092 stays 0) and one without the
 button press (the calibration never ends), which must each fail.
 """
 from __future__ import annotations
@@ -29,6 +31,7 @@ from pathlib import Path
 
 import code_wheel
 import dosref_run
+import scenes
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / 'tools/dos/drive.script'
@@ -98,6 +101,15 @@ def check(status: int, rd: Path, held: str, want=None):
 
 
 WINDOW = (0x0C7C3, 0x0C80F)        # a tick taken before one of these counts: after the save, by the compare
+
+
+def scene(rd: Path, held: str, rows_of: str | None = None):
+    """The snapshot's scene (manifest/scenes.tsv, rows joy-POSITION): the wheel as held."""
+    snap = rd / 'trace/snap-s'
+    problems = scenes.check(f'joy-{rows_of or held}', (snap / 'vram.bin').read_bytes(),
+                            (snap / 'dac.bin').read_bytes())
+    if problems:
+        raise Fail(f'JOY / {held}: ' + '; '.join(problems))
 
 
 def drops(rd: Path, held: str, move=False, blind=False):
@@ -179,15 +191,17 @@ def main():
     for held in HELD:
         status, rd = run(f'joy-{held}', a.cycles, answer, held)
         n = check(status, rd, held)
+        scene(rd, held)
         calls, dropped, edges = drops(rd, held)
         done[held] = (status, rd)
         print(f'{held}: DS:00C2 {HELD[held][1]}, steering bits {HELD[held][2]:02X}; '
               f'{n} gameport access runs; {dropped} of {calls} samples dropped, each predicted by '
-              f'joystick.csv ({edges} by irq_at at the window edges)')
+              f'joystick.csv ({edges} by irq_at at the window edges); the scene holds')
     if a.plant:
         status, rd = done['left']
         tries = {
             'a wrong expected state': lambda: check(status, rd, 'left', ('', 6, 0x08)),
+            'the left frame against the right scene': lambda: scene(rd, 'left', 'right'),
             'a moved tick': lambda: drops(rd, 'left', move=True),
             'joystick.csv read without its irq column': lambda: drops(rd, 'left', blind=True),
             'a route without Ctrl-J': lambda: check(

@@ -6,7 +6,8 @@ crops of the chained mode-13h frame (VRAM in DOSBox-X's chained layout, vga_png.
 
   hash   ROWS COLS SHA256: the crop's pixels, then the DAC triples of the colours it uses in
          ascending order, hash to SHA256 (the cockpit: the same on the start line, moving and
-         with the view pitched, MEASURED on 14 frames);
+         with the view pitched, MEASURED on 14 frames; the steering wheel in it turns with
+         the joystick, so each held position has its own, MEASURED on 15 make joy runs);
   share  ROWS COLS C,C,...:F: at least the fraction F of the crop's pixels are one of the
          colour indices C (the sky band; the road just ahead of the bonnet).
 

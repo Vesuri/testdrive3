@@ -33,8 +33,10 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    at 07BEB) for the shared pass limiter's replay (AmigaXDev 12f83eb); `make entry` checks the
    entry dump against the image rebuilt from the files and the loader model (all 165,744
    bytes at load segment 105B). Both have planted defects.
-   Still open: scene checks at the other routes' last snapshots (`make joy`'s three, `make
-   pace`'s and `make price`'s); then the gate 1 review. Every reference run starts with
+   `make joy` checks its three snapshots' scenes too (rows `joy-left`, `joy-right`,
+   `joy-centre`: the steering wheel as the stick holds it).
+   Still open: scene checks at `make pace`'s and `make price`'s last snapshots; then the
+   gate 1 review. Every reference run starts with
    `tools/dosbox_x_check.sh`.
    Acceptance: one command boots the installed game from a disposable
    copy, reaches the first named milestones past the intro (copy protection answered by

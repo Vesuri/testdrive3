@@ -2,3 +2,12 @@ milestone	name	kind	rows	cols	value
 drive	cockpit	hash	112-123,172-199	0-319	693d5032ecd9c215cecb9e9859b3b340be77bf90b7aea13117f81a6ec102b799
 drive	sky	share	52-57	0-319	116,117,118:0.8
 drive	road	share	92-101	130-189	0:0.8
+joy-left	cockpit	hash	112-123,172-199	0-319	cbd171716efe83e01c78103a9946b0c3ea0f6c831e2e1a25d3f9018e4e65b453
+joy-left	sky	share	52-57	0-319	116,117,118:0.8
+joy-left	road	share	92-101	130-189	0:0.8
+joy-right	cockpit	hash	112-123,172-199	0-319	095fe6cf6e12ee114285b0578f7d455a4f409d06073a5dba48147e1c302a25e4
+joy-right	sky	share	52-57	0-319	116,117,118:0.8
+joy-right	road	share	92-101	130-189	0:0.8
+joy-centre	cockpit	hash	112-123,172-199	0-319	0ba6d3f23648f38edf8d9b7728b227dc241e8780e4f0406d4bafa5197471d89f
+joy-centre	sky	share	52-57	0-319	116,117,118:0.8
+joy-centre	road	share	92-101	130-189	0:0.8
