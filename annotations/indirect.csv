@@ -1,3 +1,5 @@
 module,offset,switch_targets,traced_targets,reason
 TD3.EXE,0D259,,-+FFEA5,"the IRQ0 handler's chain, jmp far cs:[1099h], to the saved BIOS INT 08h at F000:FEA5 (the old vector at AH=25h, MEASURED)"
 TD3.EXE,1920D,,TD3.EXE+192D6,"the C run-time exit's push cs / call [0C390h]: the start-up stores 01A6h there (191F6), so 1913:01A6 (DERIVED; never run on the reference)"
+TD3.EXE,1AE05,,TD3.EXE+1B730,"the sound driver's tick (1AA1:03DA, called by the IRQ0 handler): call [0C8C6h], initialised 0D20h in the image, unchanged in every snapshot, so 1AA1:0D20 (MEASURED, 123 runs)"
+TD3.EXE,1AE09,,TD3.EXE+1B869,"the sound driver's tick: call [0C8C4h], initialised 0E59h in the image, unchanged in every snapshot, so 1AA1:0E59 (MEASURED, 123 runs)"

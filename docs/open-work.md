@@ -38,17 +38,18 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    VRAM and DAC captures, and the entry dump agrees with the image rebuilt from the files
    and the loader model.
 3. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
-   Started: the translator (AmigaXDev e7cdb7c) and the runtime (a331ea7) are vendored
+   Started: the translator (AmigaXDev 311f1b3) and the runtime (a331ea7) are vendored
    (`make vendor-check`); the image model `tools/td3_model.py` (the unpacked image, 35 code
    segments from the static descent, the trace corpus), `port/` (8086, no overlays, async
    interrupts, no drivers, no EMS; load segment 105Bh; vectors 00h, 08h, 09h and 24h; the BIOS
    INT 08h at FFEA5h) and the first annotations (`modules.csv`, `entries.csv`,
    `irq-handlers.csv`, `indirect.csv` for the IRQ0 handler's BIOS chain, `irq-ports.csv`) are
-   in. `python3 -m translator.gen` descends the whole program and stops at one site: the C
-   run-time exit's `push cs / call [0C390h]` at 1920D falls through into padding at 19211,
-   because an indirect call cannot be marked no-return (its target 192D6 ends in INT 21h
-   AH=4Ch). AmigaXDev agreed to stop flow after an indirect call whose `indirect.csv` targets
-   are all in `noreturn.csv`; the rows are written. `src/port/` is in, every value measured on
+   in. `python3 -m translator.gen` descends the whole program (the C run-time exit's indirect
+   call at 1920D stops flow, its target 192D6 in `noreturn.csv`) and stops in the IRQ0
+   footprint proof at the sound driver's tick (1AA1:03DA, called by the handler): its
+   `call [0C8C6h]` and `call [0C8C4h]` at 1AE05/1AE09 go through image words no instruction
+   stores (1B730, 1B869 in every run; `indirect.csv` rows written), but the proof takes
+   traced targets only for far transfers: asked of AmigaXDev. `src/port/` is in, every value measured on
    the reference (`make port-check`, `make dos-probe`): the PSP and MCBs as LOADFIX leaves
    them, 113 vectors, the BDA, the SDA, the drive answers, the attribute palette, the PIC
    mask; every runtime module compiles against it. It already sets three names AmigaXDev
@@ -57,8 +58,8 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    stack are masked in lockstep), `RT_PIT_UNLATCHED` (the seed mix at 0C850 reads 40h and 42h
    without a latch; the platform answers channel 2's frozen 0529h) and `RT_PSP_HANDLER_SEG`
    (the PSP's INT 23h/24h segment, COMMAND.COM's 0701h, not the parent LOADFIX's 0814h).
-   Next: the translator fix and the three runtime options synced; then generation's next
-   stops.
+   Next: the proof's near indirect calls and the three runtime options synced; then
+   generation's next stops.
    Acceptance: the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped (the code writes are
    classified, source inventory "Writes to code segments": a data ring, 22 patched
