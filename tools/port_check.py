@@ -188,10 +188,9 @@ def compare(have: dict, want: dict):
 IMAGE_BYTES = 165744                 # the unpacked image at the load segment (make entry)
 STUB = (0x38D20, 0xC0F)               # the stub's copy at 38D2:0000, its exepack_size bytes
 FRAMES = range(0x3999E, 0x399B0)      # the timer's frames below the stub's stack: not reproduced
-# Bytes the runtime does not give yet, each with the runtime item that will: the PSP's INT 23h
-# and INT 24h segments (0701h, COMMAND.COM's, against the parent's 0814h) wait for
-# RT_PSP_HANDLER_SEG. A pending byte that starts to match fails too, so the list is removed.
-PENDING = {PSP * 16 + o: 'RT_PSP_HANDLER_SEG' for o in (0x10, 0x11, 0x14, 0x15)}
+# Bytes the runtime does not give yet, each with the runtime item that will (none now). A
+# pending byte that starts to match fails too, so an entry is removed when its item lands.
+PENDING: dict[int, str] = {}
 
 
 def exec_check(rd: Path, port: Path = PORT, exe_dir: Path | None = None, flip=None) -> str:
@@ -238,7 +237,7 @@ def exec_check(rd: Path, port: Path = PORT, exe_dir: Path | None = None, flip=No
             raise Fail(f'PORT / THE RUNTIME\'S EXEC ENTERS WITH {k.upper()} {have[k].upper()}, '
                        f'THE REFERENCE {want[k]:04X}')
     return (f'the runtime\'s EXEC unpacks TD3.EXE as the reference: {IMAGE_BYTES:,} image bytes and the '
-            f'stub\'s {STUB[1]:X}h, the PSP ({len(PENDING)} bytes pending {", ".join(sorted(set(PENDING.values())))}), '
+            f'stub\'s {STUB[1]:X}h, the PSP{f" ({len(PENDING)} bytes pending {', '.join(sorted(set(PENDING.values())))})" if PENDING else ""}, '
             f'the entry registers; {len(FRAMES)} frame bytes not reproduced')
 
 
