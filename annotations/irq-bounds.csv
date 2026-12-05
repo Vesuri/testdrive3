@@ -1,2 +1,6 @@
 class,variable,width,lo,hi,reason
 1BB7,C6FC-C70B,8,0,19,"the sound driver's table the event functions behind 1AE6A index as SI = 2 x byte [C6FC+n]: 00 01 02 03 04 05 19 19 19 09 19 19 19 19 19 19 in all 945 snapshots with the game's IRQ0 (1C70:10E6) installed; the image's 00 00 00 FF..FF only in the 12 with the BIOS vector still in place (MEASURED, 957 snapshots)"
+1BB7,C5FC-C60B,8,0,2A,"the table 1AE41 indexes on the tick a fade ends (BX = FFFFh from 1AA1A, a path DERIVED reachable): 0F 0F 0E 11 11 12 13 13 14 11 18 13 2A 15 2A 14 in all 1,086 snapshots with the game's IRQ0 installed, 0 in the image (MEASURED)"
+1BB7,C8CA,16,C95E,C95E,"a note table's pointer the device-hook load stores at 1ACE9 (the only store) and 1B7B8 reads: C95Eh in the image and in every snapshot (MEASURED)"
+1BB7,C8CC,16,C946,C946,"a note table's pointer the device-hook load stores at 1ACF0 (the only store) and 1B7B2 reads: C946h in the image and in every snapshot (MEASURED)"
+1BB7,CADD-CAE2,16,0,93FF,"the channels' script pointers: 0 or 91FEh-93F0h in every snapshot (MEASURED), apart from channel 0's slot holding the dead store's values (irq-dead-stores.csv), which this bound excludes"
