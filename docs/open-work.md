@@ -52,11 +52,13 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    PSP matches too, with `RT_PSP_HANDLER_SEG` (INT 23h/24h at COMMAND.COM's 0701h, not the
    parent LOADFIX's 0814h), and it sets `RT_PIT_UNLATCHED` (the seed mix at 0C850 reads 40h
    and 42h without a latch; the platform answers channel 2's frozen 0529h).
-   Next: those reads bounded; then generation's next stops. The host IRQ0 monitor, with the host build, must carry a rule for each runtime
-   row the proof relies on: the dead store's span (a read of DS:CADD-CAE2 bytes the store at
-   1B8B5 last wrote fails) and the load bounds AmigaXDev is adding (`irq-load-bounds.csv`:
-   the script command word at 1B896 in 1..12, command 11's operand at 1B9CB in 0Ch..52h),
-   the walk that measured them covering only the songs these routes played.
+   Next: those reads bounded; then generation's next stops. The host IRQ0 monitor, with the
+   host build, must carry a rule for each runtime row the proof relies on: the dead store's
+   span (a read of DS:CADD-CAE2 bytes the store at 1B8B5 last wrote fails), the bounds of
+   `irq-bounds.csv` at handler entry and return, and the load bounds of
+   `irq-load-bounds.csv` (the script command word at 1B896 in 1..12, command 11's operand
+   at 1B9CB in 0Ch..52h) at every execution, the walk that measured them covering only the
+   songs these routes played.
    Acceptance: the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped (the code writes are
    classified, source inventory "Writes to code segments": a data ring, 24 patched
