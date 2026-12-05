@@ -357,6 +357,14 @@ segment:offset form where it helps (MEASURED unless marked).
   clear at 055B4 did not run (MEASURED). The only code read not seen before is one word
   (image 17EB4) of a jump table at code-segment offset 02AEh, indexed by DS:BCF8, read by
   `jmp cs:[bx]` at image 17C08: a dispatch, not a checksum (MEASURED; its targets belong to the P2 map).
+  `make read-watch` (`tools/read_watch.py`, the same watch at fixed 25,000 cycles) runs two
+  more right-answer routes and checks them: a drive, Esc and Y, the car changed to the third
+  (the Pininfarina Mythos), a second drive; and a drive, Esc and Y, the play-disk drive
+  selection (D: offered after C:, then C: again), its catalogue (every car's `.LST` opened),
+  a second drive. Every read of DS:0088–0089 again comes from the sites above, the question
+  runs once, no code reader reads more than 8 distinct targets but the stub's header read
+  (1D83A), and `TD3.EXE` is never opened (MEASURED). DS:0AFA is the car index (0 the CERV,
+  2 the Mythos at the second departure; MEASURED).
 - **One course on the installed play disk:** the course selection offers only Pacific –
   Yosemite, and up and down do not change it (MEASURED, screen dumps), so the clear at 055B4
   cannot run with this data.
@@ -365,11 +373,15 @@ segment:offset form where it helps (MEASURED unless marked).
   empty) and a few counts (MEASURED, the installed file). DS:0AFE indexes the course table at
   DS:0A30 (`SCENETT`, Tom's Test Track, then the play disk's courses), which 01EE:3636 selects
   (DERIVED).
-- **Not yet excluded:** checks on paths these routes did not reach (a finished leg or course,
-  the third car, the play-disk drive selection), and the INFERRED names above. A right-answer and a wrong-answer run diverge from the first
+- **Not yet excluded:** checks on paths these routes did not reach (a finished leg or course),
+  and the INFERRED names above. A right-answer and a wrong-answer run diverge from the first
   frame of the drive (different traffic), so an executed-code diff alone cannot separate the
   gated code from ordinary divergence; the read watch can.
-- The game wrote no file in either run; it tries `SCENE01.HI`, which does not exist yet.
+- The game wrote no file on the right- and wrong-answer routes; it tries `SCENE01.HI`, which
+  does not exist yet. A car change rewrites `PLAYDISK.DAT` (opened read-write after the
+  selection): the byte at 0A6h becomes the car index and the file grows by one byte, 179
+  bytes for 178 (MEASURED, the run's tree against the configured one). The shared trace logs
+  no DOS writes as file events, so only a tree comparison shows this.
 
 ## Writes to code segments
 

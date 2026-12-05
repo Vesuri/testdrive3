@@ -1,0 +1,33 @@
+delay 1500
+mode 13
+delay 15000
+key enter
+delay 6000
+key enter
+delay 6000
+key @ANSWER@ enter
+delay 8000
+key up up up
+delay 4000
+key esc
+delay 2000
+key y
+delay 5000
+key right right right right
+delay 1000
+key enter
+delay 4000
+key down
+delay 2000
+key up
+delay 2000
+key enter
+delay 5000
+key enter
+delay 8000
+key enter
+delay 8000
+key up up up
+delay 4000
+vga end.vga
+done

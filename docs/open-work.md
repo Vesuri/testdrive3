@@ -11,11 +11,11 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    minutes of driving; the owner's decision is a complete bypass, design "Copy
    protection"). Traced so far (source inventory, "Copy protection"): the question, the
    comparison, the flag DS:0088 and its 12 direct accesses, and the read watch on four routes
-   (no indirect reads, no checksum, including a car change and the course selection).
+   (no indirect reads, no checksum, including a car change and the course selection), and
+   `make read-watch` checks it on the third car and the play-disk drive selection.
    Still open: confirm the INFERRED names (lives, totals, legs, opponent) by trace; run the
-   read watch on routes through the third car, the play-disk drive selection and a finished
-   leg and course (the last needs a route that steers along the road: keys chosen pass by
-   pass from snapshots of repeated deterministic runs). The reference route answers right
+   read watch on a route through a finished leg and course (it needs a route that steers
+   along the road: keys chosen pass by pass from snapshots of repeated deterministic runs). The reference route answers right
    (`tools/code_wheel.py` derives the answer each run). The bypass then sets DS:0088 from
    start-up and removes the clear at 055B4, so every reader takes the right-answer path.
    Acceptance for the bypass, in the port: no question shown, and the port matches the
