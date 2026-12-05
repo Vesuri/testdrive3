@@ -96,10 +96,13 @@ def run(name, c_from=None, a_from=None, autoexec=(), script=None, time_limit_ms=
     stamp = time.strftime('%Y%m%d-%H%M%S')
     rd = RUNS / f'{name}-{stamp}'
     k = 1
-    while rd.exists():
-        rd = RUNS / f'{name}-{stamp}-{k}'
-        k += 1
-    rd.mkdir()
+    while True:                       # mkdir claims the name: runs started together never share it
+        try:
+            rd.mkdir()
+            break
+        except FileExistsError:
+            rd = RUNS / f'{name}-{stamp}-{k}'
+            k += 1
     if c_from:
         copy_tree(Path(c_from), rd / 'c')
     else:
