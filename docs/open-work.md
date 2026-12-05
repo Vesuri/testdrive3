@@ -22,7 +22,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    reference's right-answer run, including drives past two race-clock minutes and a whole
    course.
 2. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
-   Started: the translator (AmigaXDev 97d0404) and the runtime (b70dc6e) are vendored
+   Started: the translator (AmigaXDev e29f5ae) and the runtime (b70dc6e) are vendored
    (`make vendor-check`); the image model `tools/td3_model.py` (the unpacked image, 35 code
    segments from the static descent, the trace corpus), `port/` (8086, no overlays, async
    interrupts, no drivers, no EMS; load segment 105Bh; vectors 00h, 08h, 09h and 24h; the BIOS
@@ -38,11 +38,12 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    pointers C8CA/C8CC and the script pointers CADD-CAE2; `irq-load-bounds.csv` the script
    command word at 1B896 and command 11's operand at 1B9CB; `irq-dead-stores.csv` the
    command loop's store of the interrupted DI at 1B8B5 into channel 0's slot DS:CADD; source
-   inventory "Pacing"). The errors left wait for two translator items AmigaXDev has next:
-   reads indexed by the channel bytes DS:CAEF-CAF1 (FFh or a voice number: an "except FFh"
-   bound form) at 1B1C2, 1B200, 1B312, 1B35F, 1B367 and 1B37E, and 12 main-code accesses
-   (1A553, 1A5F3, 1A9AE) against handler-written spans that wrap the segment (widening at
-   the loop heads 1B37E and 1BAC2). `src/port/` is in, every value measured on
+   inventory "Pacing"; its readers include the drum-table reads 1B200 and 1B312, so a stale
+   read there fails in the host monitor). The errors left (15) are handler reads the proof
+   cannot keep out of that span, through SI at 1B1C2, 1B35F, 1B367 and 1B37E and the drum
+   index at 1B200/1B312, and two more load bounds measured for them (1B200's drum-table
+   byte, 06h-0Ah; command 12's channel byte at 1B9F8) make the proof wider, not narrower
+   (24 errors, the wrapped overlaps of 1A553/1A5F3/1A9AE back): asked of AmigaXDev. `src/port/` is in, every value measured on
    the reference (`make port-check`, `make dos-probe`): the PSP and MCBs as LOADFIX leaves
    them, 113 vectors, the BDA, the SDA, the drive answers, the attribute palette, the PIC
    mask; every runtime module compiles against it, and the runtime's own EXEC

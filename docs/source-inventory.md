@@ -184,6 +184,18 @@ transfers and far transfers whose segment field is a relocated word:
   played). The tables DS:C5FC–C60B (0Eh–2Ah) and DS:C6FC–C70B (0–19h) and the note tables'
   pointers DS:C8CA = C95Eh and DS:C8CC = C946h hold one value each in all of them (MEASURED;
   the pointers are stored once, at 1AA1:02D9 and 02E0, with the device hooks).
+- The song itself is an event stream behind the far pointer DS:C7F1, read at 1AA1:041F: a
+  status byte (the event type in bits 4-6, a channel in bits 0-3 that DS:C6FC maps to a
+  voice), its data (the lengths per type at DS:C939: 2, 3, 2, 1, 2, 1, 1, 1 bytes, status
+  included) and, after a status with bit 7 set, a delay of one byte or, with its bit 7, two;
+  FCh ends the song (DERIVED from 1AA1:041F-0481 and the event functions). Walked from the
+  live pointer in every snapshot with the game's IRQ0, each walk ends at an FCh, with only
+  types 0, 1, 2 and 7; the notes are 1Ah-58h, and those of channel 9 (voice 9, the
+  percussion path of the device hooks) 24h-2Fh, which index the drum table DS:C9E4 at
+  0-0Bh, whose bytes there (06h-0Ah) are constant (MEASURED, 1,088 snapshots: the songs
+  these routes played). 1AA1:07F0 indexes that table by the note - 24h without the clamp
+  1AA1:0902 applies, so a drum note of 1Dh-22h would read the script-pointer slots DS:CADD
+  (DERIVED; none occurs on these routes).
 - A fade (DS:C592, started only by 1AA1:004F with a nonzero mode) ends at 1AA1:04B0 by
   stopping every voice through 1AA1:000A, which returns BX = FFFFh. On that tick the song
   step at 1AA1:0413 still runs, so if its event countdown DS:C7EF expires on the same tick
