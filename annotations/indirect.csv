@@ -1,0 +1,2 @@
+module,offset,switch_targets,traced_targets,reason
+TD3.EXE,0D259,,-+FFEA5,"the IRQ0 handler's chain, jmp far cs:[1099h], to the saved BIOS INT 08h at F000:FEA5 (the old vector at AH=25h, MEASURED)"

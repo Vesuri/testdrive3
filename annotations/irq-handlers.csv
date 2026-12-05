@@ -1,0 +1,5 @@
+module,offset,vector,kind,reason
+TD3.EXE,0D236,08,hardware,"IRQ0 at 145.65 Hz (0C15:10E6): INT 21h AH=25h at 0D205, MEASURED (service log); counts DS:00A0, chains the BIOS every 8th tick"
+TD3.EXE,0CFE6,09,hardware,"IRQ1 keyboard (0C15:0E96): INT 21h AH=25h at 0CFBD, MEASURED (service log)"
+TD3.EXE,191EE,00,not-hardware,"the C runtime's divide-error handler (1913:00BE): INT 21h AH=25h at 1922E, MEASURED (service log)"
+TD3.EXE,199FD,24,not-hardware,"the C runtime's critical-error handler (1913:08CD), entered by DOS: INT 21h AH=25h at 199F4, MEASURED (service log)"

@@ -38,8 +38,17 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    VRAM and DAC captures, and the entry dump agrees with the image rebuilt from the files
    and the loader model.
 3. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
-   Starts when AmigaXDev's translator tree is vendored (`translator/`, its port interface and
-   annotation formats; layout in `AGENTS.md`, "Translator and runtime").
+   Started: the translator (AmigaXDev e7cdb7c) and the runtime (a331ea7) are vendored
+   (`make vendor-check`); the image model `tools/td3_model.py` (the unpacked image, 35 code
+   segments from the static descent, the trace corpus), `port/` (8086, no overlays, async
+   interrupts, no drivers, no EMS; load segment 105Bh; vectors 00h, 08h, 09h and 24h; the BIOS
+   INT 08h at FFEA5h) and the first annotations (`modules.csv`, `entries.csv`,
+   `irq-handlers.csv`, `indirect.csv` for the IRQ0 handler's BIOS chain, `irq-ports.csv`) are
+   in. `python3 -m translator.gen` descends the whole program and stops at one site: the C
+   run-time exit's `push cs / call [0C390h]` at 1920D falls through into padding at 19211,
+   because an indirect call cannot be marked no-return (sent to AmigaXDev; its target 192D6
+   ends in INT 21h AH=4Ch). Next: that fix synced, then `src/port/` from the runtime's
+   example port with every PLACEHOLDER measured on the reference.
    Acceptance: the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped (the code writes are
    classified, source inventory "Writes to code segments": a data ring, 22 patched

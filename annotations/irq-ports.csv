@@ -1,0 +1,4 @@
+port,name,device,in,reason
+20,PIC EOI,,,both handlers (DERIVED from the code)
+60,keyboard data,1,,the keyboard handler (MEASURED: ports aggregate)
+61,keyboard control,1,,the keyboard handler's acknowledge (MEASURED: written 20h/30h/A0h/B0h only)

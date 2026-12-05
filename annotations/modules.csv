@@ -1,0 +1,2 @@
+module,tag,driver_seg,reason
+TD3.EXE,T,,the root: a single EXEPACK MZ, no overlays, no loaded drivers (source inventory "Devices and services")

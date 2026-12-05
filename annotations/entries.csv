@@ -1,0 +1,5 @@
+module,offset,reason
+TD3.EXE,0x0D236,interrupt handler
+TD3.EXE,0x0CFE6,interrupt handler
+TD3.EXE,0x191EE,interrupt handler
+TD3.EXE,0x199FD,interrupt handler
