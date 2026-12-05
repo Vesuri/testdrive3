@@ -35,8 +35,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    bytes at load segment 105B). Both have planted defects.
    `make joy` checks its three snapshots' scenes too (rows `joy-left`, `joy-right`,
    `joy-centre`: the steering wheel as the stick holds it).
-   Still open: scene checks at `make pace`'s and `make price`'s last snapshots; then the
-   gate 1 review. Every reference run starts with
+   The right-answer snapshot's scene, the answer box under the question, is checked by
+   `make ref` (the wrong answer's frame planted) and `make pace`.
+   Still open: a scene check at `make price`'s last snapshot; then the gate 1 review. Every reference run starts with
    `tools/dosbox_x_check.sh`.
    Acceptance: one command boots the installed game from a disposable
    copy, reaches the first named milestones past the intro (copy protection answered by

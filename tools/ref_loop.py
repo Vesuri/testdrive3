@@ -18,7 +18,7 @@ The clocks the game reads are pinned: the BIOS tick count (0 at arm), the DOS da
 host file times (the tree is copied with its times). REF PASS needs both runs to reach DONE
 and every milestone with its guest state, the RAM (1 MiB), VRAM and DAC of each milestone
 equal between the runs, the same wait steps for every pass, the car moving, and the scene check
-(tools/scenes.py, manifest/scenes.tsv) on each run's last snapshot. --plant also checks
+(tools/scenes.py, manifest/scenes.tsv) on each run's right-answer and last snapshots. --plant also checks
 that a flipped capture byte, a changed wait count, a wrong expected state, a parked car, a black frame, a
 road strip painted the pitched view's colour and a flipped cockpit pixel each fail, and
 runs a route with a wrong answer, which must not reach the right milestone.
@@ -108,10 +108,10 @@ def check_moving(rd: Path, m: str = MILESTONES[-1][0]):
     return speed
 
 
-def check_scene(rd: Path, m: str = MILESTONES[-1][0], vram: bytes | None = None):
+def check_scene(rd: Path, m: str = MILESTONES[-1][0], vram: bytes | None = None, rows_of=None):
     snap = rd / f'trace/snap-{m}'
     v = vram if vram is not None else (snap / 'vram.bin').read_bytes()
-    problems = scenes.check(MILESTONES[-1][0], v, (snap / 'dac.bin').read_bytes())
+    problems = scenes.check(rows_of or MILESTONES[-1][0], v, (snap / 'dac.bin').read_bytes())
     if problems:
         raise Fail(f'REF / {m}: ' + '; '.join(problems))
 
@@ -154,6 +154,7 @@ def main():
             raise Fail(f'REF / run {k} ended with status {status} ({rd.relative_to(ROOT)})')
         check_state(rd)
         speed = check_moving(rd)
+        check_scene(rd, 'right', rows_of='right')
         check_scene(rd)
         runs.append((rd, waits(rd)))
     (ra, wa), (rb, wb) = runs
@@ -193,6 +194,12 @@ def main():
             print(f'planted a wrong answer: failed as it must ({e})')
         else:
             raise Fail('REF / THE WRONG-ANSWER ROUTE REACHED THE RIGHT MILESTONE')
+        try:
+            check_scene(rd, 'right', rows_of='right')
+        except Fail as e:
+            print(f'planted the wrong answer\'s frame against the right scene: failed as it must ({e})')
+        else:
+            raise Fail('REF / THE WRONG ANSWER\'S FRAME PASSED THE RIGHT SCENE')
     print('REF PASS -', ra.relative_to(ROOT), rb.relative_to(ROOT))
 
 

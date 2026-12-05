@@ -9,7 +9,8 @@ with call probes (DOSREF_PROBES, emulated ms per visit) at:
   wait5  078C:031D  the loop that waits until 5 ticks have passed since the last pass
 Prints the pass rate and the elapsed-tick histogram over the driving passes, and keeps the
 script's VGA dumps (render with tools/vga_png.py; the race clock is at the top left).
-PACE PASS needs the script's DONE, the right-answer path taken (a snapshot at 0000:0182), the IRQ0 rate within 0.5% of 1193182/8192 Hz over the
+PACE PASS needs the script's DONE, the right-answer path taken (a snapshot at 0000:0182, its
+answer box as manifest/scenes.tsv's right row, a blanked box planted to fail), the IRQ0 rate within 0.5% of 1193182/8192 Hz over the
 run, and at least 100 passes (driving reached).
 """
 from __future__ import annotations
@@ -21,6 +22,7 @@ from pathlib import Path
 
 import code_wheel
 import dosref_run
+import scenes
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / 'tools/dos/drive.script'
@@ -70,6 +72,18 @@ def main():
         sys.exit(f'PACE FAIL: run ended with status {status} ({where})')
     if not (rd / 'trace/snap-right').is_dir():
         sys.exit(f'PACE FAIL: the code-wheel answer was not taken as right ({where})')
+    snap = rd / 'trace/snap-right'
+    vram, dac = (snap / 'vram.bin').read_bytes(), (snap / 'dac.bin').read_bytes()
+    problems = scenes.check('right', vram, dac)
+    if problems:
+        sys.exit(f'PACE FAIL: the right snapshot: {"; ".join(problems)} ({where})')
+    blank = bytearray(vram)                 # planted: the answer box blanked must fail
+    for y in range(160, 200):
+        for x in range(320):
+            a_ = y * 320 + x
+            blank[((a_ & ~3) << 2) | (a_ & 3)] = 0
+    if not scenes.check('right', bytes(blank), dac):
+        sys.exit('PACE FAIL: THE PLANTED BLANK ANSWER BOX PASSED THE SCENE CHECK')
     irq, passes, elapsed = analyse(rd / 'trace/probe.csv')
     hz = (len(irq) - 1) / ((irq[-1] - irq[0]) / 1000) if len(irq) > 1 else 0
     if abs(hz / PIT_HZ - 1) > 0.005:
