@@ -21,32 +21,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    Acceptance for the bypass, in the port: no question shown, and the port matches the
    reference's right-answer run, including drives past two race-clock minutes and a whole
    course.
-2. P1, the reference loop: the gate 1 exit in `docs/phases.md`.
-   Built ahead of the other decisions, at the reference's fixed 1,800 cycles (design "Reference
-   machine"): `make ref` runs the right-answer
-   route twice from disposable copies, the drive's keys held on pass counts (three taps of A
-   out of Park, then the accelerator), reaches the milestones question, right and the 90th
-   driving pass by guest state (DS:0086, DS:0088, the car moving at speed 68), requires RAM,
-   VRAM and DAC equal between the runs at each, checks the last snapshot's scene
-   (`tools/scenes.py`, `manifest/scenes.tsv`: the cockpit crop's hash, the sky band and the
-   road ahead of the bonnet), and writes each run's per-pass wait steps (`waits.csv`, a probe
-   at 07BEB) for the shared pass limiter's replay (AmigaXDev 12f83eb); `make entry` checks the
-   entry dump against the image rebuilt from the files and the loader model (all 165,744
-   bytes at load segment 105B). Both have planted defects.
-   `make joy` checks its three snapshots' scenes too (rows `joy-left`, `joy-right`,
-   `joy-centre`: the steering wheel as the stick holds it).
-   The right-answer snapshot's scene, the answer box under the question, is checked by
-   `make ref` (the wrong answer's frame planted) and `make pace`.
-   `make price` checks its last snapshot's scene (rows `price`: the cockpit and the road; a
-   hill hides the sky there) with the car moving.
-   Still open: the gate 1 review against `docs/phases.md`. Every reference run starts with
-   `tools/dosbox_x_check.sh`.
-   Acceptance: one command boots the installed game from a disposable
-   copy, reaches the first named milestones past the intro (copy protection answered by
-   script) by guest state, with scene checks at each route's end, writes reproducible RAM,
-   VRAM and DAC captures, and the entry dump agrees with the image rebuilt from the files
-   and the loader model.
-3. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
+2. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
    Started: the translator (AmigaXDev 0a5241e) and the runtime (a331ea7) are vendored
    (`make vendor-check`); the image model `tools/td3_model.py` (the unpacked image, 35 code
    segments from the static descent, the trace corpus), `port/` (8086, no overlays, async
@@ -82,6 +57,6 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    immediates in executed code, a saved vector; sent to AmigaXDev); static map and traces
    agree, no executed byte is unclassified, and the sync set is frozen with its
    fingerprint.
-4. After the port is done: separate the simulation from the rendering (design "Frame
+3. After the port is done: separate the simulation from the rendering (design "Frame
    rate"): a fixed-rate simulation step, rendering as fast as the machine allows,
    interpolated between world steps. Planned with its validation once the port plays.

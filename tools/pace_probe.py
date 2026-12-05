@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the driving loop's pacing on the reference (open work 1): make pace CYCLES='fixed N'.
+"""Measure the driving loop's pacing on the reference (design "Frame rate"): make pace CYCLES='fixed N'.
 
 A traced run of the configured game (tools/dos/drive.script: through the main select screen,
 the code-wheel answer derived by tools/code_wheel.py, then driving on up-arrow taps)

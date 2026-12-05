@@ -76,7 +76,7 @@ Per game and per scene; DERIVED here at best until re-measured on this game.
 | SWOTL | 240 ms goal on a 14 MHz 286 | 290–300 ms a frame on a 68020 |
 
 A 1990 game written for 8–12 MHz PCs is plausibly lighter than these (INFERRED); the
-probe of open work 1 decides.
+price probe (`make price`) measures.
 
 ## Settled about this game
 

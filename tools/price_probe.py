@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Work per driving pass, for pricing the target (open work 1): make price CYCLES='fixed N'.
+"""Work per driving pass, for pricing the target (design "Amiga CPU"): make price CYCLES='fixed N'.
 
 The right-answer route (tools/dos/drive.script up to the code-wheel answer, from
 tools/code_wheel.py) with the drive's inputs on pass counts, so the drive does not depend on

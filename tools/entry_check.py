@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The game's memory at its entry against the image rebuilt from the files (open work 2, P1).
+"""The game's memory at its entry against the image rebuilt from the files (P1, docs/phases.md gate 1).
 
 A traced run of the configured game (`loadfix -a td3`, the packed original) takes a snapshot on
 the first visit of TD3.EXE's real entry 1913:001C (image 1914C), which the EXEPACK stub jumps to

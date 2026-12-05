@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Adapted from Comanche tools/inspect_disks.py at ac74aca: FAT12 reader, 7zz cross-check, MZ
 # fields, the two-way unpack check and the census, here for EXEPACK and 16-bit code only.
-"""Inventory the owner's three 360 KB floppy images without running them (open work 1).
+"""Inventory the owner's three 360 KB floppy images without running them (`make inspect`).
 
 Reads tmp/dos/disks/disk1-3.img directly (FAT12, geometry from each boot sector) and
 cross-checks every disk against 7zz's FAT reader. Reads every MZ header; unpacks every
@@ -46,7 +46,7 @@ KNOWN_OVERLAPS = {
     ('TD3.EXE', 0x19211): 'the padding byte after 1913:00DC push cs / call [0C390h], the C '
                           "runtime's exit, which does not return; 1913:00E2 is a real far-call target",
 }
-# The CPU generations the census may find in code it reaches (open work 1's finding).
+# The CPU generations the census may find in code it reaches (the inventory's finding).
 EXPECT_GENERATIONS = {'8086'}
 GEOMETRY = {'bytes_per_sector': 512, 'sectors': 720, 'sectors_per_track': 9, 'heads': 2,
             'sectors_per_cluster': 2, 'root_entries': 112, 'media': 0xfd}   # 360 KB 5.25"

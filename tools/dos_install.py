@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install and configure Test Drive III with its own INSTALL.EXE and SETUP.EXE (open work 2).
+"""Install and configure Test Drive III with its own INSTALL.EXE and SETUP.EXE (`make dos-install`).
 
 The disks' files (tmp/dos/inspect/disks, checked against manifest/dos-disk-files.sha256)
 form one union A: directory: no name repeats and no disk has a label (source inventory).

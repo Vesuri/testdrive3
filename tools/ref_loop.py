@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The reference loop (open work 2, P1): make ref CYCLES='fixed N'.
+"""The reference loop (P1, docs/phases.md gate 1): make ref CYCLES='fixed N'.
 
 Two runs of the right-answer route (tools/dos/drive.script up to the answer, derived by
 tools/code_wheel.py; then the drive's keys on pass counts, DRIVE_KEYS, each held

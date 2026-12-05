@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Joystick steering on the reference (open work 1, design "Input"): make joy CYCLES='fixed N'.
+"""Joystick steering on the reference (design "Input"): make joy CYCLES='fixed N'.
 
 Three runs of the right-answer route (tools/dos/drive.script, answer from tools/code_wheel.py)
 with the shared trace's joystick A (DOSREF_JOYSTICK=1, every 201h access in joystick.csv).

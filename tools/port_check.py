@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""src/port/ against the reference (open work 3, P2): make port-check.
+"""src/port/ against the reference (P2, docs/phases.md gate 2): make port-check.
 
 One run of the configured game as the reference loop starts it (fixed 1,800 cycles, the BIOS
 ticks pinned at 0, the DOS date pinned, loadfix -a td3) with a snapshot at the real entry
