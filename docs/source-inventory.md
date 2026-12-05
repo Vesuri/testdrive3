@@ -221,15 +221,16 @@ transfers and far transfers whose segment field is a relocated word:
   that sees it on the stack). Read as miles an hour (INFERRED: the name, from its range), that
   is 0 to 60 in about 32 passes: 6.4 s at 0.2 s a pass, about 1.1 s at the cap. The physics
   steps at the same 0.2 s a pass as the clock (INFERRED from the plausible 0–60 time).
-- At fixed 1,800 cycles the reference route's script taps (`key up`, three every 3 s) never
-  move the car: at the 150th pass it stands on the start line with the shifter in P, the
-  speed word DGROUP:1292 at 0, the opponent gone and the race clock running (MEASURED, `make
-  ref`'s drive snapshot and 10 VGA dumps). The same route with keys held on pass-head visits
-  (`DOSREF_KEYS`, `DOSREF_KEY_HOLD` 2,000,000 instructions) drives off: three taps of A, then
-  the accelerator, give speed 24 and the odometer at 00.1; three taps of Z give speed 9 with
-  the view ahead all sky (colour 116) and the road only in the mirror (MEASURED, one run
-  each). Read as shifting out of Park, A up and Z down or reverse (INFERRED: the key roles,
-  from the series' documentation and these two frames).
+- At fixed 1,800 cycles script taps (`key up`, three every 3 s) never move the car: at the
+  150th pass it stands on the start line with the shifter in P, the speed word DGROUP:1292
+  at 0, the opponent gone and the race clock running (MEASURED, 10 VGA dumps). Keys held on
+  pass-head visits (`DOSREF_KEYS`, 2,000,000 instructions each) drive it: three taps of A and
+  then the accelerator give speed 16 at the 60th pass, 68 at the 90th and 128 at the 120th,
+  entering a cutting; unsteered, the car leaves the driving loop after the 134th pass
+  (MEASURED, `make ref`'s route). Three taps of Z instead give speed 9 with the view ahead
+  all sky (colour 116) and the road only in the mirror (MEASURED, one run). Read as A
+  shifting up out of Park and Z down or into reverse (INFERRED: the key roles, from the
+  series' documentation and these frames).
 - The random-number generator is 0000:0F30, a linear congruential step on the long word
   DGROUP:00D2 (multiplier 41C64E6Dh, increment 3039h), returning the high word masked to 15
   bits (MEASURED, static). The driving loop calls it once a pass at 078C:0295 and once on

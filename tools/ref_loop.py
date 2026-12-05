@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 """The reference loop (open work 2, P1): make ref CYCLES='fixed N'.
 
-Two runs of the right-answer route (tools/dos/drive.script, the answer derived by
-tools/code_wheel.py) from disposable copies of the configured tree, each with snapshots at
-named milestones, checked by guest state:
+Two runs of the right-answer route (tools/dos/drive.script up to the answer, derived by
+tools/code_wheel.py; then the drive's keys on pass counts, DRIVE_KEYS, each held
+KEY_HOLD instructions: three taps of A out of Park, then the accelerator) from disposable
+copies of the configured tree, each with snapshots at named milestones, checked by guest
+state (all /0: they count while the drive's keys are still to come or held):
   question  0000:0176  the call of the code-wheel question (image 00176), DS:0086 = 2
   right     0000:0187  after the right-answer store, DS:0086 = 2 and DS:0088 = 1
-  drive     078C:008A  the 150th pass of the driving loop (image 0794A), DS:0086 = 5, DS:0088 = 1
+  drive     078C:008A  the 90th pass of the driving loop (image 0794A), DS:0086 = 5,
+                       DS:0088 = 1 and the car moving (the speed word DGROUP:1292 above 0;
+                       about 68 there; unsteered, the car leaves the road after pass 120)
 and call probes at the pass head and in the driving loop's 5-tick wait (07BEB, one
 random-number step an iteration, source inventory "Pacing"), written per pass to
 waits.csv in each run directory (pass, steps), for the shared pass limiter's replay.
 The clocks the game reads are pinned: the BIOS tick count (0 at arm), the DOS date, and the
 host file times (the tree is copied with its times). REF PASS needs both runs to reach DONE
 and every milestone with its guest state, the RAM (1 MiB), VRAM and DAC of each milestone
-equal between the runs, the same wait steps for every pass, and the scene check
+equal between the runs, the same wait steps for every pass, the car moving, and the scene check
 (tools/scenes.py, manifest/scenes.tsv) on each run's last snapshot. --plant also checks
-that a flipped capture byte, a changed wait count, a wrong expected state, a black frame, a
+that a flipped capture byte, a changed wait count, a wrong expected state, a parked car, a black frame, a
 road strip painted the pitched view's colour and a flipped cockpit pixel each fail, and
 runs a route with a wrong answer, which must not reach the right milestone.
 """
@@ -32,7 +36,11 @@ import scenes
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / 'tools/dos/drive.script'
 DGROUP = 0x2C12                      # DS at run time (load segment 105B + 1BB7)
-DRIVE_PASS = 150                     # about 190 passes at the reference's 1,800 cycles
+DRIVE_PASS = 90                      # at 57 s emulated; the script ends at about 64 s
+HEAD = 'TD3.EXE+0794A'
+DRIVE_KEYS = [(30, 'a'), (3, 'a'), (3, 'a')] + [(1, 'up')] * 20   # (pass heads after, key)
+KEY_HOLD = 2_000_000                 # instructions: past one pass, short of the typematic repeat
+SPEED = 0x1292                       # DGROUP word, miles an hour (INFERRED)
 MILESTONES = [                       # (name, image offset, visits after the previous, state)
     ('question', 0x00176, 1, {0x86: 2}),
     ('right', 0x00187, 1, {0x86: 2, 0x88: 1}),
@@ -47,11 +55,15 @@ class Fail(Exception):
 
 
 def run(name: str, cycles: str, answer: str):
-    route = code_wheel.script(TEMPLATE, answer, ROOT / f'tmp/dos/{name}.script')
-    snaps = ','.join(f'{m}@TD3.EXE+{off:05X}#{n}' for m, off, n, _ in MILESTONES)
+    route = code_wheel.script(TEMPLATE, answer, ROOT / f'tmp/dos/{name}.script',
+                              stop_after_answer=True)
+    lines = route.read_text().splitlines()
+    route.write_text('\n'.join(lines[:-2] + ['delay 35000', 'done']) + '\n')
+    snaps = ','.join(f'{m}@TD3.EXE+{off:05X}#{n}/0' for m, off, n, _ in MILESTONES)
     probes = ','.join(f'TD3.EXE+{off:05X}:0={p}' for p, off in PROBES.items())
+    keys = ','.join(f'{HEAD}#{n}={k}' for n, k in DRIVE_KEYS)
     env = dict(code_wheel.TRACE_ENV, DOSREF_SNAPSHOTS=snaps, DOSREF_PROBES=probes,
-               DOSREF_BIOS_TICKS='0')
+               DOSREF_BIOS_TICKS='0', DOSREF_KEYS=keys, DOSREF_KEY_HOLD=str(KEY_HOLD))
     status, rd = dosref_run.run(name, c_from=ROOT / 'tmp/dos/configured',
                                 autoexec=code_wheel.AUTOEXEC, script=route, cycles=cycles,
                                 time_limit_ms=90_000, cpu_seconds=900, wall_seconds=1800,
@@ -86,6 +98,14 @@ def check_state(rd: Path, milestones=MILESTONES):
             got = ram[DGROUP * 16 + off]
             if got != want:
                 raise Fail(f'REF / {m}: DS:{off:04X} = {got}, NOT {want}')
+
+
+def check_moving(rd: Path, m: str = MILESTONES[-1][0]):
+    ram = (rd / f'trace/snap-{m}/ram.bin').read_bytes()
+    speed = int.from_bytes(ram[DGROUP * 16 + SPEED:DGROUP * 16 + SPEED + 2], 'little')
+    if not 0 < speed < 0x8000:
+        raise Fail(f'REF / {m}: THE CAR IS NOT MOVING (DS:{SPEED:04X} = {speed})')
+    return speed
 
 
 def check_scene(rd: Path, m: str = MILESTONES[-1][0], vram: bytes | None = None):
@@ -133,6 +153,7 @@ def main():
         if status != 0:
             raise Fail(f'REF / run {k} ended with status {status} ({rd.relative_to(ROOT)})')
         check_state(rd)
+        speed = check_moving(rd)
         check_scene(rd)
         runs.append((rd, waits(rd)))
     (ra, wa), (rb, wb) = runs
@@ -142,13 +163,15 @@ def main():
     total = sum(s for _, s in wa)
     print(f'cycles {a.cycles}: milestones {", ".join(m for m, *_ in MILESTONES)} reached in both '
           f'runs with their guest state; RAM, VRAM and DAC equal at each; {len(wa)} passes, '
-          f'{total} wait steps, equal per pass; the {MILESTONES[-1][0]} scene holds in both')
+          f'{total} wait steps, equal per pass; the {MILESTONES[-1][0]} scene holds in both, the car moving '
+          f'(speed {speed})')
     if a.plant:
         plants = {
             'a flipped VRAM byte': lambda: check_same(ra, rb, wa, wb, flip=('drive', 'vram.bin')),
             'a changed wait count': lambda: check_same(ra, rb, wa, [(1, wb[0][1] + 1)] + wb[1:]),
             'a wrong expected state': lambda: check_state(
                 ra, [('drive', 0, 0, {0x86: 4})]),
+            'a parked car (the right snapshot)': lambda: check_moving(ra, 'right'),
             'a black frame (the question snapshot)': lambda: check_scene(ra, 'question'),
             'the road painted 116 (the pitched view)': lambda: check_scene(ra, vram=paint(
                 (ra / 'trace/snap-drive/vram.bin').read_bytes(), range(92, 102), range(130, 190), 116)),
