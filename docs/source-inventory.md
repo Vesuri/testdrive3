@@ -174,6 +174,21 @@ transfers and far transfers whose segment field is a relocated word:
   never played in any snapshot (the channels fill from 2), so the value is never read on
   these routes (MEASURED, 919 snapshots; DERIVED from the four accessors 1AB2E, 1B851, 1B87F
   and 1B8B5).
+- The channel scripts (DGROUP 91FEh–93FEh on these routes) are command words, each followed
+  by its operands: 1, 3, 6 and 8 take 4 bytes, 5, 7 and 11 take 2, and 2, 4 and 10 none; 7
+  marks a loop start, 8 loops back to it while its count lasts, 9 ends the script and 12
+  jumps to the word that follows it (DERIVED from the handlers). Walked from every live
+  pointer and loop mark in the 1,086 snapshots with the game's IRQ0 installed, the commands
+  are only 1, 3, 5, 6, 7, 8, 10, 11 and 12, the only jump target is 9394h, and command 11's
+  operand, an index into DS:C5EC, is 0Ch, 12h, 1Fh or 52h (MEASURED: the songs these routes
+  played). The tables DS:C5FC–C60B (0Eh–2Ah) and DS:C6FC–C70B (0–19h) and the note tables'
+  pointers DS:C8CA = C95Eh and DS:C8CC = C946h hold one value each in all of them (MEASURED;
+  the pointers are stored once, at 1AA1:02D9 and 02E0, with the device hooks).
+- A fade (DS:C592, started only by 1AA1:004F with a nonzero mode) ends at 1AA1:04B0 by
+  stopping every voice through 1AA1:000A, which returns BX = FFFFh. On that tick the song
+  step at 1AA1:0413 still runs, so if its event countdown DS:C7EF expires on the same tick
+  the event read at 1AA1:0431 indexes DS:C5FC rather than DS:C6FC (DERIVED). No fade ran on
+  these routes: DS:C592 was 0 in every snapshot (MEASURED).
 - The driving loop's head is 078C:008A: each pass stores the ticks elapsed since the previous
   pass in the byte DGROUP:B6C2, and the loop at 078C:031D does not start the next pass before
   5 ticks have passed (MEASURED, `make pace`, traced with call probes):
