@@ -1,0 +1,4 @@
+milestone	name	kind	rows	cols	value
+drive	cockpit	hash	112-123,172-199	0-319	693d5032ecd9c215cecb9e9859b3b340be77bf90b7aea13117f81a6ec102b799
+drive	sky	share	52-57	0-319	116,117,118:0.8
+drive	road	share	92-101	130-189	0:0.8

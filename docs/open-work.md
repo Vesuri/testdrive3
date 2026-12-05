@@ -29,9 +29,17 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    the runs at each, and writes each run's per-pass wait steps (`waits.csv`, a probe at
    07BEB) for the shared pass limiter's replay (AmigaXDev 12f83eb); `make entry` checks the
    entry dump against the image rebuilt from the files and the loader model (all 165,744
-   bytes at load segment 105B). Both have planted defects.
-   Still open: scene checks (stable crops) at each route's end. Every reference run starts
-   with `tools/dosbox_x_check.sh`.
+   bytes at load segment 105B). `make ref` also checks the last snapshot's scene
+   (`tools/scenes.py`, `manifest/scenes.tsv`: the cockpit crop's hash, the sky band and the
+   road ahead of the bonnet). Both have planted defects.
+   Still open: the route does not drive. Its script's key taps are too short for the game's
+   per-pass key read at 1,800 cycles, so the car waits on the start line in Park, speed 0 at
+   the 150th pass (source inventory, "Pacing"). Held keys on pass counts (`DOSREF_KEYS`) do
+   drive it, but today's trace holds every snapshot until the key list ends, which would
+   stop the question and right milestones; AmigaXDev is adding a `/K` snapshot form (counted
+   after K released keys). With it, the drive milestone moves to a moving car and the scene
+   rows are re-measured on that route (they already hold on a moving frame). Every reference
+   run starts with `tools/dosbox_x_check.sh`.
    Acceptance: one command boots the installed game from a disposable
    copy, reaches the first named milestones past the intro (copy protection answered by
    script) by guest state, with scene checks at each route's end, writes reproducible RAM,

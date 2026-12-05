@@ -13,9 +13,11 @@ waits.csv in each run directory (pass, steps), for the shared pass limiter's rep
 The clocks the game reads are pinned: the BIOS tick count (0 at arm), the DOS date, and the
 host file times (the tree is copied with its times). REF PASS needs both runs to reach DONE
 and every milestone with its guest state, the RAM (1 MiB), VRAM and DAC of each milestone
-equal between the runs, and the same wait steps for every pass. --plant also checks that
-a flipped capture byte, a changed wait count and a wrong expected state each fail, and runs
-a route with a wrong answer, which must not reach the right milestone.
+equal between the runs, the same wait steps for every pass, and the scene check
+(tools/scenes.py, manifest/scenes.tsv) on each run's last snapshot. --plant also checks
+that a flipped capture byte, a changed wait count, a wrong expected state, a black frame, a
+road strip painted the pitched view's colour and a flipped cockpit pixel each fail, and
+runs a route with a wrong answer, which must not reach the right milestone.
 """
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ from pathlib import Path
 
 import code_wheel
 import dosref_run
+import scenes
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / 'tools/dos/drive.script'
@@ -85,6 +88,24 @@ def check_state(rd: Path, milestones=MILESTONES):
                 raise Fail(f'REF / {m}: DS:{off:04X} = {got}, NOT {want}')
 
 
+def check_scene(rd: Path, m: str = MILESTONES[-1][0], vram: bytes | None = None):
+    snap = rd / f'trace/snap-{m}'
+    v = vram if vram is not None else (snap / 'vram.bin').read_bytes()
+    problems = scenes.check(MILESTONES[-1][0], v, (snap / 'dac.bin').read_bytes())
+    if problems:
+        raise Fail(f'REF / {m}: ' + '; '.join(problems))
+
+
+def paint(vram: bytes, rows, cols, colour: int) -> bytes:
+    """VRAM with the frame's pixels in rows x cols set to colour (chained layout)."""
+    v = bytearray(vram)
+    for y in rows:
+        for x in cols:
+            a = y * scenes.W + x
+            v[((a & ~3) << 2) | (a & 3)] = colour
+    return bytes(v)
+
+
 def check_same(a: Path, b: Path, wa, wb, flip=None):
     for m, *_ in MILESTONES:
         for c in CAPTURES:
@@ -112,6 +133,7 @@ def main():
         if status != 0:
             raise Fail(f'REF / run {k} ended with status {status} ({rd.relative_to(ROOT)})')
         check_state(rd)
+        check_scene(rd)
         runs.append((rd, waits(rd)))
     (ra, wa), (rb, wb) = runs
     if len(wa) < DRIVE_PASS:
@@ -120,13 +142,18 @@ def main():
     total = sum(s for _, s in wa)
     print(f'cycles {a.cycles}: milestones {", ".join(m for m, *_ in MILESTONES)} reached in both '
           f'runs with their guest state; RAM, VRAM and DAC equal at each; {len(wa)} passes, '
-          f'{total} wait steps, equal per pass')
+          f'{total} wait steps, equal per pass; the {MILESTONES[-1][0]} scene holds in both')
     if a.plant:
         plants = {
             'a flipped VRAM byte': lambda: check_same(ra, rb, wa, wb, flip=('drive', 'vram.bin')),
             'a changed wait count': lambda: check_same(ra, rb, wa, [(1, wb[0][1] + 1)] + wb[1:]),
             'a wrong expected state': lambda: check_state(
                 ra, [('drive', 0, 0, {0x86: 4})]),
+            'a black frame (the question snapshot)': lambda: check_scene(ra, 'question'),
+            'the road painted 116 (the pitched view)': lambda: check_scene(ra, vram=paint(
+                (ra / 'trace/snap-drive/vram.bin').read_bytes(), range(92, 102), range(130, 190), 116)),
+            'a flipped cockpit pixel': lambda: check_scene(ra, vram=paint(
+                (ra / 'trace/snap-drive/vram.bin').read_bytes(), [180], [10], 0xff)),
         }
         for what, f in plants.items():
             try:
