@@ -22,7 +22,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    reference's right-answer run, including drives past two race-clock minutes and a whole
    course.
 2. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
-   Started: the translator (AmigaXDev e29f5ae) and the runtime (b70dc6e) are vendored
+   Started: the translator (AmigaXDev 3e2e4d6) and the runtime (b70dc6e) are vendored
    (`make vendor-check`); the image model `tools/td3_model.py` (the unpacked image, 35 code
    segments from the static descent, the trace corpus), `port/` (8086, no overlays, async
    interrupts, no drivers, no EMS; load segment 105Bh; vectors 00h, 08h, 09h and 24h; the BIOS
@@ -38,12 +38,8 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    pointers C8CA/C8CC and the script pointers CADD-CAE2; `irq-load-bounds.csv` the script
    command word at 1B896 and command 11's operand at 1B9CB; `irq-dead-stores.csv` the
    command loop's store of the interrupted DI at 1B8B5 into channel 0's slot DS:CADD; source
-   inventory "Pacing"; its readers include the drum-table reads 1B200 and 1B312, so a stale
-   read there fails in the host monitor). The errors left (15) are handler reads the proof
-   cannot keep out of that span, through SI at 1B1C2, 1B35F, 1B367 and 1B37E and the drum
-   index at 1B200/1B312, and two more load bounds measured for them (1B200's drum-table
-   byte, 06h-0Ah; command 12's channel byte at 1B9F8) make the proof wider, not narrower
-   (24 errors, the wrapped overlaps of 1A553/1A5F3/1A9AE back): asked of AmigaXDev. `src/port/` is in, every value measured on
+   inventory "Pacing"; its readers include the drum-table read 1B200, so a stale
+   read there fails in the host monitor). The errors left (12) are reads of the dead-store span through SI at 1B1C2, 1B35F, 1B367 and 1B37E (DS:C98D+SI and C98E+SI, a byte pair per voice; SI widens to every value in 1B33E's loop). Where the driver sets SI itself it is twice a voice of at most 0Ah (1B421, 1B20F, 1B728, 1B826, 1B917, 1B9D3; DERIVED), never past C9A2; six hook sites (1AA44, 1AB3E, 1ADD1, 1AEF7, 1AF45, 1AFC3) pass their caller's SI: a bound on SI there is asked of AmigaXDev. The load bounds of 1B200 (the drum-table byte, 06h-0Ah) and 1B9F8 (command 12's channel byte) are in, and with them 1B312 no longer reads the span (dropped from the dead store's readers; with it listed the proof gives 11 errors and a stale-reader error, without it 12, the twelfth 1B1C2 over 498D..CB8C: reported to AmigaXDev). `src/port/` is in, every value measured on
    the reference (`make port-check`, `make dos-probe`): the PSP and MCBs as LOADFIX leaves
    them, 113 vectors, the BDA, the SDA, the drive answers, the attribute palette, the PIC
    mask; every runtime module compiles against it, and the runtime's own EXEC

@@ -3,3 +3,5 @@ TD3.EXE,1B896,0001,000C,"the channel script's command word (mov dx,[di]): only 1
 TD3.EXE,1B9CB,000C,0052,"command 11's operand (mov si,[di]), an index into DS:C5EC: 0Ch, 12h, 1Fh or 52h on the same walk (MEASURED: the songs these routes played; the host monitor checks it)"
 TD3.EXE,1B911,0000,0008,"command 6's channel byte (mov bl,[bx+CAEFh]): loaded only for a channel whose byte is not FFh (1B877), so its voice; 04h or 05h in every snapshot (MEASURED), 0-8 the OPL2's voices (irq-bounds.csv CAEF-CAF1)"
 TD3.EXE,1B9C7,0000,0008,"command 11's channel byte (mov bl,[bx+CAEFh]): as at 1B911, an active channel's voice"
+TD3.EXE,1B200,0006,000A,"the drum table's byte for a drum note (DS:C9E4 indexed by notes 24h-2Fh): 06h-0Ah, every entry the notes reach (MEASURED: the songs these routes played; the host monitor checks it)"
+TD3.EXE,1B9F8,0000,0008,"command 12's channel byte (mov bl,[bx+CAEFh]): as at 1B911, an active channel's voice"
