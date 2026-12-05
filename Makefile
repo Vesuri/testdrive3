@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy vendor-check check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy drive-probe vendor-check check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -16,6 +16,7 @@ help:
 	@echo 'make vendor-check   the vendored AmigaXDev translator and runtime are unedited copies of their pins'
 	@echo 'make price          instructions of work a driving pass, inputs on pass counts (CYCLES=fixed 1800)'
 	@echo 'make joy            joystick steering on the reference: calibration, left, right, centre'
+	@echo 'make drive-probe    the DOS answers for drive C: (AH=1Bh, 36h) on the reference, by a probe of our own'
 	@echo 'make dos-play       play the configured game in a DOSBox-X window (fresh copy; CYCLES=fixed 1800)'
 	@echo 'make check          verify the inputs, the shared toolchain and the pinned reference DOSBox-X'
 
@@ -63,6 +64,10 @@ price:
 joy:
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
 	@$(ENV) nice -n 10 python3 tools/joy_check.py --plant --cycles '$(CYCLES)'
+
+drive-probe:
+	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
+	@$(ENV) nice -n 10 python3 tools/drive_probe.py --plant
 
 check: verify-input
 	@$(ENV) m68k-amiga-elf-gcc --version | head -1
