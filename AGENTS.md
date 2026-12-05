@@ -88,6 +88,15 @@ hand-porting.
   delivery, display, audio, input), named by surface item, never by guest address.
 - A native replacement of a guest routine is an entry in an explicit table (guest range,
   reason, oracle), empty by default; callers of a replaced leaf stay generated.
+- A native routine is native 68k code. One that replicates 8086-isms is a transliteration, not a
+  native routine: a few 16-bit registers or memory temporaries standing in for the 68k's
+  registers, register-pair or segment:offset arithmetic, working data in the guest's byte order,
+  flags computed for no reader, string loops copied step by step. Hold the working set in data
+  and address registers, at its natural width and in native byte order, and convert only at the
+  guest-RAM boundary. The same applies to a routine recovered by hand into C or assembly.
+- "It did not get faster, and we do not know why" is not a result. Profile a native routine
+  against the code it replaces on the same workload, name where the cycles go, then fix it or
+  record the measured cause.
 - No generated-C CPU emulation: guest registers in native registers, flags virtual, direct
   guest edges as direct native branches, full x86 state only at demonstrated boundaries.
 - Generation fails rather than emitting a plausible stub: an unknown call, an annotation that
