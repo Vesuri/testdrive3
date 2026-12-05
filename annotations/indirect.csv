@@ -1,2 +1,3 @@
 module,offset,switch_targets,traced_targets,reason
 TD3.EXE,0D259,,-+FFEA5,"the IRQ0 handler's chain, jmp far cs:[1099h], to the saved BIOS INT 08h at F000:FEA5 (the old vector at AH=25h, MEASURED)"
+TD3.EXE,1920D,,TD3.EXE+192D6,"the C run-time exit's push cs / call [0C390h]: the start-up stores 01A6h there (191F6), so 1913:01A6 (DERIVED; never run on the reference)"

@@ -46,8 +46,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    `irq-handlers.csv`, `indirect.csv` for the IRQ0 handler's BIOS chain, `irq-ports.csv`) are
    in. `python3 -m translator.gen` descends the whole program and stops at one site: the C
    run-time exit's `push cs / call [0C390h]` at 1920D falls through into padding at 19211,
-   because an indirect call cannot be marked no-return (sent to AmigaXDev; its target 192D6
-   ends in INT 21h AH=4Ch). Next: that fix synced, then `src/port/` from the runtime's
+   because an indirect call cannot be marked no-return (its target 192D6 ends in INT 21h
+   AH=4Ch). AmigaXDev agreed to stop flow after an indirect call whose `indirect.csv` targets
+   are all in `noreturn.csv`; the rows are written. Next: that fix synced, then `src/port/` from the runtime's
    example port with every PLACEHOLDER measured on the reference.
    Acceptance: the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped (the code writes are

@@ -1,0 +1,2 @@
+module,offset,reason
+TD3.EXE,192D6,"the C run-time terminator (1913:01A6): closes handles 5-19, restores the saved vectors, INT 21h AH=4Ch at 19332 (DERIVED from the code)"
