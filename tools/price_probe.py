@@ -8,8 +8,9 @@ the pass head 078C:008A (image 0794A). Once the keys are done, snapshots at the 
 at the entry of the 5-tick wait (078C:031D, image 07BDD) for PASSES passes give each pass's
 instructions of work (head to wait) and of waiting (wait to the next head), from the
 snapshots' instruction counts. PRICE PASS needs every snapshot, the right-answer path
-(DS:0088 = 1) and the drive (DS:0086 = 5) at the first and the last. --plant also checks
-that a missing snapshot and a wrong expected state each fail.
+(DS:0088 = 1) and the drive (DS:0086 = 5) at the first and the last, and the last one's
+scene (tools/scenes.py, rows price) with the car moving. --plant also checks that a missing
+snapshot, a wrong expected state and the road painted over each fail.
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from pathlib import Path
 
 import code_wheel
 import dosref_run
+import scenes
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / 'tools/dos/drive.script'
@@ -71,6 +73,30 @@ def measure(rd: Path, drop=None, state=STATE):
     return work, wait
 
 
+def scene(rd: Path, vram: bytes | None = None):
+    """The last snapshot's scene (manifest/scenes.tsv, rows price: the cockpit, the road ahead;
+    a hill hides the sky band there) and the car moving (DGROUP:1292 above 0)."""
+    snap = rd / f'trace/snap-h{PASSES}'
+    v = vram if vram is not None else (snap / 'vram.bin').read_bytes()
+    problems = scenes.check('price', v, (snap / 'dac.bin').read_bytes())
+    if problems:
+        raise Fail(f'PRICE / h{PASSES}: ' + '; '.join(problems))
+    ram = (snap / 'ram.bin').read_bytes()
+    speed = int.from_bytes(ram[DGROUP * 16 + 0x1292:DGROUP * 16 + 0x1294], 'little')
+    if not 0 < speed < 0x8000:
+        raise Fail(f'PRICE / h{PASSES}: THE CAR IS NOT MOVING (DS:1292 = {speed})')
+    return speed
+
+
+def painted_road(rd: Path) -> bytes:
+    v = bytearray((rd / f'trace/snap-h{PASSES}/vram.bin').read_bytes())
+    for y in range(92, 102):
+        for x in range(130, 190):
+            a = y * scenes.W + x
+            v[((a & ~3) << 2) | (a & 3)] = 116
+    return bytes(v)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--cycles', default='fixed 1800')
@@ -78,12 +104,15 @@ def main():
     a = ap.parse_args()
     rd = run(a.cycles)
     work, wait = measure(rd)
+    speed = scene(rd)
     print(f'cycles {a.cycles}: {PASSES} passes after {TAPS} taps; instructions of work a pass '
           f'median {statistics.median(work):.0f} ({min(work)}-{max(work)}), '
-          f'of waiting median {statistics.median(wait):.0f} ({min(wait)}-{max(wait)})')
+          f'of waiting median {statistics.median(wait):.0f} ({min(wait)}-{max(wait)}); '
+          f'the last scene holds, the car moving (speed {speed})')
     if a.plant:
         for what, f in {'a missing snapshot': lambda: measure(rd, drop=f'w{PASSES // 2}'),
-                        'a wrong expected state': lambda: measure(rd, state={0x86: 4})}.items():
+                        'a wrong expected state': lambda: measure(rd, state={0x86: 4}),
+                        'the road painted 116': lambda: scene(rd, painted_road(rd))}.items():
             try:
                 f()
             except Fail as e:

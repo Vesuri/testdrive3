@@ -37,7 +37,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    `joy-centre`: the steering wheel as the stick holds it).
    The right-answer snapshot's scene, the answer box under the question, is checked by
    `make ref` (the wrong answer's frame planted) and `make pace`.
-   Still open: a scene check at `make price`'s last snapshot; then the gate 1 review. Every reference run starts with
+   `make price` checks its last snapshot's scene (rows `price`: the cockpit and the road; a
+   hill hides the sky there) with the car moving.
+   Still open: the gate 1 review against `docs/phases.md`. Every reference run starts with
    `tools/dosbox_x_check.sh`.
    Acceptance: one command boots the installed game from a disposable
    copy, reaches the first named milestones past the intro (copy protection answered by
