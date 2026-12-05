@@ -48,8 +48,18 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    run-time exit's `push cs / call [0C390h]` at 1920D falls through into padding at 19211,
    because an indirect call cannot be marked no-return (its target 192D6 ends in INT 21h
    AH=4Ch). AmigaXDev agreed to stop flow after an indirect call whose `indirect.csv` targets
-   are all in `noreturn.csv`; the rows are written. Next: that fix synced, then `src/port/` from the runtime's
-   example port with every PLACEHOLDER measured on the reference.
+   are all in `noreturn.csv`; the rows are written. `src/port/` is in, every value measured on
+   the reference (`make port-check`, `make dos-probe`): the PSP and MCBs as LOADFIX leaves
+   them, 113 vectors, the BDA, the SDA, the drive answers, the attribute palette, the PIC
+   mask; every runtime module compiles against it. It already sets three names AmigaXDev
+   agreed to add to the runtime: `RT_EXEC_EXEPACK` (the runtime unpacks the EXEPACK root
+   and enters with the stub's exit state; the stub's 18 bytes of interrupt frames below its
+   stack are masked in lockstep), `RT_PIT_UNLATCHED` (the seed mix at 0C850 reads 40h and 42h
+   without a latch; the platform answers channel 2's frozen 0529h) and `RT_PSP_HANDLER_SEG`
+   (the PSP's INT 23h/24h segment, COMMAND.COM's 0701h, not the parent LOADFIX's 0814h).
+   Next: the translator fix and the three runtime options synced; the runtime lint as an
+   installed command (asked of AmigaXDev), then in `make port-check`; then generation's
+   next stops.
    Acceptance: the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped (the code writes are
    classified, source inventory "Writes to code segments": a data ring, 22 patched

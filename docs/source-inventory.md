@@ -365,14 +365,26 @@ marked). Image offsets of `TD3.EXE`.
   route): the runtime's INT 1Ah time has to come from the BIOS ticks the game's IRQ0 handler
   chains every eighth tick (DERIVED). No INT 16h, INT 15h, INT 33h (no mouse), INT 67h or
   INT 2Fh.
+- **The launch** (`make port-check`, fixed 1,800 cycles, the BIOS ticks pinned): the
+  reference starts the game as `loadfix -a td3`, so its parent PSP is LOADFIX's at 0814h
+  (saved SS:SP 0814:01E8) while the PSP's INT 23h/24h stay COMMAND.COM's (0701:0128,
+  0701:0110); the MCB chain runs DOS, COMMAND.COM (0700h, 079Bh), LOADFIX's environment and
+  PSP (07C9h, 0813h), its reserved block (0854h, 7ABh paragraphs), then the game's
+  environment at 1000h (49h paragraphs) and its PSP at 104Bh to the top 9FFFh. At the real
+  entry the EXEPACK stub leaves its own C0Fh bytes at 38D2:0000 (two header words
+  relocated) and 18 bytes of interrupt frames below its stack at 3999Eh–399AFh; the rest
+  above the image is zero.
 - **Memory**: conventional only. Ten INT 21h AH=48h allocations, none refused, and AH=4Ah
   resizes; the highest block ends at segment 9848h, about 544 KiB from the PSP at 104Bh,
   which agrees with the installer's 556K free (MEASURED, the service returns). The reference
   offers 15 MB of EMS and XMS (`mem`); the game neither calls INT 67h or INT 2Fh nor opens
   `EMMXXXX0` (MEASURED: the service log records every software interrupt from the game's
   code and every file open).
-- **Ports**: PIT 40h–43h (one mode word 36h on channel 0; 40h and 42h read 8 times each),
-  PIC 20h (EOI), keyboard 60h and 61h (the game's own INT 9 handler; 61h is written only with
+- **Ports**: PIT 40h–43h (one mode word 36h on channel 0; 40h and 42h read 8 times each,
+  never latched: the routine at 0C850 reads 40h twice and 42h twice with interrupts off and
+  adds the bytes to its argument, a seed mix, so channel 0's live count, low byte then high;
+  channel 2, never programmed and its gate off, reads 29h and 05h every time, a frozen
+  0529h), PIC 20h (EOI; the mask at 21h is never written, F8h as the BIOS reads it), keyboard 60h and 61h (the game's own INT 9 handler; 61h is written only with
   20h, 30h, A0h and B0h, bit 7 the keyboard acknowledge, never the speaker bits 0–1), Ad Lib
   388h/389h (status reads 754,036, 18,144 register writes), VGA DAC 3C8h/3C9h, CRTC 3D4h
   index 0Ch/0Dh (display start, 14 writes at 17545 after a retrace wait), input status 3DAh
