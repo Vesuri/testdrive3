@@ -37,7 +37,7 @@ Exit (gate 2):
   reported residue, and every indirect site the traces never ran keeps a guard that stops on
   an unknown target.
 - Every code write is classified mechanically (source inventory "Writes to code segments":
-  a data ring, 22 patched immediates read live under the shared translator's option, a saved
+  a data ring, 24 patched immediates read live under the shared translator's option, a saved
   vector), with a byte-level trace check per path.
 - The IRQ0 handler's memory, port and interrupt-flag footprint is computed at generation time
   and shown disjoint from the code it interrupts (asynchronous delivery, design "IRQ0

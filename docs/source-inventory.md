@@ -333,18 +333,20 @@ all 54 executed-byte bitmaps (MEASURED unless marked). Three kinds:
   0BF87) reads the records back (not reached by the routes); a recording of the cars' state
   for a replay is INFERRED.
 - **Patched immediates, code.** 0E0A:4004–409F (image 120A4–1213F) writes the 16-bit
-  immediates of 22 executed instructions (`cmp ax/cx, imm16` and `add ax, imm16`), at the code
-  offsets listed in the table DS:BA98–BAC3, all in segment 0E0A (image 10B33–124E5), from
+  immediates of 24 instructions, 21 of them executed on the routes (`cmp ax, imm16` 11, `cmp
+  cx, imm16` 8, `mov cx, imm16` 4, `add ax, imm16` 1), each by one store, at the code offsets
+  of the 24-word table DS:BA98–BAC7 (the patcher indexes it from BX = BA98h by 00h–2Eh), all
+  in segment 0E0A (image 10B33–124E6; `annotations/self-modifying.csv`), from
   DS:BA49 (+20h, +8020h, −20h) and a width (halved into DS:BA4B, and divided by 16). On the
   reference route the file's 2800h, A800h, 27E0h, A7E0h and 140h become 2000h, A000h, 1FE0h,
   9FE0h and 100h with DS:BA49 = 1FE0h, so the patched code differs from the file. The patcher
-  runs again at each set-up: 6 times for 20 targets and 5 times for 2 on the car-change route.
+  runs again at each set-up, 5–6 times a site on the car-change route.
   These are view-window bounds and widths in the drawing code (INFERRED from the values).
 - **A saved vector, data.** 0C15:10A5 and 0C15:10AA (image 0D1F5, 0D1FA) store the old INT 08h
   vector at 0C15:1099–109C (image 0D1E9–0D1EC), never executed bytes between executed code.
 
 Handling, by the shared DOS reference's rules (AmigaXDev 2419791): writes to bytes that never
-execute are data, so the ring and the saved vector stay plain data; the 22 patched immediates
+execute are data, so the ring and the saved vector stay plain data; the 24 patched immediates
 are a static site set (the DS:BA98 table) and become live operands read from their code
 addresses through the shared translator's self-modifying-code option, re-patched or not.
 

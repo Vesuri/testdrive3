@@ -62,7 +62,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    generation's next stops.
    Acceptance: the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped (the code writes are
-   classified, source inventory "Writes to code segments": a data ring, 22 patched
+   classified, source inventory "Writes to code segments": a data ring, 24 patched
    immediates in executed code, a saved vector; sent to AmigaXDev); static map and traces
    agree, no executed byte is unclassified, and the sync set is frozen with its
    fingerprint.
