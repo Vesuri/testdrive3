@@ -57,9 +57,8 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    stack are masked in lockstep), `RT_PIT_UNLATCHED` (the seed mix at 0C850 reads 40h and 42h
    without a latch; the platform answers channel 2's frozen 0529h) and `RT_PSP_HANDLER_SEG`
    (the PSP's INT 23h/24h segment, COMMAND.COM's 0701h, not the parent LOADFIX's 0814h).
-   Next: the translator fix and the three runtime options synced; the runtime lint as an
-   installed command (asked of AmigaXDev), then in `make port-check`; then generation's
-   next stops.
+   Next: the translator fix and the three runtime options synced; then generation's next
+   stops.
    Acceptance: the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped (the code writes are
    classified, source inventory "Writes to code segments": a data ring, 22 patched

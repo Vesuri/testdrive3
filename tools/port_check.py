@@ -10,10 +10,11 @@ reference: the PSP and its MCBs, the environment, every non-null vector, the BIO
 the swappable data area, the registers at the entry (and the EXEPACK stub's exit state the
 runtime gives, RT_EXEC_EXEPACK), the media byte in RAM, the private IRQ stack unmapped,
 the PIC mask, and (tools/dos_probe.py) the drive answers and the attribute palette. Every
-runtime module must compile against src/port/ on the host with -Werror. PORT PASS needs all
-of it. --plant also checks that a changed vector, a changed BDA byte, a changed constant and
-a dropped port_config.h name each fail. (AmigaXDev's runtime lint, which checks
-port_entry.i against port_config.h, joins once it is an installed command: open work 3.)
+runtime module must compile against src/port/ on the host with -Werror, and the shared
+runtime lint (`python3 -m amigaxdev.dosrt lint`, port_entry.i against port_config.h) must
+pass. PORT PASS needs all of it. --plant also checks that a changed vector, a changed BDA
+byte, a changed constant, a dropped port_config.h name and a port_entry.i macro out of step
+each fail.
 """
 from __future__ import annotations
 
@@ -85,6 +86,11 @@ def build(port: Path = PORT):
         if r.returncode:
             first = next((x.split('error: ', 1)[1] for x in r.stderr.splitlines() if 'error: ' in x), 'failed')
             raise Fail(f'PORT / {c.name} DOES NOT COMPILE AGAINST {port.relative_to(ROOT)}: {first}')
+    r = subprocess.run([sys.executable, '-m', 'amigaxdev.dosrt', 'lint', str(ROOT), '--port', str(port)],
+                       capture_output=True, text=True)
+    if r.returncode:
+        first = (r.stdout + r.stderr).strip().splitlines() or [f'status {r.returncode}']
+        raise Fail(f'PORT / THE RUNTIME LINT FAILS (status {r.returncode}): {first[0]}')
 
 
 def measure(rd: Path, probe: dict) -> dict:
@@ -200,7 +206,7 @@ def main():
     print(f'src/port/ equals the reference at the entry: {len(want["vectors"])} vectors, '
           f'{len(want["bda"])} BDA bytes, {len(have["environment"])} environment bytes, '
           f'PSP, MCBs, SDA {want["RT_DOS_SDA"]:04X}, PIC mask {want["RT_PIC_MASK"]:02X}, '
-          f'the stub exit state; every runtime module compiles against it')
+          f'the stub exit state; every runtime module compiles against it, the lint passes')
     if a.plant:
         def sub(name, old, new):
             def edit(d):
@@ -216,6 +222,8 @@ def main():
                 'port_config.h', '#define RT_PSP_SAVED_SP 0x01e8', '#define RT_PSP_SAVED_SP 0x01ea'))), want),
             'a dropped port_config.h name': lambda: build(plant_port(sub(
                 'port_config.h', '#define RT_DOS_SDA 0x0a30u', ''))),
+            'a port_entry.i macro out of step': lambda: build(plant_port(sub(
+                'port_entry.i', 'RT_IRQ1_GUEST\tmacro\n\tendm\n', ''))),
         }
         for what, f in tries.items():
             try:

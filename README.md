@@ -31,7 +31,7 @@ make vendor-check   # the vendored AmigaXDev translator and runtime against thei
 make price          # instructions of work a driving pass, inputs on pass counts, with planted defects; prints PRICE PASS
 make joy            # joystick steering on the reference: calibration, stick left, right, centre, with planted defects; prints JOY PASS
 make dos-probe      # the launch's INT 21h AH=1Bh/36h and INT 10h AX=1009h answers on the reference, by a probe of our own, with planted defects; prints PROBE PASS
-make port-check     # src/port/ against the reference at the entry, every runtime module built on the host against it, with planted defects; prints PORT PASS
+make port-check     # src/port/ against the reference at the entry, every runtime module built on the host against it and linted, with planted defects; prints PORT PASS
 make check          # the inputs, the m68k toolchain, amigaxdev, dosbox-x and 7zz
 ```
 
