@@ -45,7 +45,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    VRAM and DAC captures, and the entry dump agrees with the image rebuilt from the files
    and the loader model.
 3. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
-   Started: the translator (AmigaXDev 66adfc4) and the runtime (a331ea7) are vendored
+   Started: the translator (AmigaXDev 0a5241e) and the runtime (a331ea7) are vendored
    (`make vendor-check`); the image model `tools/td3_model.py` (the unpacked image, 35 code
    segments from the static descent, the trace corpus), `port/` (8086, no overlays, async
    interrupts, no drivers, no EMS; load segment 105Bh; vectors 00h, 08h, 09h and 24h; the BIOS
@@ -55,11 +55,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    call at 1920D stops flow, its target 192D6 in `noreturn.csv`) and stops in the IRQ0
    footprint proof inside the sound driver's tick (1AA1:03DA, called by the handler). Its
    hooks and dispatches are followed (`irq-hooks.csv`: the two tick hooks, the five Ad Lib
-   device hooks at 9 sites, the event and command tables; `indirect.csv` their targets;
-   `irq-ports.csv` the OPL), and the one error left is the command loop's store at 1B8B5,
-   which writes the interrupted DI to channel 0's pointer DS:CADD whenever channel 2 is idle
-   (source inventory, "Pacing": a value never read on these routes): asked of AmigaXDev, with
-   lockstep masking DS:CADD. `src/port/` is in, every value measured on
+   device hooks at 9 sites, the constant hook 0C8C8h, the event and command tables with all
+   their constant entries as switch targets; `indirect.csv` their targets; `irq-ports.csv`
+   the OPL; `irq-bounds.csv` the table DS:C6FC; `irq-dead-stores.csv` the command loop's
+   store of the interrupted DI at 1B8B5 into channel 0's slot DS:CADD, source inventory
+   "Pacing"). The errors left are handler reads the proof cannot keep out of that span:
+   reads through BX after the call at 1AE20 (BH unknown), the slot-indexed reads at
+   1B35F/1B367/1B37E (C98D+SI), and 1B896's read through the pointer 1B87F loads from the
+   slot; with them 9 main-code accesses meet handler writes of unbounded range. Asked of
+   AmigaXDev. `src/port/` is in, every value measured on
    the reference (`make port-check`, `make dos-probe`): the PSP and MCBs as LOADFIX leaves
    them, 113 vectors, the BDA, the SDA, the drive answers, the attribute palette, the PIC
    mask; every runtime module compiles against it. It already sets three names AmigaXDev
@@ -68,8 +72,8 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    stack are masked in lockstep), `RT_PIT_UNLATCHED` (the seed mix at 0C850 reads 40h and 42h
    without a latch; the platform answers channel 2's frozen 0529h) and `RT_PSP_HANDLER_SEG`
    (the PSP's INT 23h/24h segment, COMMAND.COM's 0701h, not the parent LOADFIX's 0814h).
-   Next: the proof's answer for the store at 1B8B5 and the three runtime options synced; then
-   generation's next stops.
+   Next: those reads bounded and the three runtime options synced; then generation's next
+   stops.
    Acceptance: the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped (the code writes are
    classified, source inventory "Writes to code segments": a data ring, 24 patched

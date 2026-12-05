@@ -1,0 +1,2 @@
+class,variable,width,lo,hi,reason
+1BB7,C6FC-C70B,8,0,19,"the sound driver's table the event functions behind 1AE6A index as SI = 2 x byte [C6FC+n]: 00 01 02 03 04 05 19 19 19 09 19 19 19 19 19 19 in all 945 snapshots with the game's IRQ0 (1C70:10E6) installed; the image's 00 00 00 FF..FF only in the 12 with the BIOS vector still in place (MEASURED, 957 snapshots)"

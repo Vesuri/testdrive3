@@ -12,3 +12,4 @@ TD3.EXE,1AF45,"the sound driver: call [0C8BAh], the Ad Lib device hook, its indi
 TD3.EXE,1B948,"the sound driver: call [0C8BAh], the Ad Lib device hook, its indirect.csv target 1B1F3"
 TD3.EXE,1AFC3,"the sound driver: call [0C8BEh], the Ad Lib device hook, its indirect.csv target 1B3B5"
 TD3.EXE,1B9D5,"the sound driver: call [0C8BEh], the Ad Lib device hook, its indirect.csv target 1B3B5"
+TD3.EXE,1AFD5,"the sound driver's event function 1AA1:05C3: call [0C8C8h], a constant word, its indirect.csv switch target 1ADE9 (a ret)"
