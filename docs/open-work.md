@@ -22,7 +22,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    reference's right-answer run, including drives past two race-clock minutes and a whole
    course.
 2. P2, the static and live map: the gate 2 exit in `docs/phases.md`.
-   Started: the translator (AmigaXDev 3e2e4d6) and the runtime (b70dc6e) are vendored
+   Started: the translator (AmigaXDev ce3f719) and the runtime (b70dc6e) are vendored
    (`make vendor-check`); the image model `tools/td3_model.py` (the unpacked image, 35 code
    segments from the static descent, the trace corpus), `port/` (8086, no overlays, async
    interrupts, no drivers, no EMS; load segment 105Bh; vectors 00h, 08h, 09h and 24h; the BIOS
@@ -39,7 +39,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    command word at 1B896 and command 11's operand at 1B9CB; `irq-dead-stores.csv` the
    command loop's store of the interrupted DI at 1B8B5 into channel 0's slot DS:CADD; source
    inventory "Pacing"; its readers include the drum-table read 1B200, so a stale
-   read there fails in the host monitor). The errors left (12) are reads of the dead-store span through SI at 1B1C2, 1B35F, 1B367 and 1B37E (DS:C98D+SI and C98E+SI, a byte pair per voice; SI widens to every value in 1B33E's loop). Where the driver sets SI itself it is twice a voice of at most 0Ah (1B421, 1B20F, 1B728, 1B826, 1B917, 1B9D3; DERIVED), never past C9A2; six hook sites (1AA44, 1AB3E, 1ADD1, 1AEF7, 1AF45, 1AFC3) pass their caller's SI (1AA44, also listed before, sets SI from a BX of at most 0Fh). Measured with a read watch on DS:C78D-D38C on the third-car and play-disk routes, the four reads land only on C98D-C9A2 (SI 0000-0015h, MEASURED): the proof's widening or an annotation for it is with AmigaXDev. The load bounds of 1B200 (the drum-table byte, 06h-0Ah) and 1B9F8 (command 12's channel byte) are in, and with them 1B312 no longer reads the span (dropped from the dead store's readers; with it listed the proof gives 11 errors and a stale-reader error, without it 12, the twelfth 1B1C2 over 498D..CB8C: reported to AmigaXDev). `src/port/` is in, every value measured on
+   read there fails in the host monitor). The errors left (6, the same under any PYTHONHASHSEED) are reads of the dead-store span through SI at 1B1C2, 1B35F, 1B367 and 1B37E (DS:C98D+SI and C98E+SI, a byte pair per voice). Where the driver sets SI itself it is twice a voice of at most 0Ah (1B421, 1B20F, 1B728, 1B826, 1B917, 1B9D3; DERIVED), never past C9A2; six hook sites (1AA44, 1AB3E, 1ADD1, 1AEF7, 1AF45, 1AFC3) pass their caller's SI (1AA44, also listed before, sets SI from a BX of at most 0Fh). Measured with a read watch on DS:C78D-D38C on the third-car and play-disk routes, the four reads land only on C98D-C9A2 (SI 0000-0015h, MEASURED). One path reaches them with SI from FE00h (DERIVED, never observed): the fade-end stop at 1AA1A returns BX=FFFF, 1AE23 processes an event in the same tick without testing [C7F6], 1AE3F keeps BH=FFh and 1AE61 passes SI to the hooks. The owner's decision (design "IRQ0 delivery"): an entry bound on SI at 1B33E and 1B1C1 (even, 00h-14h) with a host monitor rule; the annotation kind is with AmigaXDev. The load bounds of 1B200 (the drum-table byte, 06h-0Ah) and 1B9F8 (command 12's channel byte) are in, and with them 1B312 no longer reads the span (dropped from the dead store's readers). `src/port/` is in, every value measured on
    the reference (`make port-check`, `make dos-probe`): the PSP and MCBs as LOADFIX leaves
    them, 113 vectors, the BDA, the SDA, the drive answers, the attribute palette, the PIC
    mask; every runtime module compiles against it, and the runtime's own EXEC
@@ -49,12 +49,12 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    PSP matches too, with `RT_PSP_HANDLER_SEG` (INT 23h/24h at COMMAND.COM's 0701h, not the
    parent LOADFIX's 0814h), and it sets `RT_PIT_UNLATCHED` (the seed mix at 0C850 reads 40h
    and 42h without a latch; the platform answers channel 2's frozen 0529h).
-   Next: those reads bounded; then generation's next stops. The host IRQ0 monitor, with the
+   Next: the SI entry bound once AmigaXDev has the annotation kind; then generation's next stops. The host IRQ0 monitor, with the
    host build, must carry a rule for each runtime row the proof relies on: the dead store's
    span (a read of DS:CADD-CAE2 bytes the store at 1B8B5 last wrote fails), the bounds of
    `irq-bounds.csv` at handler entry and return, and the load bounds of
    `irq-load-bounds.csv` (the script command word at 1B896 in 1..12, command 11's operand
-   at 1B9CB in 0Ch..52h) at every execution, the walk that measured them covering only the
+   at 1B9CB in 0Ch..52h) at every execution, the SI entry bound at 1B33E and 1B1C1 (even, 00h-14h) at every entry, the walk that measured them covering only the
    songs these routes played.
    Acceptance: the module mechanism, entry points, indirect targets,
    interrupts, ports, video use and driver interface are mapped (the code writes are
