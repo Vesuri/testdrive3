@@ -380,8 +380,9 @@ segment:offset form where it helps (MEASURED unless marked).
 - The game wrote no file on the right- and wrong-answer routes; it tries `SCENE01.HI`, which
   does not exist yet. A car change rewrites `PLAYDISK.DAT` (opened read-write after the
   selection): the byte at 0A6h becomes the car index and the file grows by one byte, 179
-  bytes for 178 (MEASURED, the run's tree against the configured one). The shared trace logs
-  no DOS writes as file events, so only a tree comparison shows this.
+  bytes for 178 (MEASURED, the run's tree against the configured one, and the trace's write
+  events: a zero-length write that truncates, then all 179 bytes). `make read-watch` checks
+  that the car change writes only `PLAYDISK.DAT` and the play-disk route writes nothing.
 
 ## Writes to code segments
 

@@ -11,13 +11,16 @@ departures from the main select screen to a drive (sel1, sel2: the flag read at 
   play-disk  a drive, Esc and Y, the play-disk drive selection (C:, after D: and back), its
              catalogue, a second drive: the catalogue's opens of every car's .LST file come
              between sel1 and sel2.
+The files each route writes (the trace's write events) are WRITES: the car change rewrites
+PLAYDISK.DAT, the play-disk route writes nothing.
 READ WATCH PASS needs, on each route: both snapshots and the route's own signal; every read
 of DS:0088-0089 from a known site (READERS, the inventory's table, or the EXEPACK stub moving
 the image); the question asked once (03DA9 read once) and both drives' loop reads (07BBD);
 no code reader reading more than CODE_WORDS distinct targets in executed paragraphs (a
 checksum would), the stub's read of its own header (1D83A) excepted; TD3.EXE never opened
 as a file. --plant checks that an unknown reader, a second question, a code reader over the
-limit, an open of TD3.EXE, the car unchanged and a catalogue not scanned each fail.
+limit, an open of TD3.EXE, the car unchanged, a catalogue not scanned and a write the route
+does not make each fail.
 """
 from __future__ import annotations
 
@@ -47,6 +50,7 @@ HEADER_READER = 0x1D83A
 CAR = 0x0AFA
 CATALOGUE = ('CCERV.LST', 'CDIAB.LST', 'CMYTH.LST')
 SNAPS = 'sel1@TD3.EXE+00206#1,sel2@TD3.EXE+00206#1'
+WRITES = {'third-car': {'PLAYDISK.DAT'}, 'play-disk': set()}
 
 
 class Fail(Exception):
@@ -130,12 +134,19 @@ def check_play_disk(rd: Path, evs):
 ROUTES = {'third-car': check_third_car, 'play-disk': check_play_disk}
 
 
+def check_writes(name: str, evs):
+    got = {e[4].split(' ', 1)[0] for e in evs if e[1] == 'write'}
+    if got != WRITES[name]:
+        raise Fail(f'READ WATCH / {name}: WROTE {sorted(got)}, NOT {sorted(WRITES[name])}')
+
+
 def check(name: str, rd: Path):
     for s in ('sel1', 'sel2'):
         if not (rd / f'trace/snap-{s}').is_dir():
             raise Fail(f'READ WATCH / {name}: SNAPSHOT {s} NOT TAKEN ({rd.relative_to(ROOT)})')
     evs = events(rd)
     ROUTES[name](rd, evs)
+    check_writes(name, evs)
     return check_reads(rows(rd / 'trace/read-watch.csv'), rows(rd / 'trace/code-reads.csv'), evs)
 
 
@@ -151,7 +162,8 @@ def main():
         done[name] = rd
         sites = ', '.join(f'{k:05X}' for k in sorted(counts))
         print(f'{name}: every flag read from a known site ({sites}), the question once, '
-              f'{counts[LOOP]} loop reads, no checksum reader, TD3.EXE not opened '
+              f'{counts[LOOP]} loop reads, no checksum reader, TD3.EXE not opened, writes '
+              f'{sorted(WRITES[name]) or "none"} '
               f'({rd.relative_to(ROOT)})')
     if a.plant:
         rd = done['third-car']
@@ -171,6 +183,8 @@ def main():
                 ['1', 'open', 'TD3.EXE', '0x1a7ba', 'TD3.EXE ok=1 handle=5 mode=00']]),
             'the car unchanged (the play-disk route)': lambda: check_third_car(done['play-disk'], None),
             'a catalogue not scanned (the third-car route)': lambda: check_play_disk(rd, evs),
+            'a write the route does not make (the car change against the play-disk route)':
+                lambda: check_writes('play-disk', evs),
         }
         for what, f in plants.items():
             try:
