@@ -155,6 +155,25 @@ transfers and far transfers whose segment field is a relocated word:
   (MEASURED, static). Each tick calls the sound code (1AA1:03DA), increments the word at
   DGROUP:00A0 and chains to the BIOS handler every eighth tick, keeping 18.2 Hz there
   (MEASURED, static). The handler runs at 145.65 Hz on the reference (MEASURED, `make pace`).
+- The sound driver's tick (1AA1:03DA) saves every register, sets DS to DGROUP and calls two
+  hooks, `call [0C8C6h]` (1AA1:0D20) and `call [0C8C4h]` (1AA1:0E59), words the image holds and
+  no instruction stores. Five device hooks, DGROUP:C8BA–C8C2, hold 03D9h (a `ret`) in the image
+  and are loaded together at 1AA1:02A9 from tables at DS:C8E2 indexed by the sound device; with
+  the Ad Lib they are 07E3h, 08C5h, 09A5h, 09C6h and 0888h in every snapshot after the load
+  (MEASURED, 919 snapshots). Two dispatches go through DGROUP:C942: the event table DS:C929
+  (8 constant entries, the index 0–7 by masking, DERIVED) and the command table DS:CAF0
+  (entries 1–12 constant; the command is clamped to 9 above 12 but not below 1, and entry 0
+  is a variable, not a code pointer, DERIVED) (`indirect.csv`, `irq-hooks.csv`).
+- The tick's command loop (1AA1:0E59) walks the three music channels 2, 1, 0 (DS:CAEF+n, FFh
+  idle) and stores each channel's script pointer back to DS:CADD+2n at 1AA1:0EA5. An idle
+  channel skips to that store without loading SI or DI, so an idle channel 2 stores the
+  interrupted program's DI to DS:CADD (SI 0 from 1AA1:0D20, DERIVED): DS:CADD took 7 values
+  in the snapshots, CB18h, C824h, F931h among them, where the image holds 0 (MEASURED).
+  Channel 0's pointer is read only while channel 0 plays (1AA1:0E6F, after its byte is not
+  FFh) and is set when it starts (1AA1:0E41, after the byte at 1AA1:0E38), and channel 0
+  never played in any snapshot (the channels fill from 2), so the value is never read on
+  these routes (MEASURED, 919 snapshots; DERIVED from the four accessors 1AB2E, 1B851, 1B87F
+  and 1B8B5).
 - The driving loop's head is 078C:008A: each pass stores the ticks elapsed since the previous
   pass in the byte DGROUP:B6C2, and the loop at 078C:031D does not start the next pass before
   5 ticks have passed (MEASURED, `make pace`, traced with call probes):

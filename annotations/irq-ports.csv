@@ -2,3 +2,5 @@ port,name,device,in,reason
 20,PIC EOI,,,both handlers (DERIVED from the code)
 60,keyboard data,1,,the keyboard handler (MEASURED: ports aggregate)
 61,keyboard control,1,,the keyboard handler's acknowledge (MEASURED: written 20h/30h/A0h/B0h only)
+388,OPL index,1,,the sound driver's register write 1BAC2 (index, then 6 status reads as a delay; also 35 after the data) and the timer detection's status reads at 1BAF3/1BB0B (MEASURED: ports aggregate; the answer varies, 00h/C0h)
+389,OPL data,1,,the sound driver's register write 1BAC2 (MEASURED: ports aggregate)
