@@ -84,8 +84,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    takeover; an answer of N is caught on its field bound. The ReadMe states 2 MB of Fast RAM (owner,
    design "Memory"). The platform's display queue withdraws the queued frame at each present
    (`DisplayQueue::begin`), so presents that come every field and take about a field would
-   never show one and starve the guest (MEASURED once, with the shared runtime at f1dcfa5);
-   a smoke check of the frames shown per field would catch it. The 3DAh status from the
+   never show one and starve the guest (MEASURED once, with the shared runtime at f1dcfa5):
+   `make smoke` fails when a queued buffer waits more than 4 fields unshown since the drive
+   began (1 on a1200-030), a plant dropping 3 of 4 queued buffers caught. The 3DAh status from the
    beam has bit 3 only in a 4-line retrace pulse after the display and bit 0 through the
    vertical blank: the palette load's wait at 0C15:0ADE (six reads of blank without retrace,
    05h 103,055 times on the reference's drive25k, 0Dh 34) found only horizontal blanks under

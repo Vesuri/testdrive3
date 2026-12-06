@@ -76,6 +76,9 @@ struct DisplayState {
 
 extern "C" {
 volatile uint32_t amiga_display_count = 0;
+// The smoke's frames check: the field after which a queued buffer first waited unshown
+// (0 none; a withdrawn and requeued buffer keeps waiting), and the longest wait shown.
+volatile uint32_t amiga_unshown_since = 0, amiga_unshown_max = 0;
 volatile uint32_t amiga_display_late = 0;
 volatile uint32_t amiga_display_deferred = 0;
 volatile uint16_t amiga_display_line = 0;
@@ -409,6 +412,11 @@ void Td3::verticalBlank()
     // IRQs across the beam check only.
     Disable();
     int16_t next = display->queue.pending;
+#ifdef TD3_PLANT_WITHDRAW   // the frames check's plant (tests/amiga_smoke.py): 3 of 4 queued buffers dropped
+    if (next >= 0 && (amiga_frames & 3)) {
+        display->queue.pending = next = -1;
+    }
+#endif
     bool shown = next >= 0 && beamLine() < 8;
     if (shown) {
         display->queue.flip();
@@ -421,6 +429,11 @@ void Td3::verticalBlank()
             amiga_colours[k] = display->colours[next][k];
         }
         ++amiga_display_count;
+        if (amiga_unshown_since) {
+            uint32_t wait = amiga_frames + 1 - amiga_unshown_since;
+            if (wait > amiga_unshown_max) amiga_unshown_max = wait;
+            amiga_unshown_since = 0;
+        }
     } else {
         if (next >= 0) ++amiga_display_deferred;
         Enable();
@@ -585,6 +598,7 @@ void Td3::finishDisplayUpdate(uint16_t back)
     Disable();
     display->queuedSerial = ++display->serial;
     display->queue.queue(back);
+    if (!amiga_unshown_since) amiga_unshown_since = amiga_frames + 1;
     amiga_display_queued(display->queuedSerial);
     Enable();
 }

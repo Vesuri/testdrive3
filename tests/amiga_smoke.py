@@ -6,7 +6,7 @@ Adapted from Ultima Underworld tests/test_amiga_smoke.py at be7b027 (manifest/re
 The good run: amiga/out/Td3.elf through amiga/debug.sh with amiga/smoke.gdb (each run in its
 own emulator directory and debugger port, tools/gate_launch.py; headless, WINDOW=none). Pass:
 a TD3_SMOKE_OK line: the 30th visit of the driving loop's head T_0794A with IRQ0 run
-asynchronously, frames shown, the game's INT 09h run and the OPL re-hosted on Paula, audible
+asynchronously, frames shown with none queued and unshown for more than 4 fields, the game's INT 09h run and the OPL re-hosted on Paula, audible
 with key-on restarts, since the drive began (the fixture's header), then TD3_DISPLAY_OK: at a later visit of the loop's head with the display settled (no
 guest store marked since the last present, no buffer queued and not yet shown, no DAC write
 unseen; amiga/display.gdb), the shown buffer is decoded as the hardware fetches it, from its
@@ -30,7 +30,9 @@ names its failure:
 - rows: an image built with TD3_PLANT_DROP_ROWS (each present's rectangles clipped above row
   160, so rows 160-199 are never converted): TD3_DISPLAY_FAIL;
 - silent: an image built with TD3_PLANT_SILENT (every OPL channel muted in the re-hoster, so
-  Paula gets no audible voice): TD3_SMOKE_FAIL naming the sound.
+  Paula gets no audible voice): TD3_SMOKE_FAIL naming the sound;
+- withdraw: an image built with TD3_PLANT_WITHDRAW (the queued buffer dropped unshown at 3 of
+  4 vertical blanks): TD3_SMOKE_FAIL naming the frames.
 
 Then the joystick (amiga/joystick.gdb; --no-joystick leaves it out): at the drive's 11th pass
 Ctrl-J, the calibration with port 2's stick moved all over and its button, then the game's
@@ -76,6 +78,7 @@ PLANTS = {
     "palette": {"cflags": "-DTD3_PLANT_PALETTE", "expect": "TD3_DISPLAY_FAIL"},
     "rows": {"cflags": "-DTD3_PLANT_DROP_ROWS", "expect": "TD3_DISPLAY_FAIL"},
     "silent": {"cflags": "-DTD3_PLANT_SILENT", "expect": "passes: the sound"},
+    "withdraw": {"cflags": "-DTD3_PLANT_WITHDRAW", "expect": "passes: the frames"},
     "stick": {"cflags": "-DTD3_PLANT_NO_STICK", "fixture": JOYSTICK, "expect": "TD3_JOY_FAIL"},
     "answer": {"fixture": REPO / "amiga/quit_no.gdb", "expect": "TD3_QUIT_FAIL"},
 }
@@ -206,7 +209,7 @@ def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent", help="the plants to run ('' none)")
+    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw", help="the plants to run ('' none)")
     ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
     ap.add_argument("--no-quit", action="store_true", help="leave out the quit run and its plant")
     ap.add_argument("--no-good", action="store_true", help="the plants only")

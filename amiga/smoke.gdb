@@ -8,7 +8,7 @@
 # start.c's return. TD3_SMOKE_OK needs the 30th pass with, since the drive began, the CIA
 # ticks at the rate the game programmed (1193182 Hz / rt_pit_divisor per 50 Hz field, within
 # 3%), IRQ0 run asynchronously from them (amiga_ticks_async), frames shown on the AGA screen
-# (amiga_display_count), the game's own INT 09h run for the keys (rt_irq1_runs) and the OPL
+# (amiga_display_count) with no queued buffer unshown for more than 4 fields, the game's own INT 09h run for the keys (rt_irq1_runs) and the OPL
 # re-hosted on Paula, audible, with key-on restarts (amiga_audio_*). Phase 2
 # is bounded by the fs-uae CPU time limit (the Makefile's ulimit -t).
 # Phase 3, after TD3_SMOKE_OK: the display dumps (amiga/display.gdb), which
@@ -23,6 +23,7 @@ set $ticks0 = amiga_ticks_async
 set $cia0 = amiga_ticks
 set $runs0 = rt_irq0_runs
 set $shown0 = amiga_display_count
+set amiga_unshown_max = 0
 set $frames0 = amiga_frames
 set $snd0 = amiga_audio_fields
 set $audible0 = amiga_audio_audible
@@ -64,8 +65,12 @@ while $passes < 30
   set $passes = $passes + 1
 end
 set $fields = amiga_frames - $frames0
+set $wait = amiga_unshown_max
+if amiga_unshown_since && amiga_frames + 1 - amiga_unshown_since > $wait
+  set $wait = amiga_frames + 1 - amiga_unshown_since
+end
 set $cia = amiga_ticks - $cia0
-printf "TD3_SMOKE_COUNTS passes=%d fields=%u cia_ticks=%u ticks_async=%u irq0_runs=%u divisor=%u shown=%u keys=%u\n", $passes, $fields, $cia, amiga_ticks_async - $ticks0, rt_irq0_runs - $runs0, rt_pit_divisor, amiga_display_count - $shown0, rt_irq1_runs
+printf "TD3_SMOKE_COUNTS passes=%d fields=%u cia_ticks=%u ticks_async=%u irq0_runs=%u divisor=%u shown=%u wait=%u keys=%u\n", $passes, $fields, $cia, amiga_ticks_async - $ticks0, rt_irq0_runs - $runs0, rt_pit_divisor, amiga_display_count - $shown0, $wait, rt_irq1_runs
 # The CIA rate is the game's (PIT input 1193182 Hz / its divisor), PAL fields 50 Hz: within 3%.
 set $want = (long long) $fields * 1193182
 set $got = (long long) $cia * rt_pit_divisor * 50
@@ -82,6 +87,13 @@ set $audible = amiga_audio_audible - $audible0
 printf "TD3_SMOKE_SOUND staged=%u audible=%u restarts=%u\n", $snd, $audible, amiga_audio_restarts - $restarts0
 if !($snd * 2 >= $fields && $audible * 4 >= $snd * 3 && amiga_audio_restarts > $restarts0)
   printf "TD3_SMOKE_FAIL at %d passes: the sound\n", $passes
+  quit 1
+end
+# The frames: no buffer queued for display waits more than 4 fields unshown since the drive
+# began (a present withdraws the queued one; presents that each straddle a vertical blank
+# would never show one, Td3.cpp amiga_unshown_since; 1 on a1200-030, MEASURED 2026-12-07).
+if $wait > 4
+  printf "TD3_SMOKE_FAIL at %d passes: the frames, a queued buffer unshown for %u fields\n", $passes, $wait
   quit 1
 end
 printf "TD3_SMOKE_OK passes=%d fields=%u ticks=%u divisor=%u\n", $passes, $fields, $cia, rt_pit_divisor
