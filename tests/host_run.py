@@ -9,8 +9,8 @@ tools/ref_loop.py (question, right, drive), checked against the newest host refe
 (tmp/dos/runs/host-*, `tools/ref_loop.py --host`: hardware interrupts taken only at the
 translator's poll points, the services with their registers, the 3DAh reads). The data files
 are read from the configured tree (tmp/dos/configured/TD3, copied into memory: it stays
-untouched). port_copy_bypass is written 0 first, so the original code-wheel question runs as
-on the reference.
+untouched). port_copy_bypass and port_frame_cap are written 0 first, so the original
+code-wheel question and pacing run as on the reference.
 
 Inputs replayed from the reference:
 - hardware interrupts: each irq row ("VV svc=N hits=H") is posted at the poll point of its
@@ -353,6 +353,7 @@ class Host(host_play.Host):
         self.ref, self.sabotage = ref, sabotage
         e, s = self.e, self.syms
         e.write(s["port_copy_bypass"], b"\1" if sabotage == "bypass" else b"\0")
+        e.write(s["port_frame_cap"], b"\0")     # make frame-cap checks the cap itself
         e.write(s["rt_present_due"], b"\1")     # a vertical blank is always due
         self.services: list[tuple[str, dict]] = []
         self.check = ServiceCheck()

@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play host-run amiga smoke amiga-play dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play frame-cap host-run amiga smoke amiga-play dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -25,6 +25,7 @@ help:
 	@echo 'make m68k-diff      gate 4 (lowering): the 68020 code against the original on Unicorn 68020, instructions and the program blocks, then the plants'
 	@echo 'make host           the host image for Unicorn 68020: build/host/td3.elf (the runtime, src/port/, the generated program)'
 	@echo 'make host-play      a free host run (no reference) through the bypass into the drive; HOST PLAY REACHED'
+	@echo 'make frame-cap      the frame cap on the host image: every driving pass 29 ticks or more, an uncapped control shorter; FRAME CAP PASS'
 	@echo 'make host-run       gate 4 (lockstep): the host image against the newest host reference to question, right and drive, then the plants'
 	@echo 'make amiga          the Amiga image amiga/out/Td3.exe (production: IRQ0 from a CIA timer, AGA 256 colours, silent)'
 	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), then the plants'
@@ -165,6 +166,14 @@ host-play: host
 	@mkdir -p tmp/work
 	@$(ENV) ulimit -t 1500; nice -n 10 python3 tools/host_play.py --budget 3000000000 \
 		--keys '$(HOST_PLAY_KEYS)' --until 'T_0794A#200' --png tmp/work/host-play.png
+
+# The frame cap (tools/frame_cap.py, annotations/hle.csv frame_cap): host-play's free run into
+# the drive with the cap and without it; every capped pass takes 29 ticks or more (DGROUP:B6C2),
+# the uncapped control has shorter ones; then the plant (the cap off in the capped run) must fail.
+frame-cap: host
+	@$(ENV) ulimit -t 3000; nice -n 10 python3 tools/frame_cap.py --keys '$(HOST_PLAY_KEYS)' && \
+	if nice -n 10 python3 tools/frame_cap.py --keys '$(HOST_PLAY_KEYS)' --plant > tmp/work/frame-cap-plant.log; \
+	then echo 'frame cap plant: not caught'; exit 1; else echo 'frame cap plant: caught'; fi
 
 # Host lockstep (tests/host_run.py) against the newest host reference (python3 tools/ref_loop.py
 # --host): each milestone from the start, then the plants (the question's, then those that act

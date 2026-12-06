@@ -57,7 +57,11 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    1B9CB in 0Ch..52h) at every execution, and the SI entry bounds of `irq-entry-bounds.csv`
    (1B33E even 00h-14h, 1B1C1 00h-15h, owner 2026-12-06) at every entry, the walk that
    measured them covering only the songs these routes played. No sibling port's monitor
-   has these rules yet. Then the frame cap (design "Frame rate") and the playable pre-alpha.
+   has these rules yet. The frame cap (design "Frame rate") is in the port: an
+   `annotations/hle.csv` hook at the driving pass's wait (07BE3) holds it to 29 ticks while
+   `port_frame_cap` is 1 (host lockstep clears it); `make frame-cap` checks every capped pass
+   at 29 ticks or more on the host image against an uncapped control. Then the playable
+   pre-alpha.
    Acceptance: gate 5.
 3. After the port is done: separate the simulation from the rendering (design "Frame
    rate"): a fixed-rate simulation step, rendering as fast as the machine allows,

@@ -30,13 +30,16 @@ IRQ_SP	equ	$8000
 	endm
 
 ; High-level entries (annotations/hle.csv): the copy protection bypass (docs/design.md
-; "Copy protection"). Each returns NE to skip its guest range and EQ to run it as in the
-; original: port_copy_bypass, 1 unless a harness clears it (host lockstep runs the original
-; question against the reference). d7 is scratch at a hook.
+; "Copy protection") and the frame cap (docs/design.md "Frame rate"). Each returns NE to
+; skip its guest range and EQ to run it as in the original: port_copy_bypass and
+; port_frame_cap, 1 unless a harness clears them (host lockstep runs the original against
+; the reference). d7 is scratch at a hook.
 PORT_HLE_XDEF	macro
 	xdef	rt_hle_code_wheel
 	xdef	rt_hle_keep_right
 	xdef	port_copy_bypass
+	xdef	rt_hle_frame_cap
+	xdef	port_frame_cap
 	endm
 PORT_HLE_XREF	macro
 	endm
@@ -52,8 +55,23 @@ rt_hle_code_wheel:
 rt_hle_keep_right:
 	tst.b	port_copy_bypass
 	rts
+; The driving pass's wait (its compare of the ticks since the pass began, AX, with 5) held
+; to PORT_FRAME_CAP_TICKS: below it AX reads 0 there, so the game's own loop keeps waiting
+; (its random step at 0000:0F30 included); at or above it the compare runs unchanged.
+; Always EQ: the guest compare runs.
+PORT_FRAME_CAP_TICKS	equ	29		; 145.65 Hz / 29 = 5.02 passes a second (owner, 2026-12-04)
+rt_hle_frame_cap:
+	tst.b	port_frame_cap
+	beq.s	.eq
+	cmp.w	#PORT_FRAME_CAP_TICKS,d0
+	bhs.s	.eq
+	clr.w	d0
+.eq:	ori.b	#4,ccr
+	rts
 	section	.data,data
 port_copy_bypass:
+	dc.b	1
+port_frame_cap:
 	dc.b	1
 	even
 	section	.text,code
