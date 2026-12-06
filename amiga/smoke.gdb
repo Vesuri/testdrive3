@@ -8,7 +8,8 @@
 # start.c's return. TD3_SMOKE_OK needs the 30th pass with, since the drive began, the CIA
 # ticks at the rate the game programmed (1193182 Hz / rt_pit_divisor per 50 Hz field, within
 # 3%), IRQ0 run asynchronously from them (amiga_ticks_async), frames shown on the AGA screen
-# (amiga_display_count) and the game's own INT 09h run for the keys (rt_irq1_runs). Phase 2
+# (amiga_display_count), the game's own INT 09h run for the keys (rt_irq1_runs) and the OPL
+# re-hosted on Paula, audible, with key-on restarts (amiga_audio_*). Phase 2
 # is bounded by the fs-uae CPU time limit (the Makefile's ulimit -t).
 # Phase 3, after TD3_SMOKE_OK: the display dumps (amiga/display.gdb), which
 # tests/amiga_smoke.py decodes against the guest's frame and DAC (TD3_DISPLAY_OK).
@@ -23,6 +24,9 @@ set $cia0 = amiga_ticks
 set $runs0 = rt_irq0_runs
 set $shown0 = amiga_display_count
 set $frames0 = amiga_frames
+set $snd0 = amiga_audio_fields
+set $audible0 = amiga_audio_audible
+set $restarts0 = amiga_audio_restarts
 # td3_probe: the last breakpoint's number and address as $td3_bp and $td3_addr.
 define td3_probe
   set $td3_bp = $bpnum
@@ -68,6 +72,16 @@ set $got = (long long) $cia * rt_pit_divisor * 50
 set $off = $got > $want ? $got - $want : $want - $got
 if !($off * 100 <= $want * 3 && amiga_ticks_async > $ticks0 && amiga_display_count > $shown0 && rt_irq1_runs > 0)
   printf "TD3_SMOKE_FAIL at %d passes: the rate, the asynchronous ticks, the frames or the keys\n", $passes
+  quit 1
+end
+# The sound: the drive's engine on the OPL re-hosted on Paula (Audio.cpp, fm_paula.c): Paula
+# given a loop at a volume above 0 in at least 3 of 4 staged fields since the drive began
+# (every one on a1200-030, MEASURED 2026-12-06), and channels restarted by key-ons.
+set $snd = amiga_audio_fields - $snd0
+set $audible = amiga_audio_audible - $audible0
+printf "TD3_SMOKE_SOUND staged=%u audible=%u restarts=%u\n", $snd, $audible, amiga_audio_restarts - $restarts0
+if !($snd * 2 >= $fields && $audible * 4 >= $snd * 3 && amiga_audio_restarts > $restarts0)
+  printf "TD3_SMOKE_FAIL at %d passes: the sound\n", $passes
   quit 1
 end
 printf "TD3_SMOKE_OK passes=%d fields=%u ticks=%u divisor=%u\n", $passes, $fields, $cia, rt_pit_divisor

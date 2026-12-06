@@ -13,10 +13,12 @@ extern "C" {
 #include "runtime.h"
 #include "platform.h"
 #include "amiga_platform.h"
+#include "fm_paula.h"
 }
 #include "Td3.h"
 #include "DisplayQueue.h"
 #include "Input.h"
+#include "Audio.h"
 #include "AmigaHardware.h"
 #include "Bitmap.h"
 #include "CopperList.h"
@@ -44,7 +46,8 @@ extern struct GfxBase* GfxBase;
 extern "C" {
 struct BitMap amiga_bitmap;
 uint32_t amiga_colours[1 + 256 * 3 + 1];
-// Restore bits: inactive, ActiView, VERTB and SOFTINT vectors, DMA, INTENA; all set = 31.
+// Restore bits: inactive, ActiView, VERTB and SOFTINT vectors, DMA, INTENA, LED
+// filter off at the hand-back, LED filter restored; all set = 127.
 volatile uint16_t amiga_restore_status = 0;
 uint32_t amiga_chip_free = 0, amiga_chip_largest = 0;
 volatile uint32_t amiga_frames = 0;    // vertical blanks since the takeover (debug fixtures)
@@ -95,7 +98,7 @@ uint8_t amiga_ntsc = 0;
 Td3* Td3::application = 0;
 Td3* Td3::active = 0;
 
-static struct Interrupt vbiInterrupt, fieldInterrupt, ioKeyboardInterrupt;
+static struct Interrupt vbiInterrupt, fieldInterrupt, ioKeyboardInterrupt, ioAudioInterrupt;
 
 // Owns the level-3 VERTB vector, so it acknowledges INTREQ itself.
 static uint32_t vbiHandler()
@@ -122,11 +125,23 @@ static uint32_t fieldHandler()
     return 0;
 }
 
-// The keyboard in I/O windows, where Exec owns the VERTB vector: a server on its
-// chain (Z set: the rest of the chain runs).
+// The sound's field work in I/O windows, at the field task's level: a software
+// interrupt Exec dispatches, caused by the window's vertical blank server.
+static uint32_t ioAudioHandler()
+{
+    Audio::service();
+    return 0;
+}
+
+// The keyboard and the sound in I/O windows, where Exec owns the VERTB vector: a
+// server on its chain (Z set: the rest of the chain runs). Paula keeps playing
+// what the field task gives it, as outside a window: a window without it would
+// repeat each latched loop (a note's attack) until it ends.
 static uint32_t ioKeyboardServer()
 {
     Input::keyboard();
+    Audio::verticalBlank();
+    Cause(&ioAudioInterrupt);
     return 0;
 }
 
@@ -169,6 +184,8 @@ Td3::Td3() :
     oldEnabledInterrupts(0),
     ioFrames(0),
     ioDepth(0),
+    oldLedFilter(0),
+    filterWasOff(false),
     guestOpen(false),
     vectorTaken(false),
     runnable(false)
@@ -179,6 +196,7 @@ Td3::Td3() :
     }
     AmigaHardware::hasAGAChipSet = true;
     amiga_ntsc = (GfxBase->DisplayFlags & NTSC) != 0;
+    fm_ntsc = amiga_ntsc;
 
     display = new DisplayState{};
     if (!display) return;
@@ -212,6 +230,9 @@ Td3::Td3() :
         if (at >= COPPER_LONGS) return;
         display->copper[b][at] = 0xfffffffe;
     }
+    if (!Audio::begin()) {
+        plat_log("TD3 no Chip RAM for sound");
+    }
     amiga_bitmap = display->bm[0];
     for (unsigned k = 0; k < 1 + 256 * 3 + 1; ++k) {
         amiga_colours[k] = display->colours[0][k];
@@ -240,6 +261,7 @@ Td3::~Td3()
         }
         delete display;
     }
+    Audio::end();
     AmigaHardware::releaseBlitterQueue();
     if (GfxBase) {
         CloseLibrary((struct Library*)GfxBase);
@@ -271,6 +293,11 @@ void Td3::takeOver()
     AmigaHardware::clearInterruptRequests(INTF_ALL);
     AmigaHardware::setDMAChannels(DMA_ALL, false);
 
+    // The LED filter (CIA-A PRA bit 1, set = off) as found: AdLib output has no
+    // ~5 kHz low-pass. No interrupt runs here to race the read-modify-write.
+    oldLedFilter = *ciaapraPointer & CIAF_LED;
+    *ciaapraPointer |= CIAF_LED;
+
     // Clear sprites
     uint32_t* spriteData = (uint32_t*)spr1dataPointer;
     for (uint16_t i = 0; i < 8; i++) {
@@ -299,6 +326,7 @@ void Td3::takeOver()
 
     AmigaHardware::setCopperList(*display->list[display->queue.shown], true);
     AmigaHardware::setDMAChannels(DMAF_MASTER | DMAF_COPPER | DMAF_RASTER, true);
+    Audio::takeOver();
     AmigaHardware::setInterrupts(TAKEOVER_INTERRUPTS, true);
     if (!Input::begin()) {
         plat_log("TD3 no ciaa.resource");
@@ -310,8 +338,11 @@ void Td3::takeOver()
 void Td3::handBack()
 {
     Input::end();
+    Audio::handBack();
     AmigaHardware::setInterrupts(INTF_ALL, false);
     AmigaHardware::clearInterruptRequests(INTF_ALL);
+    filterWasOff = (*ciaapraPointer & CIAF_LED) != 0;
+    *ciaapraPointer = (uint8_t)((*ciaapraPointer & ~CIAF_LED) | oldLedFilter);
     AmigaHardware::setDMAChannels(DMAF_COPPER | DMAF_RASTER | DMAF_SPRITE, false);
     // LoadView restores neither COP1LC nor the ECS border blanking.
     AmigaHardware::setCopperList(CopperList(oldCopperList), true);
@@ -360,6 +391,12 @@ uint16_t Td3::restoreStatus() const
         (oldEnabledInterrupts & INTF_ALL)) {
         status |= 16;
     }
+    if (filterWasOff) {
+        status |= 32;
+    }
+    if ((*ciaapraPointer & CIAF_LED) == oldLedFilter) {
+        status |= 64;
+    }
     return status;
 }
 
@@ -394,6 +431,7 @@ void Td3::verticalBlank()
     if (shown) {
         amiga_display_shown(display->queuedSerial);
     }
+    Audio::verticalBlank();
     *intreqPointer = INTF_SETCLR | INTF_SOFTINT;
 }
 
@@ -425,6 +463,11 @@ void Td3::beginIO()
     ioKeyboardInterrupt.is_Node.ln_Name = (char*)"TD3 keyboard";
     ioKeyboardInterrupt.is_Data = 0;
     ioKeyboardInterrupt.is_Code = (void (*)())ioKeyboardServer;
+    ioAudioInterrupt.is_Node.ln_Type = NT_INTERRUPT;
+    ioAudioInterrupt.is_Node.ln_Pri = 0;
+    ioAudioInterrupt.is_Node.ln_Name = (char*)"TD3 sound";
+    ioAudioInterrupt.is_Data = 0;
+    ioAudioInterrupt.is_Code = (void (*)())ioAudioHandler;
     AddIntServer(INTB_VERTB, &ioKeyboardInterrupt);
     Enable();
     Permit();
@@ -438,6 +481,14 @@ void Td3::endIO()
     Forbid();
     RemIntServer(INTB_VERTB, &ioKeyboardInterrupt);
     Disable();
+    // A sound interrupt still in Exec's queue (caused, not yet dispatched) leaves
+    // it: our SOFTINT vector would never dispatch it, and the next window's
+    // beginIO, which resets the node's type, and Cause would link it twice. The
+    // field task does that field's work.
+    if (ioAudioInterrupt.is_Node.ln_Type == NT_SOFTINT) {
+        Remove(&ioAudioInterrupt.is_Node);
+        ioAudioInterrupt.is_Node.ln_Type = NT_INTERRUPT;
+    }
     AmigaHardware::setInterrupts(INTF_ALL, false);
     takeVectors();
     uint32_t fields = GfxBase->VBCounter - ioFrames;

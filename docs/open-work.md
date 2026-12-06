@@ -38,10 +38,13 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    The A1200 image (`make amiga`: `src/platform/amiga/` from Ultima Underworld, AGA 256
    colours by c2p at each present, IRQ0 asynchronous from a CIA-B timer at the rate the game
    programs, the game's own INT 09h for the keys, port 2's digital joystick as the gameport's
-   stick A, silent: the OPL writes reach the runtime's register file) boots on the shared
+   stick A, the OPL re-hosted on Paula each field by the shared `fm_paula.c` through Ultima
+   Underworld's `Audio.cpp`, the LED filter off while running) boots on the shared
    `a1200-030` preset into the drive: `make smoke` (`amiga/smoke.gdb`, `tests/amiga_smoke.py`:
    Enter on the game's state byte into the drive, then 30 visits of T_0794A with the CIA rate,
-   the asynchronous ticks, the shown frames and the keys checked; then the display,
+   the asynchronous ticks, the shown frames, the keys and the sound checked (Paula given an
+   audible loop in at least 3 of 4 fields since the drive began, every one MEASURED, and
+   key-on restarts; muting every OPL channel caught); then the display,
    `amiga/display.gdb`: at a later loop head with the display settled, the shown buffer
    decoded as its copper list fetches it (bitplane pointers, BPLCON0, the moduli, the colours
    through BPLCON3's bank and LOCT) equals the guest's mode 13h frame in all 64000 pixels and
@@ -98,9 +101,11 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    reaches the drive (TD3_SMOKE_OK at the 30th visit of T_0794A), shows the guest's frame on
    the AGA screen pixel for pixel (TD3_DISPLAY_OK), checks the CIA rate and the asynchronous
    ticks, reads the keys and the joystick (TD3_JOY_OK) and quits to the Shell (TD3_QUIT_OK),
-   each plant caught. Next, after P5 (`docs/phases.md`): sound (the OPL writes reach only the
-   runtime's register file), whole-game lockstep with the bypass validated against the
-   right-answer run, then the speed work.
+   each plant caught. The sound: 60 drive passes take 608 fields silent and 609 with it on
+   a1200-030, both at the frame cap (MEASURED, scratch fixture); how close the re-hosted sound
+   is to the reference's OPL is the shared re-hoster's own check (AmigaXDev), not yet heard
+   against the reference by the owner. Next, after P5 (`docs/phases.md`): whole-game
+   lockstep with the bypass validated against the right-answer run, then the speed work.
 3. After the port is done: separate the simulation from the rendering (design "Frame
    rate"): a fixed-rate simulation step, rendering as fast as the machine allows,
    interpolated between world steps. Planned with its validation once the port plays.

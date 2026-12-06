@@ -52,6 +52,8 @@ What this build does and does not do
 - The driving loop is held to about 5 passes a second, the speed at which
   the race clock matches real time (the original runs far faster on any
   machine newer than its own era).
-- There is no sound yet.
+- The Ad Lib music and effects play through the Amiga's four sound
+  channels, re-created from the Ad Lib's registers: close to the PC's
+  sound, not identical to it.
 - This is a pre-alpha: expect stops. A stop prints a line in the Shell
   naming what the port did not expect; please report it with that line.

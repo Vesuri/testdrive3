@@ -35,8 +35,9 @@ CPPFLAGS = $(CCFLAGS) -fno-rtti -fno-exceptions -fno-use-cxa-atexit -fcheck-new 
 	-Wno-ignored-qualifiers -Wno-sign-compare \
 	-Wno-parentheses -Wno-unused-parameter \
 	-include "$(FRAMEWORK)/SASCCompat.h" \
-	-I"$(FRAMEWORK)" -I"$(FRAMEWORK)/compat-include" -I"$(AMIGA_SRC)" -I"$(PORT)" -I"$(RUNTIME)"
-# The runtime's C: the port's tables first (src/runtime/PORT.md), the read-ahead in audio/.
+	-I"$(FRAMEWORK)" -I"$(FRAMEWORK)/compat-include" -I"$(AMIGA_SRC)" -I"$(PORT)" -I"$(RUNTIME)" -I"$(RUNTIME)/audio"
+# The runtime's C: the port's tables first (src/runtime/PORT.md), the read-ahead and the FM
+# re-hoster in audio/.
 RTFLAGS  = -ffreestanding -I"$(PORT)" -I"$(RUNTIME)" -I"$(RUNTIME)/audio"
 ASFLAGS  = -mcpu=68020 -g --register-prefix-optional -I"$(SDKDIR)"
 VASMFLAGS = -m68020 -Felf -quiet -x -no-opt -nowarn=62 -I"$(SDKDIR)" -Iobj
@@ -49,11 +50,11 @@ RUNTIME_C = $(filter-out $(RUNTIME)/snapshot.c,$(wildcard $(RUNTIME)/*.c))
 
 # start.o first: DOS enters the first hunk at offset 0, and the link check below
 # holds _start there.
-OBJECTS = obj/start.o obj/main.o obj/Td3.o obj/Input.o obj/GCCRuntime.o \
+OBJECTS = obj/start.o obj/main.o obj/Td3.o obj/Input.o obj/Audio.o obj/GCCRuntime.o \
 	obj/framework_amiga_hardware.o obj/framework_bitmap.o \
 	obj/framework_copper_list.o obj/framework_palette24.o \
 	obj/gcc8_c_support.o obj/gcc8_a_support.o obj/memory.o obj/version.o \
-	obj/amiga_platform.o obj/file_buffer.o obj/amiga_run.o obj/c2p1x1_8_c5_bm.o obj/rt_entry.o \
+	obj/amiga_platform.o obj/file_buffer.o obj/fm_paula.o obj/amiga_run.o obj/c2p1x1_8_c5_bm.o obj/rt_entry.o \
 	$(patsubst $(RUNTIME)/%.c,obj/rt_%.o,$(RUNTIME_C)) obj/program.o
 
 # A plant (tests/amiga_smoke.py): extra C defines for a planted image, built in its own
@@ -80,6 +81,9 @@ obj/main.o: $(AMIGA_SRC)/main.cpp | obj
 	$(CC) $(CPPFLAGS) -c -o $@ "$<"
 
 obj/Td3.o: $(AMIGA_SRC)/Td3.cpp | obj
+	$(CC) $(CPPFLAGS) -c -o $@ "$<"
+
+obj/Audio.o: $(AMIGA_SRC)/Audio.cpp | obj
 	$(CC) $(CPPFLAGS) -c -o $@ "$<"
 
 obj/Input.o: $(AMIGA_SRC)/Input.cpp | obj
@@ -118,6 +122,10 @@ obj/amiga_platform.o: $(AMIGA_SRC)/amiga_platform.c | obj
 obj/file_buffer.o: $(RUNTIME)/audio/file_buffer.c | obj
 	$(CC) $(CCFLAGS) $(RTFLAGS) -c -o $@ "$<"
 
+# No effect capture (port_config.h RT_OPL_CAPTURE 0): fm_effect's loop stays C, unlinked.
+obj/fm_paula.o: $(RUNTIME)/audio/fm_paula.c | obj
+	$(CC) $(CCFLAGS) $(RTFLAGS) -c -o $@ "$<"
+
 obj/amiga_run.o: $(AMIGA_SRC)/amiga_run.s | obj
 	$(VASM) $(VASMFLAGS) -o $@ "$<"
 
@@ -140,6 +148,12 @@ $(OUT).elf: $(OBJECTS) | out verify-runtime
 	$(CC) $(CCFLAGS) $(LDFLAGS) $(OBJECTS) -o $@
 	@test "$$($(OBJDUMP) -t $@ | awk '$$NF == "_start" && $$4 == ".text" { print $$1 }')" = 00000000 || \
 		{ echo "_start is not at the hunk start" >&2; rm -f $@; exit 1; }
+	@# A restart's DMA-off window polls VHPOSR between the two DMACON writes
+	@# (a non-volatile poll compiled to nothing: Ultima Underworld measured 0.91 on a 68040).
+	@$(OBJDUMP) -d -C --no-show-raw-insn $@ | awk '/<Audio::verticalBlank\(\)>:/ { f = 1; next } \
+		f && /^$$/ { exit } f && /dff096/ { d++ } f && d == 1 && /dff006/ { w = 1 } \
+		END { exit !(d >= 2 && w) }' || \
+		{ echo "Audio::verticalBlank: no VHPOSR wait between the DMACON writes" >&2; rm -f $@; exit 1; }
 
 $(OUT).exe: $(OUT).elf
 	elf2hunk $< $@

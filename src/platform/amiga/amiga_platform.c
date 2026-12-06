@@ -5,8 +5,9 @@
  * delivery") and the game's own INT 09h after it, the VGA status from the beam, and
  * the run of the translated program on its own native stack. Game files are read from
  * the current directory (the configured game tree the launcher puts there; from
- * Workbench, the icon's drawer). No sound output: the OPL writes reach the runtime's
- * register file (ports.c) and the status port answers its timer model. */
+ * Workbench, the icon's drawer). Sound: the OPL writes reach the runtime's register file
+ * (ports.c), re-hosted on Paula each field (Audio.cpp, the shared fm_paula.c); the status
+ * port answers its timer model. */
 #include <proto/exec.h>
 #include <proto/dos.h>
 #include <proto/cia.h>
@@ -558,8 +559,11 @@ void plat_sfx_captured(void)
     rt_stop("effect capture without one", 0, 0);
 }
 
+/* The field task: the next field's Paula commands from the OPL registers (Audio.cpp). */
+extern void amiga_audio_service(void);
 void plat_service(void)
 {
+    amiga_audio_service();
 }
 
 /* Shell start: the Shell's output; Workbench start: none. */
