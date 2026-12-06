@@ -430,6 +430,12 @@ marked). Image offsets of `TD3.EXE`.
   40h (2 calls), 42h, 43h, 44h (IOCTL 00h on handles 0–5), 47h, 48h, 49h, 4Ah. Files opened:
   only the game's own (`DATAA/B/C.DAT`, `INSTR.DAT`, `PLAYDISK.DAT`, `TD3.CFG`, the cars'
   `.DAT`/`.POB`/`.LST`, `SCENE01.DAT/.LST`, the absent `SCENE01.HI`).
+- **The exit** (`make quit`, `tools/quit_check.py`: the right-answer route into the drive,
+  Esc and Y, then Esc and Y at the select screen, fixed 1,800 cycles; MEASURED): after the
+  last Y the game frees two blocks (AH=49h at 0AB0D and 170BB), prints a `$`-terminated
+  string with AH=09h (DS:DX 272B:002B, from 16D12), restores INT 09h (AH=25h at 0CFDE) and
+  INT 00h (19349), and ends with AH=4Ch AL=00h (19332). The control route, N at the second
+  prompt, makes no terminate. These routes alone call AH=09h and 4Ch.
 - **BIOS**: INT 10h AX=0003h and 0013h, AH=0Fh and AX=1A00h (display combination), and INT
   1Ah AH=00h. The INT 1Ah calls are a delay routine at 16D31 that polls the BIOS tick count
   until a given number of 18.2 Hz ticks has passed (317 calls, 66.9 million polls on the long

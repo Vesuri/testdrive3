@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play frame-cap host-run amiga smoke amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play frame-cap host-run amiga smoke amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -34,6 +34,7 @@ help:
 	@echo 'make dos-oracle     build the unpatched heavy-debug DOSBox-X, the single-step tie-breaker of make x86-diff'
 	@echo 'make x86-diff       gate 3: the IR semantics against Unicorn on the game forms and the synthetic corpora, then the sabotage plants'
 	@echo 'make port-check     src/port/ against the reference at the entry, the runtime built on the host against it'
+	@echo 'make quit           the quit route on the reference: Esc and Y in the drive, then at the select screen, to the INT 21h terminate (a route answering N must not); prints QUIT PASS'
 	@echo 'make dos-probe      DOS and BIOS answers at the launch (AH=1Bh, 36h, AX=1009h) on the reference, by a probe of our own'
 	@echo 'make dos-play       play the configured game in a DOSBox-X window (fresh copy; CYCLES=fixed 1800)'
 	@echo 'make check          verify the inputs, the shared toolchain and the pinned reference DOSBox-X'
@@ -113,6 +114,11 @@ dos-oracle:
 
 x86-diff:
 	@$(ENV) python3 tests/x86_gate.py
+
+# The quit route on the reference (tools/quit_check.py): the INT 21h functions of the exit,
+# the terminate after the last Y, a control answering N which must not terminate.
+quit:
+	@$(ENV) python3 tools/quit_check.py --cycles '$(CYCLES)'
 
 dos-probe:
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
