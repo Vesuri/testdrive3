@@ -35,6 +35,7 @@ make port-check     # src/port/ against the reference at the entry, every runtim
 make amiga          # the Amiga image amiga/out/Td3.exe from the generated program, the runtime and src/platform/amiga/
 make smoke          # gate 5's smoke: headless on the a1200-030 preset into the drive, the screen against the guest's frame, with planted defects; prints AMIGA SMOKE PASS
 make amiga-play     # the Amiga image in an FS-UAE window (a1200-030)
+make package        # the pre-alpha archive build/package/TestDrive3-<VERSION>.lha (release/ReadMe), extracted, compared and booted; never committed; prints PACKAGE PASS
 make check          # the inputs, the m68k toolchain, amigaxdev, dosbox-x and 7zz
 ```
 

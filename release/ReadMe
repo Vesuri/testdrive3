@@ -1,0 +1,56 @@
+Test Drive III for the Amiga, pre-alpha
+=======================================
+
+A port of the DOS release of Test Drive III: The Passion to AGA Amigas. The
+game's own code, translated to 68k, runs on a native DOS and PC runtime. This
+archive holds only the Amiga program: it contains none of the game's data,
+and it needs your own copy of the DOS game.
+
+Requirements
+------------
+- An AGA Amiga (A1200, A4000 or an accelerated equivalent), Kickstart 3.0 or
+  later, SetPatch run at boot (the startup-sequence does this).
+- A 68020 or better. Speed is not measured on real machines yet; a 68030 at
+  50 MHz is estimated to run at about half speed, so a 68040 or 68060 is
+  recommended.
+- Fast RAM: the program, its data and the game's DOS memory take about
+  1.9 MB, besides the screens in Chip RAM.
+- About 1 MB of disk space for the game's files.
+
+Installation
+------------
+1. Install the DOS game on a PC or in DOSBox with its own INSTALL, then run
+   its SETUP and choose:
+     video: VGA/MCGA (256 colours)
+     sound: Ad Lib
+   SETUP writes TD3.CFG; the port reads the same choices.
+2. Copy the whole installed TD3 directory (TD3.EXE, TD3.CFG, the .DAT, .LST
+   and .POB files) to your Amiga, for example to Work:TD3.
+3. Copy Td3 from this archive into that same directory.
+
+Running
+-------
+From a Shell:
+    cd Work:TD3
+    Td3
+From Workbench, the program uses its own drawer as the game directory, but
+any message it prints is lost: run it from a Shell while testing.
+
+The game takes over the machine while it runs. Leaving the game and
+returning to the system is not tested yet in this build.
+
+Controls
+--------
+The keyboard works as on the PC: drive with the arrow keys; the game's
+other keys are those of the DOS release. For a joystick in port 2, press
+Ctrl-J while driving and follow the game's calibration prompt.
+
+What this build does and does not do
+------------------------------------
+- The copy-protection question is skipped.
+- The driving loop is held to about 5 passes a second, the speed at which
+  the race clock matches real time (the original runs far faster on any
+  machine newer than its own era).
+- There is no sound yet.
+- This is a pre-alpha: expect stops. A stop prints a line in the Shell
+  naming what the port did not expect; please report it with that line.

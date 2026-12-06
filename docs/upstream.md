@@ -48,3 +48,6 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the display check's plants (`TD3_PLANT_C2P_ROW`, `TD3_PLANT_PALETTE`, `TD3_PLANT_DROP_ROWS`) |
 | `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the probes read at the top level by the stop's pc (no breakpoint commands), then the display phase (`amiga/display.gdb`) |
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the display check (the shown buffer's copper list, bitplanes and colours decoded against the guest's frame and rt_dac, TD3_DISPLAY_OK) and its three plants |
+| `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | `--exe`: the good runs on another executable (make package's extracted image) |
+| `tools/package_release.py` | Ultima Underworld `tools/package_release.py` at be7b027 | this game's members (Td3, ReadMe, ReadMe.info), its original manifests, `--plant-original` |
+| `release/icons/drawer.info.b64`, `release/icons/readme.info.b64` | Ultima Underworld `release/icons/` at be7b027 | none |

@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play frame-cap host-run amiga smoke amiga-play dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play frame-cap host-run amiga smoke amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -29,6 +29,7 @@ help:
 	@echo 'make host-run       gate 4 (lockstep): the host image against the newest host reference to question, right and drive, then the plants'
 	@echo 'make amiga          the Amiga image amiga/out/Td3.exe (production: IRQ0 from a CIA timer, AGA 256 colours, silent)'
 	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), the joystick (TD3_JOY_OK), then the plants'
+	@echo 'make package        the pre-alpha archive build/package/TestDrive3-<VERSION>.lha: the image without symbols, release/ReadMe, extracted and compared, a planted original refused (never committed: it holds translated game code)'
 	@echo 'make amiga-play     play the Amiga image in an FS-UAE window (a1200-030; AMIGA_CPU=68040 or 68060 for another preset)'
 	@echo 'make dos-oracle     build the unpatched heavy-debug DOSBox-X, the single-step tie-breaker of make x86-diff'
 	@echo 'make x86-diff       gate 3: the IR semantics against Unicorn on the game forms and the synthetic corpora, then the sabotage plants'
@@ -200,6 +201,31 @@ amiga:
 # ignored), each of which must fail. Each fs-uae is bounded by CPU time.
 smoke: amiga
 	@$(ENV) ulimit -t 1800; nice -n 10 python3 tests/amiga_smoke.py
+
+# The pre-alpha archive for owners of the DOS game (tools/package_release.py, release/ReadMe):
+# the image with its symbols left out (elf2hunk -s: the same sections as amiga/out/Td3.exe),
+# then extracted by LHa and compared member for member; a member equal to an original (the
+# configured TD3.CFG, planted) must be refused; then the extracted image's own smoke and
+# joystick runs (make smoke's good runs; its plants stand for the same code with symbols).
+# It holds translated game code: build/ only.
+PKG_LHA = build/package/TestDrive3-$(shell cat VERSION).lha
+package: amiga
+	@rm -f build/package/Td3.exe "$(PKG_LHA)" build/package/plant/*.lha
+	@rm -rf build/package/x
+	@mkdir -p build/package/x build/package/plant
+	@$(ENV) elf2hunk amiga/out/Td3.elf build/package/Td3.exe -s >/dev/null
+	@$(ENV) python3 tools/package_release.py build/package/Td3.exe build/package
+	@$(ENV) cd build/package/x && "$$LHA" xq "../$(notdir $(PKG_LHA))"
+	@cmp build/package/Td3.exe build/package/x/TestDrive3/Td3
+	@cmp release/ReadMe build/package/x/TestDrive3/ReadMe
+	@test -f build/package/x/TestDrive3.info && test -f build/package/x/TestDrive3/ReadMe.info
+	@$(ENV) if python3 tools/package_release.py --plant-original build/package/Td3.exe build/package/plant >/dev/null 2>&1; \
+		then echo 'PACKAGE FAIL: the planted original was packaged'; exit 1; fi
+	@test ! -e build/package/plant/$(notdir $(PKG_LHA))
+	@echo 'plant original: refused'
+	@$(ENV) ulimit -t 900; nice -n 10 python3 tests/amiga_smoke.py --exe build/package/x/TestDrive3/Td3 --plants ''
+	@shasum -a 256 "$(PKG_LHA)"
+	@echo 'PACKAGE PASS'
 
 # Play the Amiga image in an FS-UAE window at normal priority (interactive play).
 amiga-play: amiga

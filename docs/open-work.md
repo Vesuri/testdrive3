@@ -69,8 +69,13 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    another route can still stop the monitor by name. The frame cap (design "Frame rate") is in the port: an
    `annotations/hle.csv` hook at the driving pass's wait (07BE3) holds it to 29 ticks while
    `port_frame_cap` is 1 (host lockstep clears it); `make frame-cap` checks every capped pass
-   at 29 ticks or more on the host image against an uncapped control. Then the playable
-   pre-alpha.
+   at 29 ticks or more on the host image against an uncapped control. The pre-alpha archive
+   (`make package`, `tools/package_release.py` from Ultima Underworld, `release/ReadMe`,
+   `VERSION`): the image without symbols and the ReadMe in a drawer under `build/package/`,
+   extracted and compared, a planted original refused, then the extracted image's smoke and
+   joystick runs. Next: the memory minimum for the ReadMe (owner, design "Memory": measured
+   about 1.9 MB beside the Chip screens), a run on the 68040 and 68060 presets, leaving the
+   game back to the system, and gate 5's exit.
    Acceptance: gate 5.
 3. After the port is done: separate the simulation from the rendering (design "Frame
    rate"): a fixed-rate simulation step, rendering as fast as the machine allows,

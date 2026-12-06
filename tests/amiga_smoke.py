@@ -194,13 +194,16 @@ def main() -> int:
     ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows", help="the plants to run ('' none)")
     ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
     ap.add_argument("--no-good", action="store_true", help="the plants only")
+    ap.add_argument("--exe", type=Path, default=REPO / "amiga/out/Td3.exe",
+                    help="the good runs' executable (make package: the image without symbols; "
+                         "amiga/out/Td3.elf names its symbols)")
     a = ap.parse_args()
     ok = True
     if not a.no_good:
         runs = [(FIXTURE, ("TD3_SMOKE_OK ", "TD3_DISPLAY_OK "))] + (
             [(JOYSTICK, ("TD3_JOY_OK ",))] if not a.no_joystick else [])
         for fixture, tokens in runs:
-            out = smoke(REPO / "amiga/out/Td3.elf", REPO / "amiga/out/Td3.exe", fixture)
+            out = smoke(REPO / "amiga/out/Td3.elf", a.exe.resolve(), fixture)
             for l in lines(out):
                 print(f"good {fixture.stem}:", l)
             passed = all(any(l.startswith(t) for l in out.splitlines()) for t in tokens)
