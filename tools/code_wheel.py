@@ -65,11 +65,13 @@ def decode(snapshot: Path) -> str:
     return answer.decode()
 
 
-def answer(template: Path, cycles: str) -> str:
-    """Runs the route to the question and returns the decoded answer."""
+def answer(template: Path, cycles: str, extra_env: dict | None = None) -> str:
+    """Runs the route to the question and returns the decoded answer (extra_env: the run's
+    further DOSREF_ settings, such as the poll gate of a host reference, which moves the
+    timing and with it the question)."""
     with tempfile.TemporaryDirectory(dir=ROOT / 'tmp') as tmp:
         probe = script(template, '0000', Path(tmp) / 'question.script', stop_after_answer=True)
-        env = dict(TRACE_ENV, DOSREF_SNAPSHOTS=f'cmp@TD3.EXE+{COMPARE:05X}')
+        env = dict(TRACE_ENV, **(extra_env or {}), DOSREF_SNAPSHOTS=f'cmp@TD3.EXE+{COMPARE:05X}')
         status, rd = dosref_run.run('code-wheel', c_from=ROOT / 'tmp/dos/configured',
                                     autoexec=AUTOEXEC, script=probe, cycles=cycles,
                                     time_limit_ms=60_000, cpu_seconds=600, wall_seconds=1200,

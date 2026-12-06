@@ -22,6 +22,15 @@ equal between the runs, the same wait steps for every pass, the car moving, and 
 that a flipped capture byte, a changed wait count, a wrong expected state, a parked car, a black frame, a
 road strip painted the pitched view's colour and a flipped cockpit pixel each fail, and
 runs a route with a wrong answer, which must not reach the right milestone.
+
+--host records one host reference for host lockstep (tests/host_run.py) instead: the same
+route with hardware interrupts taken only at the translator's poll points
+(build/gen/poll-points.csv, DOSREF_POLLS; its digest in the run's summary), the software
+interrupts with their registers (DOSREF_SERVICES), the 3DAh reads (DOSREF_RETRACE), the
+OPL status reads (DOSREF_SB) and DOSBox-X's REP slices (DOSREF_REP_CHUNKS), the answer
+derived under the same settings (the poll gate moves the timing). Its checks are one run's:
+every milestone with its guest state, the car moving and both scenes; HOST REF PASS names
+the run directory.
 """
 from __future__ import annotations
 
@@ -54,7 +63,7 @@ class Fail(Exception):
     pass
 
 
-def run(name: str, cycles: str, answer: str):
+def run(name: str, cycles: str, answer: str, extra_env: dict | None = None):
     route = code_wheel.script(TEMPLATE, answer, ROOT / f'tmp/dos/{name}.script',
                               stop_after_answer=True)
     lines = route.read_text().splitlines()
@@ -62,7 +71,7 @@ def run(name: str, cycles: str, answer: str):
     snaps = ','.join(f'{m}@TD3.EXE+{off:05X}#{n}/0' for m, off, n, _ in MILESTONES)
     probes = ','.join(f'TD3.EXE+{off:05X}:0={p}' for p, off in PROBES.items())
     keys = ','.join(f'{HEAD}#{n}={k}' for n, k in DRIVE_KEYS)
-    env = dict(code_wheel.TRACE_ENV, DOSREF_SNAPSHOTS=snaps, DOSREF_PROBES=probes,
+    env = dict(code_wheel.TRACE_ENV, **(extra_env or {}), DOSREF_SNAPSHOTS=snaps, DOSREF_PROBES=probes,
                DOSREF_BIOS_TICKS='0', DOSREF_KEYS=keys, DOSREF_KEY_HOLD=str(KEY_HOLD))
     status, rd = dosref_run.run(name, c_from=ROOT / 'tmp/dos/configured',
                                 autoexec=code_wheel.AUTOEXEC, script=route, cycles=cycles,
@@ -145,7 +154,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--cycles', default='fixed 1800')
     ap.add_argument('--plant', action='store_true', help='also run the planted defects')
+    ap.add_argument('--host', action='store_true', help='record a host reference instead')
     a = ap.parse_args()
+    if a.host:
+        return host(a.cycles)
     answer = code_wheel.answer(TEMPLATE, a.cycles)
     runs = []
     for k in (1, 2):
@@ -201,6 +213,30 @@ def main():
         else:
             raise Fail('REF / THE WRONG ANSWER\'S FRAME PASSED THE RIGHT SCENE')
     print('REF PASS -', ra.relative_to(ROOT), rb.relative_to(ROOT))
+
+
+POLLS = ROOT / 'build/gen/poll-points.csv'
+HOST_ENV = dict(DOSREF_POLLS=str(POLLS), DOSREF_SERVICES='1', DOSREF_RETRACE='1',
+                DOSREF_SB='1', DOSREF_REP_CHUNKS='1')
+
+
+def host(cycles: str):
+    if not POLLS.exists():
+        raise Fail('REF / NO POLL POINTS (make gen)')
+    answer = code_wheel.answer(TEMPLATE, cycles, HOST_ENV)
+    status, rd = run('host', cycles, answer, HOST_ENV)
+    if status != 0:
+        raise Fail(f'REF / the host run ended with status {status} ({rd.relative_to(ROOT)})')
+    check_state(rd)
+    speed = check_moving(rd)
+    check_scene(rd, 'right', rows_of='right')
+    check_scene(rd)
+    summary = (rd / 'trace/summary.txt').read_text()
+    if 'polls=' not in summary:
+        raise Fail('REF / THE HOST RUN RECORDS NO POLL DIGEST')
+    print(f'host reference: milestones {", ".join(m for m, *_ in MILESTONES)} with their guest state, '
+          f'the scenes, the car moving (speed {speed}); {len(waits(rd))} passes')
+    print('HOST REF PASS -', rd.relative_to(ROOT))
 
 
 if __name__ == '__main__':
