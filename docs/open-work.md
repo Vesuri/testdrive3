@@ -33,7 +33,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    newest host reference of `tools/ref_loop.py --host`, its services, hardware interrupts at
    the poll points, keys, 3DAh, PIT and OPL status replayed, stopping at the first
    difference; question, right and drive pass with RAM, frame, DAC and the machine bytes the
-   guest read equal, then 11 plants caught). `make host-play` runs the image freely through
+   guest read equal, then its plants caught). `make host-play` runs the image freely through
    the bypass into the drive.
    The A1200 image (`make amiga`: `src/platform/amiga/` from Ultima Underworld, AGA 256
    colours by c2p at each present, IRQ0 asynchronous from a CIA-B timer at the rate the game
@@ -46,16 +46,22 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    `amiga/joystick.gdb`: Ctrl-J at the drive's 11th pass turns joystick steering on and
    calibrates from port 2, the steering bits following the stick, a stick left unread caught;
    the production key drain leaves keys to the game's own INT 09h, `RT_KEY_DRAIN_GUARD`);
-   `make amiga-play` opens a window. Still open for gate 5: the host IRQ0 monitor the asynchronous
-   delivery relies on (design "IRQ0 delivery"; `tests/irq_monitor.py` from Ultima Underworld,
-   the hook in `tests/host_run.py`), with a rule for each runtime row the proof relies on:
-   the dead store's span (a read of DS:CADD-CAE2 bytes the store at 1B8B5 last wrote fails),
-   the bounds of `irq-bounds.csv` at handler entry and return, the load bounds of
-   `irq-load-bounds.csv` (the script command word at 1B896 in 1..12, command 11's operand at
-   1B9CB in 0Ch..52h) at every execution, and the SI entry bounds of `irq-entry-bounds.csv`
-   (1B33E even 00h-14h, 1B1C1 00h-15h, owner 2026-12-06) at every entry, the walk that
-   measured them covering only the songs these routes played. No sibling port's monitor
-   has these rules yet. The frame cap (design "Frame rate") is in the port: an
+   `make amiga-play` opens a window. The host IRQ0 monitor the asynchronous delivery relies on
+   (design "IRQ0 delivery") runs in `make host-run`: `tests/irq_monitor.py` from Ultima
+   Underworld (`tools/memwatch.c` its mask) with the donor's rules (handler accesses inside
+   the footprint, the proved stack depth, main accesses meeting a fixed class from a sync row,
+   IF clear or a service, buffer races) and one for each runtime row the proof relies on: the
+   dead store (each 1B8B5 inside DS:CADD-CAE2, a read of a byte it wrote last while dead
+   fails), the `irq-bounds.csv` bounds at handler entry, return and the elements a read takes
+   (the script pointers DS:CADD-CAE2 as 91FEh-93FFh or the idle sentinel 0, the translator
+   narrowing the not-equal edge of the handler's `or di,di` at 1B883, so its script reads lie
+   at DS:91FE-9404), the word table alignment at 1B87F, the `irq-load-bounds.csv` loads (1B896
+   1..0Ch, 1B9CB 0Ch..52h) at every execution and the `irq-entry-bounds.csv` SI bounds (1B33E
+   even 00h-14h, 1B1C1 00h-15h, owner 2026-12-06) at every entry, each with a plant. The 25
+   main-code accesses the host runs found meeting the footprint (the tick count, the key
+   bytes, the sound driver's variables) are `annotations/irq-sync.csv` rows the proof lowers
+   as sync. The load, entry and sync rows cover only the routes and songs these runs played:
+   another route can still stop the monitor by name. The frame cap (design "Frame rate") is in the port: an
    `annotations/hle.csv` hook at the driving pass's wait (07BE3) holds it to 29 ticks while
    `port_frame_cap` is 1 (host lockstep clears it); `make frame-cap` checks every capped pass
    at 29 ticks or more on the host image against an uncapped control. Then the playable

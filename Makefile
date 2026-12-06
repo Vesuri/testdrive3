@@ -176,13 +176,16 @@ frame-cap: host
 	then echo 'frame cap plant: not caught'; exit 1; else echo 'frame cap plant: caught'; fi
 
 # Host lockstep (tests/host_run.py) against the newest host reference (python3 tools/ref_loop.py
-# --host): each milestone from the start, then the plants (the question's, then those that act
-# only by the right answer). Each run is bounded by CPU time.
+# --host) with the IRQ footprint monitor (tests/irq_monitor.py): each milestone from the start,
+# then the plants (the question's, those that act only by the right answer, then the monitor's
+# that need the drive's music), each plant a process of its own, $AMIGA_JOBS at once. Each
+# process is bounded by CPU time.
 host-run: host
 	@$(ENV) ulimit -t 1800; for m in question right drive; do \
 		nice -n 10 python3 tests/host_run.py --milestone $$m || exit 1; done; \
-	nice -n 10 python3 tests/host_run.py --milestone question --sabotage && \
-	nice -n 10 python3 tests/host_run.py --milestone right --sabotage --plants pit,key,bypass
+	nice -n 10 python3 tests/host_run.py --milestone question --sabotage --jobs "$$AMIGA_JOBS" && \
+	nice -n 10 python3 tests/host_run.py --milestone right --sabotage --plants pit,key,bypass --jobs "$$AMIGA_JOBS" && \
+	nice -n 10 python3 tests/host_run.py --milestone drive --sabotage --plants irq-dead-read,irq-load,irq-align --jobs "$$AMIGA_JOBS"
 
 # The Amiga image (P5, docs/phases.md): the generated program (production: no TD3_SYNC), the
 # runtime and src/platform/amiga/, built by amiga/Makefile (after Ultima Underworld's).

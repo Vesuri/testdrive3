@@ -2,7 +2,8 @@
 # Adapted for Test Drive III: one host reference for all milestones (tools/ref_loop.py --host),
 # the keys as scan bytes at the reference's IRQ 1 rows (the game's own INT 09h, RT_IRQ1_GUEST),
 # the PIT seed reads from ports.csv; no EMS, overlays, mouse, Sound Blaster, saves, seeds,
-# speech, keyboard intercept, Amiga captures or IRQ0 monitor (a hook is left: NoMonitor).
+# speech, keyboard intercept or Amiga captures; the IRQ0 monitor (tests/irq_monitor.py) with this
+# game's rules for the footprint proof's runtime rows.
 """Host lockstep (gate 4): the generated program with the runtime on Unicorn 68020
 (build/host/td3.elf, `make host`, the sync build) from the TD3.EXE entry to a milestone of
 tools/ref_loop.py (question, right, drive), checked against the newest host reference
@@ -48,7 +49,10 @@ Checked:
   anything writes them; the chained mode 13h frame (A0000h, 64000 bytes) against vram.bin
   and the DAC against dac.bin;
 - every machine byte (outside the compared RAM, the frame and the private IRQ stack) that
-  generated code read holds the reference's value at the milestone.
+  generated code read holds the reference's value at the milestone;
+- every guest access against the IRQ footprint (tests/irq_monitor.py: the handlers inside it,
+  main accesses of it from sync rows, IF clear or services, the bounds, the dead-store span,
+  the load and entry bounds), the monitor's plants with the others (irq_monitor.SABOTAGE).
 REP slices: the reference's rep.csv must be empty (no REP restarted at a slice end), so no
 REP replay image is needed (tests/rep_replay.py).
 --sabotage runs the unplanted run, which must pass, then the plants (SABOTAGE), each of which
@@ -60,6 +64,7 @@ import argparse
 import csv
 import ctypes
 import gzip
+import json
 import struct
 import sys
 import threading
@@ -73,6 +78,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import uc as U  # noqa: E402
 import host_play  # noqa: E402
 import rep_replay  # noqa: E402
+import irq_monitor  # noqa: E402
 from translator import emit  # noqa: E402
 
 ELF = ROOT / "build/host/td3.elf"
@@ -113,6 +119,9 @@ SABOTAGE = {
     "key": ("the second Enter's make sent as Space", "", "right"),
     "bypass": ("port_copy_bypass left 1: the code-wheel question skipped", "", "right"),
 }
+# the IRQ monitor's plants (tests/irq_monitor.py), each caught by its own problem text
+for _name, _what in irq_monitor.SABOTAGE.items():
+    SABOTAGE[_name] = (_what, irq_monitor.CATCH[_name], irq_monitor.FIRST.get(_name, "question"))
 
 
 def events(trace: Path):
@@ -236,28 +245,14 @@ class Reference:
         return pit, opl
 
 
-class NoMonitor:
-    """The IRQ0 monitor's hook (open work 2: the rules for the runtime rows the footprint
-    proof relies on; tests/irq_monitor.py is to be adapted): none yet. Interrupts are
-    taken at poll points only in this sync build, so no handler runs inside main code's
-    accesses; the calls below are where a monitor sees deliveries, returns and accesses."""
-
-    def deliver(self): pass
-    def returned(self): pass
-    def read(self, lin, size): pass
-    def write(self, lin, size, value=None): pass
-
-    def finish(self) -> list[str]:
-        print("irq monitor: none (open work 2): not run")
-        return []
-
-
 class Watch(ctypes.Structure):
     """tools/memwatch.c struct watch."""
     _fields_ = [("top", ctypes.c_uint64), ("size", ctypes.c_uint64),
-                ("machine", ctypes.c_void_p), ("dead", ctypes.c_void_p),
+                ("mon", ctypes.c_void_p), ("machine", ctypes.c_void_p), ("dead", ctypes.c_void_p),
                 ("read_cb", ctypes.c_void_p), ("write_cb", ctypes.c_void_p),
-                ("seen", ctypes.c_int64 * 2), ("passed", ctypes.c_int64 * 2)]
+                ("all", ctypes.c_int64), ("rbits", ctypes.c_int64), ("wbits", ctypes.c_int64),
+                ("seen", ctypes.c_int64 * 2), ("passed", ctypes.c_int64 * 2),
+                ("svc", ctypes.c_int64), ("svc_hits", ctypes.c_int64 * 2)]
 
 
 def watch_lib():
@@ -368,7 +363,6 @@ class Host(host_play.Host):
         if sabotage == "key":
             self.keys[2] = SCAN["space"]
         self.keys_sent = 0
-        self.irq = NoMonitor()
 
         @U.CODE_CB
         def stub(h, addr, size, user):
@@ -394,6 +388,7 @@ class Host(host_play.Host):
                 regs["irq"] = self.irq_stack[-1]
             self.log_service(("svc", regs))
             self.in_service = True
+            self.watch.svc = 1
             top = regs["ss"] * 16 + regs["sp"]
             self.masked.update(range(top - DEAD_STACK, top))
             self.pending.append(self.u32(self.r("a7")))
@@ -410,6 +405,7 @@ class Host(host_play.Host):
                     regs["irq"] = self.irq_stack[-1]
                 self.log_service(("svc_ret", regs))
                 self.in_service = bool(self.pending)
+                self.watch.svc = int(self.in_service)
 
         e.hook_range(U.HOOK_CODE, int_entry, s["rt_int"], s["rt_int"])
         for n in ("rt_exit", "rt_exit_guest"):
@@ -422,12 +418,10 @@ class Host(host_play.Host):
         def irq_async(h, addr, size, user):
             g = self.guest_regs(0)
             self.irq_stack.append((g["ss"], g["sp"]))
-            self.irq.deliver()
 
         @U.CODE_CB
         def irq_async_back(h, addr, size, user):
             self.irq_stack.pop()
-            self.irq.returned()
 
         e.hook_range(U.HOOK_CODE, irq_async, s["rt_irq_async"], s["rt_irq_async"])
         e.hook_range(U.HOOK_CODE, irq_async_back, s["rt_irq_async_back"], s["rt_irq_async_back"])
@@ -456,12 +450,31 @@ class Host(host_play.Host):
         self.machine_reads: dict[int, tuple[int, int]] = {}
         t = [v for k, v in s.items() if k.startswith("T_")]
         self.code = (min(t), s["load_segment"])
+
+        # every guest access against the IRQ0 footprint (tests/irq_monitor.py): a delivery at
+        # deliver_guest, its return at rt_irq_async_back (IRQ0) or rt_irq_back (INT 09h)
+        self.irq = irq_monitor.Monitor(self, GUEST_BYTES, sabotage=sabotage)
+
+        @U.CODE_CB
+        def irq_deliver(h, addr, size, user):
+            self.irq.deliver()
+
+        @U.CODE_CB
+        def irq_back(h, addr, size, user):
+            self.irq.returned()
+
+        e.hook_range(U.HOOK_CODE, irq_deliver, s["deliver_guest"], s["deliver_guest"])
+        for n in ("rt_irq_async_back", "rt_irq_back"):
+            e.hook_range(U.HOOK_CODE, irq_back, s[n], s[n])
+        self.hooks += [irq_deliver, irq_back]
         self.lib = watch_lib()
         w = self.watch = Watch()
         self.bufs = [(ctypes.c_char * len(b)).from_buffer(b) for b in (self.machine, self.dead)]
         w.top, w.size = TOP, GUEST_BYTES
         w.machine, w.dead = (ctypes.addressof(b) for b in self.bufs)
+        w.rbits, w.wbits = irq_monitor.WRITTEN, irq_monitor.ACCESSED | irq_monitor.BUFFER
         machine = self.machine
+        dead = self.dead
 
         @U.MEM_CB
         def read(h, kind, addr, size, value, user):
@@ -477,7 +490,8 @@ class Host(host_play.Host):
         def write(h, kind, addr, size, value, user):
             lin = TOP - addr - size + 1
             self.irq.write(lin, size, value & ((1 << 8 * size) - 1))
-            self.masked.difference_update(range(lin, lin + size))
+            if dead[lin] or dead[lin + size - 1] or size == 4 and (dead[lin + 1] or dead[lin + 2]):
+                self.masked.difference_update(range(lin, lin + size))
             return True
 
         self.watching = False
@@ -508,6 +522,15 @@ class Host(host_play.Host):
         self.hooks += [read, write, guest_start]
 
     # -- helpers ------------------------------------------------------------------------
+    def watch_mask(self, mask: bytearray) -> None:
+        """The IRQ monitor's mask (its layout), read by memwatch.c."""
+        self.watch_mon = (ctypes.c_char * len(mask)).from_buffer(mask)
+        self.watch.mon = ctypes.addressof(self.watch_mon)
+
+    def watch_handler(self, inside: bool) -> None:
+        """A delivered handler runs (every access to Python) or returned."""
+        self.watch.all = int(inside)
+
     def u32(self, a: int) -> int:
         return struct.unpack(">I", self.mem(a, 4))[0]
 
@@ -864,7 +887,7 @@ def compare_frame(frame: bytes, dac: bytes, snap: Path) -> list[str]:
 
 
 def check(milestone: str, sabotage: str | None = None, stall: int = 120,
-          elf: Path = ELF) -> list[str]:
+          elf: Path = ELF, collect_sync: bool = False) -> list[str]:
     run = host_reference()
     print(f"host reference: {run.relative_to(ROOT)}")
     ref = Reference(run)
@@ -886,12 +909,16 @@ def check(milestone: str, sabotage: str | None = None, stall: int = 120,
     if elf != ELF:
         print(f"host image: {elf}")
     h = Host(ref, sabotage, elf)
+    if collect_sync:    # a diagnostic: the irq-sync.csv rows the run's main accesses need
+        h.irq.collect = True
+        problems.append("diagnostic only: --collect-sync")
     t0, c0 = time.monotonic(), time.process_time()
     h.run(steps, stall)
     print(f"host run: {time.monotonic() - t0:.0f} s wall, {time.process_time() - c0:.0f} s CPU")
     w = h.watch
     print(f"memory watch: {w.seen[0]} reads, {w.seen[1]} writes; {w.passed[0]} and {w.passed[1]} "
-          f"passed to the Python hooks")
+          f"passed to the Python hooks; services' {w.svc_hits[0]} reads and {w.svc_hits[1]} writes "
+          f"of the IRQ footprint counted")
     label = steps[-1][0]
     if h.err:
         problems.append(f"unicorn error {U.uc.uc_strerror(h.err).decode()} at {h.where()}")
@@ -901,7 +928,7 @@ def check(milestone: str, sabotage: str | None = None, stall: int = 120,
         problems.append(f"stopped: {h.bad} (at {h.where()})")
     if h.stop_why:
         problems.append(h.stop_why)
-    problems += h.irq.finish()
+    problems += h.irq.finish(ROOT / "tmp/test" / f"irq-monitor-{milestone}{'-' + sabotage if sabotage else ''}.json")
     print(f"services: {len(h.services)} run, {n_svc} in the reference before {milestone}")
     print(f"hardware interrupts: {h.irq_i} replayed, {n_irq} in the reference before {milestone}")
     print(f"key bytes: {h.keys_sent} sent, {len(h.keys)} in the reference")
@@ -961,6 +988,34 @@ def check(milestone: str, sabotage: str | None = None, stall: int = 120,
     return problems
 
 
+def plant_runs(a, names: list[str]) -> dict[str, list[str]]:
+    """Each plant's problems, from a process of its own (--one-plant), a.jobs at once."""
+    import subprocess
+    import tempfile
+    cmd = [sys.executable, str(Path(__file__).resolve()), "--milestone", a.milestone,
+           "--stall", str(a.stall), "--elf", str(a.elf)] + (["--collect-sync"] if a.collect_sync else [])
+    out, running, todo = {}, {}, list(names)
+    while todo or running:
+        while todo and len(running) < max(1, a.jobs):
+            name = todo.pop(0)
+            log = tempfile.TemporaryFile("w+")
+            running[name] = (subprocess.Popen(cmd + ["--one-plant", name], stdout=log,
+                                              stderr=subprocess.STDOUT, text=True), log)
+        for name, (proc, log) in list(running.items()):
+            if proc.poll() is None:
+                continue
+            log.seek(0)
+            text = log.read()
+            log.close()
+            del running[name]
+            got = [line for line in text.splitlines() if line.startswith("PLANT-PROBLEMS ")]
+            out[name] = json.loads(got[-1][15:]) if got else \
+                [f"plant process exit {proc.returncode}: {text.strip().splitlines()[-1:] or '-'}"]
+        if running:
+            time.sleep(0.5)
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--milestone", default="question", choices=[m for m, *_ in MILESTONES])
@@ -969,30 +1024,52 @@ def main(argv=None) -> int:
     ap.add_argument("--sabotage", action="store_true", help="each plant (SABOTAGE) must fail")
     ap.add_argument("--plants", help="with --sabotage: only these (comma-separated)")
     ap.add_argument("--elf", type=Path, default=ELF, help="another host image (a diagnostic build)")
+    ap.add_argument("--jobs", type=int, default=1, help="with --sabotage: plants run at once "
+                    "(each its own process; at most $AMIGA_JOBS)")
+    ap.add_argument("--one-plant", help=argparse.SUPPRESS)     # a plant's child process
+    ap.add_argument("--collect-sync", action="store_true",
+                    help="list the irq-sync.csv rows the main accesses meeting the footprint need "
+                         "(a diagnostic: never passes)")
     a = ap.parse_args(argv)
     order = [m for m, *_ in MILESTONES]
+    if a.one_plant:     # a plant in its own process (its own CPU limit): the problems as JSON
+        problems = check(a.milestone, a.one_plant, stall=a.stall, elf=a.elf, collect_sync=a.collect_sync)
+        print("PLANT-PROBLEMS " + json.dumps(problems), flush=True)
+        return 0
     if a.sabotage:
-        # the plants mean something only against a clean run
-        base = check(a.milestone, stall=a.stall, elf=a.elf)
+        # the plants mean something only against a clean run (--collect-sync: a diagnostic,
+        # the rows it lists left aside)
+        diag = "diagnostic only: --collect-sync"
+        base = [p for p in check(a.milestone, stall=a.stall, elf=a.elf, collect_sync=a.collect_sync)
+                if p != diag]
         if base:
             print(f"sabotage: the unplanted run fails ({base[0]}): the plants would prove nothing")
             return 1
         missed = []
         names = a.plants.split(",") if a.plants else list(SABOTAGE)
+        run = []
         for name in names:
-            what, catch, first = SABOTAGE[name]
+            first = SABOTAGE[name][2]
             if order.index(a.milestone) < order.index(first):
                 print(f"sabotage {name:9} left out at {a.milestone} (acts by {first})")
-                continue
-            problems = check(a.milestone, name, stall=a.stall, elf=a.elf)
+            else:
+                run.append(name)
+        results = plant_runs(a, run)
+        for name in run:
+            what, catch, first = SABOTAGE[name]
+            problems = [p for p in results[name] if p != diag]
             hit = [p for p in problems if catch in p]
             print(f"sabotage {name:9} ({what}): {len(problems)} problems, first: "
                   f"{hit[0] if hit else problems[0] if problems else '-'}", flush=True)
             if not hit:
                 missed.append(name)
+        if a.collect_sync:
+            print(f"{'not caught: ' + ', '.join(missed) if missed else 'plants caught'} "
+                  f"({diag}: no pass)")
+            return 1
         print("not caught: " + ", ".join(missed) if missed else f"HOST RUN PLANTS CAUGHT {a.milestone}")
         return 1 if missed else 0
-    problems = check(a.milestone, stall=a.stall, elf=a.elf)
+    problems = check(a.milestone, stall=a.stall, elf=a.elf, collect_sync=a.collect_sync)
     for p in problems:
         print(p)
     print(f"HOST RUN PASS {a.milestone}" if not problems else f"HOST RUN FAIL {a.milestone}")
