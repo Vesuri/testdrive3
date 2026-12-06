@@ -9,7 +9,7 @@ shared reference DOSBox-X (`make dos-install`; `make dos-play` opens a window). 
 traced (`make pace`) and priced in instructions a pass (`make price`), and the reference loop (`make ref`), the entry check (`make entry`)
 the joystick check (`make joy`), the copy-protection read watch (`make read-watch`) and generation (`make gen`: the IRQ0 proof, the audit, every executed instruction translated) pass; `src/port/` is measured on the reference (`make port-check`, `make dos-probe`). The approach is the shared AmigaXDev x86 translator and DOS-port
 runtime (real-mode path): P1 has passed its gate (the reference loop, the scene checks and
-the entry proof) P2 its gate (`make static-map-check`, `make surface-check`) and P3 its gate (`make x86-diff`), now in P4 (`docs/phases.md`: the lowering passes `make m68k-diff`; the host image, `make host`, runs freely into the drive, `make host-play`, with the copy protection bypassed; host lockstep is next); the owner decisions are in `docs/design.md` (AGA, a 68020 minimum, one build first, asynchronous IRQ0; the minimum memory is set after the build). Read `docs/open-work.md` first.
+the entry proof), P2 its gate (`make static-map-check`, `make surface-check`), P3 its gate (`make x86-diff`) and P4 its gate (`make m68k-diff`, the lowering; `make host-run`, host lockstep to the drive), now in P5 (`docs/phases.md`; the host image, `make host`, also runs freely into the drive, `make host-play`, with the copy protection bypassed); the owner decisions are in `docs/design.md` (AGA, a 68020 minimum, one build first, asynchronous IRQ0; the minimum memory is set after the build). Read `docs/open-work.md` first.
 
 ## Rules
 

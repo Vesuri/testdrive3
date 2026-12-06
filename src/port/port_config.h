@@ -36,6 +36,9 @@
 #define RT_ENV_SEG 0x1001          /* the environment MCB at 1000h: LOADFIX's blocks below */
 #define RT_ENV_PARAS 0x49
 #define RT_TOP_SEG 0x9fff
+#define RT_UMB_MCB_OWNER 0x0008    /* DOSBox-X's link MCB at 9FFF:0 ('M', 0008h, 2C00h paragraphs, "SC"): */
+#define RT_UMB_MCB_PARAS 0x2c00    /* MEASURED in the host reference's snapshots (ram.bin 9FFF0h) */
+#define RT_UMB_MCB_NAME "SC      "
 #define RT_PARENT_PSP 0x0814       /* LOADFIX (the reference runs loadfix -a td3) */
 #define RT_PSP_HANDLER_SEG 0x0701  /* COMMAND.COM: PSP INT 23h/24h, not the parent's */
 #define RT_PSP_INT22_SEG 0xf000

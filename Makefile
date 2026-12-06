@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play host-run dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -25,6 +25,7 @@ help:
 	@echo 'make m68k-diff      gate 4 (lowering): the 68020 code against the original on Unicorn 68020, instructions and the program blocks, then the plants'
 	@echo 'make host           the host image for Unicorn 68020: build/host/td3.elf (the runtime, src/port/, the generated program)'
 	@echo 'make host-play      a free host run (no reference) through the bypass into the drive; HOST PLAY REACHED'
+	@echo 'make host-run       gate 4 (lockstep): the host image against the newest host reference to question, right and drive, then the plants'
 	@echo 'make dos-oracle     build the unpatched heavy-debug DOSBox-X, the single-step tie-breaker of make x86-diff'
 	@echo 'make x86-diff       gate 3: the IR semantics against Unicorn on the game forms and the synthetic corpora, then the sabotage plants'
 	@echo 'make port-check     src/port/ against the reference at the entry, the runtime built on the host against it'
@@ -161,3 +162,12 @@ host-play: host
 	@mkdir -p tmp/work
 	@$(ENV) ulimit -t 1500; nice -n 10 python3 tools/host_play.py --budget 3000000000 \
 		--keys '$(HOST_PLAY_KEYS)' --until 'T_0794A#200' --png tmp/work/host-play.png
+
+# Host lockstep (tests/host_run.py) against the newest host reference (python3 tools/ref_loop.py
+# --host): each milestone from the start, then the plants (the question's, then those that act
+# only by the right answer). Each run is bounded by CPU time.
+host-run: host
+	@$(ENV) ulimit -t 1800; for m in question right drive; do \
+		nice -n 10 python3 tests/host_run.py --milestone $$m || exit 1; done; \
+	nice -n 10 python3 tests/host_run.py --milestone question --sabotage && \
+	nice -n 10 python3 tests/host_run.py --milestone right --sabotage --plants pit,key,bypass
