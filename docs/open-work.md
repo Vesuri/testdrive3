@@ -27,7 +27,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    Acceptance for the bypass, in the port: no question shown, and the port matches the
    reference's right-answer run, including drives past two race-clock minutes and a whole
    course.
-2. P5, the vertical slice on the A1200 model: the gate 5 exit in `docs/phases.md`. P4 has
+2. P5, the vertical slice on the A1200 model, has passed gate 5 (`docs/phases.md`). P4 has
    passed: `make m68k-diff` (the lowering) and `make host-run` (`tests/host_run.py`, host
    lockstep from Ultima Underworld: the host image with `port_copy_bypass` 0 against the
    newest host reference of `tools/ref_loop.py --host`, its services, hardware interrupts at
@@ -79,11 +79,17 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    procedure at 1A9E6 (the sweep's row for the `lcall [di]` at 1936F), AH=4Ch with code 0,
    the program's result 0 to DOS and the chipset's DMA and interrupt enables as at the
    takeover; an answer of N is caught on its field bound. The ReadMe states 2 MB of Fast RAM (owner,
-   design "Memory"). Next: gate 5's exit. The platform's display queue withdraws the queued frame at each present
+   design "Memory"). The platform's display queue withdraws the queued frame at each present
    (`DisplayQueue::begin`), so presents that come every field and take about a field would
    never show one and starve the guest (MEASURED once, with the shared runtime at f1dcfa5);
    a smoke check of the frames shown per field would catch it.
-   Acceptance: gate 5.
+   Gate 5 passed on 2026-12-06: `make smoke` on `a1200-030` builds the image from generated code,
+   reaches the drive (TD3_SMOKE_OK at the 30th visit of T_0794A), shows the guest's frame on
+   the AGA screen pixel for pixel (TD3_DISPLAY_OK), checks the CIA rate and the asynchronous
+   ticks, reads the keys and the joystick (TD3_JOY_OK) and quits to the Shell (TD3_QUIT_OK),
+   each plant caught. Next, after P5 (`docs/phases.md`): sound (the OPL writes reach only the
+   runtime's register file), whole-game lockstep with the bypass validated against the
+   right-answer run, then the speed work.
 3. After the port is done: separate the simulation from the rendering (design "Frame
    rate"): a fixed-rate simulation step, rendering as fast as the machine allows,
    interpolated between world steps. Planned with its validation once the port plays.
