@@ -33,12 +33,15 @@ printf "TD3_JOY ctrl-j: DS:0092 %d -> %d, keys %u, 201h reads %u\n", $flag0, $fl
 monitor input JOY2_LEFT 1
 monitor fields 25
 monitor input JOY2_LEFT 0
+monitor fields 2
 monitor input JOY2_RIGHT 1
 monitor fields 25
 monitor input JOY2_RIGHT 0
+monitor fields 2
 monitor input JOY2_UP 1
 monitor fields 25
 monitor input JOY2_UP 0
+monitor fields 2
 monitor input JOY2_DOWN 1
 monitor fields 25
 monitor input JOY2_DOWN 0
@@ -48,16 +51,21 @@ monitor fields 10
 monitor input JOY2_FIRE_BUTTON 0
 monitor fields 150
 set $centre = *(unsigned char *)(rt_guest - $steer_at)
+# A release and the next press two fields apart: the harness's events on one axis in the
+# same field can apply out of order and leave it centred (once in three runs: right read 00).
 monitor input JOY2_LEFT 1
 monitor fields 100
 set $left = *(unsigned char *)(rt_guest - $steer_at)
+set $joy_left = *(unsigned short *)0xdff00c
 monitor input JOY2_LEFT 0
+monitor fields 2
 monitor input JOY2_RIGHT 1
 monitor fields 100
 set $right = *(unsigned char *)(rt_guest - $steer_at)
+set $joy_right = *(unsigned short *)0xdff00c
 monitor input JOY2_RIGHT 0
 set $reads = rt_joystick_reads - $reads0
-printf "TD3_JOY steering DS:9431: centre %02x, left %02x, right %02x; 201h reads %u\n", $centre, $left, $right, $reads
+printf "TD3_JOY steering DS:9431: centre %02x, left %02x, right %02x; 201h reads %u; JOY1DAT left %04x right %04x\n", $centre, $left, $right, $reads, $joy_left, $joy_right
 if amiga_guest_ended
   printf "TD3_JOY_FAIL the program ended: %s\n", amiga_last_log
   quit 1

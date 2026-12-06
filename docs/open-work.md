@@ -84,9 +84,6 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    (`DisplayQueue::begin`), so presents that come every field and take about a field would
    never show one and starve the guest (MEASURED once, with the shared runtime at f1dcfa5);
    a smoke check of the frames shown per field would catch it.
-   The joystick run read stick right as 00 (08 expected) once in four runs on 2026-12-06, the
-   other three and the joystick plant as expected: not yet explained (the fixture's 100
-   fields with the stick held, or the gameport read).
    Acceptance: gate 5.
 3. After the port is done: separate the simulation from the rendering (design "Frame
    rate"): a fixed-rate simulation step, rendering as fast as the machine allows,
