@@ -19,5 +19,6 @@ void rt_irq_abort(void) {}
 void rt_keyboard_irq(void) {}
 void rt_keyboard_latch(void) {}
 void rt_video_refresh(void) {}
+void rt_video_poll_refresh(void) {}
 void smc_expose(void) {}
 uint16_t rt_psp(void) { return 0x104b; }
