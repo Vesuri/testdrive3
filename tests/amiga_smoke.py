@@ -16,11 +16,9 @@ names its failure:
 - timer: an image built with TD3_PLANT_NO_TIMER (plat_timer_rate ignores the game's rate, so
   IRQ0 stays at the BIOS's 18.2 Hz): the run must not pass.
 
-With --joystick, then the joystick (amiga/joystick.gdb): in the drive Ctrl-J, the calibration
-with port 2's stick moved all over and its button, then the game's steering bits with the
-stick left and right (TD3_JOY_OK), and its plant (not yet in make smoke: the runtime's
-production keyboard drain hands keys to the BIOS model at any service INT, so Ctrl-J often
-never reaches the game's own INT 09h; docs/open-work.md):
+Then the joystick (amiga/joystick.gdb; --no-joystick leaves it out): at the drive's 11th pass
+Ctrl-J, the calibration with port 2's stick moved all over and its button, then the game's
+steering bits with the stick left and right (TD3_JOY_OK), and its plant:
 
 - stick: an image built with TD3_PLANT_NO_STICK (port 2 unread, the axes centred): no
   TD3_JOY_OK.
@@ -81,12 +79,12 @@ def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--plants", default="missing,stop,timer", help="the plants to run ('' none)")
-    ap.add_argument("--joystick", action="store_true", help="the joystick run and its plant too")
+    ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
     ap.add_argument("--no-good", action="store_true", help="the plants only")
     a = ap.parse_args()
     ok = True
     if not a.no_good:
-        runs = [(FIXTURE, "TD3_SMOKE_OK ")] + ([(JOYSTICK, "TD3_JOY_OK ")] if a.joystick else [])
+        runs = [(FIXTURE, "TD3_SMOKE_OK ")] + ([(JOYSTICK, "TD3_JOY_OK ")] if not a.no_joystick else [])
         for fixture, token in runs:
             out = smoke(REPO / "amiga/out/Td3.elf", REPO / "amiga/out/Td3.exe", fixture)
             for l in lines(out):
@@ -96,7 +94,7 @@ def main() -> int:
             if not passed:
                 print(out[-3000:])
             ok &= passed
-    plants = [p for p in a.plants.split(",") if p] + (["stick"] if a.joystick else [])
+    plants = [p for p in a.plants.split(",") if p] + (["stick"] if not a.no_joystick else [])
     for name in plants:
         plant = PLANTS[name]
         elf, exe = REPO / "amiga/out/Td3.elf", REPO / "amiga/out/Td3.exe"

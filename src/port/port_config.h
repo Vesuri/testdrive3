@@ -109,7 +109,7 @@
 #define RT_VIDEO_ALT_SELECT 0
 #define RT_IRQ_COUNTED 1
 #define RT_DSP_OWED 0
-#define RT_KEY_DRAIN_GUARD 0
+#define RT_KEY_DRAIN_GUARD 1        /* keys wait for IRQ 1 to the game's own INT 09h (0CFE6), not the BIOS model */
 #define RT_KEY_WAITS 0
 #define RT_PUSH_FRAME_SPAN 1
 #define RT_INT67_FAST 0

@@ -28,7 +28,7 @@ help:
 	@echo 'make frame-cap      the frame cap on the host image: every driving pass 29 ticks or more, an uncapped control shorter; FRAME CAP PASS'
 	@echo 'make host-run       gate 4 (lockstep): the host image against the newest host reference to question, right and drive, then the plants'
 	@echo 'make amiga          the Amiga image amiga/out/Td3.exe (production: IRQ0 from a CIA timer, AGA 256 colours, silent)'
-	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), then the plants'
+	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), the joystick (TD3_JOY_OK), then the plants'
 	@echo 'make amiga-play     play the Amiga image in an FS-UAE window (a1200-030; AMIGA_CPU=68040 or 68060 for another preset)'
 	@echo 'make dos-oracle     build the unpatched heavy-debug DOSBox-X, the single-step tie-breaker of make x86-diff'
 	@echo 'make x86-diff       gate 3: the IR semantics against Unicorn on the game forms and the synthetic corpora, then the sabotage plants'

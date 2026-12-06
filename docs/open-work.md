@@ -42,13 +42,11 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    `a1200-030` preset into the drive: `make smoke` (`amiga/smoke.gdb`, `tests/amiga_smoke.py`:
    Enter on the game's state byte into the drive, then 30 visits of T_0794A with the CIA rate,
    the asynchronous ticks, the shown frames and the keys checked; a missing data file, a
-   planted stop and the timer's rate ignored are caught); `make amiga-play` opens a window.
-   Still open for gate 5: the joystick read on the Amiga (Ctrl-J, the calibration and steering
-   from port 2, by the harness's `monitor input`: `amiga/joystick.gdb`,
-   `tests/amiga_smoke.py --joystick`, not yet passing: the shared runtime's production
-   `rt_keyboard_drain()` at every service INT hands pending keys to the BIOS model although
-   the game's own INT 09h is installed, `RT_KEY_DRAIN_GUARD` needing `RT_KEY_INT15`, so the
-   Ctrl-J make reaches the game only by chance; reported to AmigaXDev), and the host IRQ0 monitor the asynchronous
+   planted stop and the timer's rate ignored are caught; then the joystick,
+   `amiga/joystick.gdb`: Ctrl-J at the drive's 11th pass turns joystick steering on and
+   calibrates from port 2, the steering bits following the stick, a stick left unread caught;
+   the production key drain leaves keys to the game's own INT 09h, `RT_KEY_DRAIN_GUARD`);
+   `make amiga-play` opens a window. Still open for gate 5: the host IRQ0 monitor the asynchronous
    delivery relies on (design "IRQ0 delivery"; `tests/irq_monitor.py` from Ultima Underworld,
    the hook in `tests/host_run.py`), with a rule for each runtime row the proof relies on:
    the dead store's span (a read of DS:CADD-CAE2 bytes the store at 1B8B5 last wrote fails),

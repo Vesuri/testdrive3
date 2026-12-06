@@ -6,12 +6,17 @@
 # calibrated range, bit 3 (8h) right; on the reference 06h at full left, 0Ah at full right,
 # docs/source-inventory.md "Devices and services"). Inputs by the harness (`monitor key`,
 # `monitor input JOY2_*` on the port-2 joystick), all bounded by emulated fields.
-# TD3_JOY_OK needs DS:0092 0 before Ctrl-J and 1 after, the game's 201h reads counted
+# TD3_JOY_OK needs DS:0092 0 before Ctrl-J (at the 11th pass) and 1 after, the game's 201h reads counted
 # (rt_joystick_reads), and DS:9431's bits 2-3 4h with the stick left and 8h with it right.
 source drive.gdb
 set $flag_at = 0x2c1b2
 set $steer_at = 0x35551
-monitor fields 100
+# Ctrl-J at the driving loop's 11th pass (make joy presses it at the 10th): the first passes
+# come only after the drive's scene has loaded, well after DS:0086 turns 5.
+break T_0794A
+ignore $bpnum 10
+continue
+delete
 set $flag0 = *(unsigned char *)(rt_guest - $flag_at)
 set $reads0 = rt_joystick_reads
 set $keys0 = rt_irq1_runs
