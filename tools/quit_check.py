@@ -5,7 +5,8 @@ The right-answer route of tools/ref_loop.py into the drive, then Esc ("exit to t
 select screen", Y/N), Y, and at the select screen Esc and Y again, with the software
 interrupts logged (DOSREF_SERVICES). QUIT PASS needs the run to reach DONE, an INT 21h
 AH=4Ch (terminate) after the last Y, and prints the INT 21h functions from the first Esc
-on, each with its site, so the port's services for the exit are read from the reference.
+on, with the services from the exit's string to the terminate (every vector, the returned
+registers), so the port's services for the exit are read from the reference.
 The control route answers N at the select screen's prompt, and must not terminate (a run
 without the terminate is no evidence by itself: the control shows the keys arrive).
 """
@@ -45,21 +46,29 @@ def run(name: str, last: str, cycles: str, answer: str):
     return status, rd
 
 
-def int21(rd: Path):
-    """The INT 21h calls in order: (AH, AL, DS, DX, module, offset)."""
+def services(rd: Path):
+    """The game's software interrupts in order, each with its return's registers:
+    (vector, call regs, return regs, module, offset)."""
     out = []
     with gzip.open(rd / 'trace/events.csv.gz', 'rt', newline='') as f:
         for r in csv.DictReader(f):
-            if r['kind'] != 'svc':
+            if r['kind'] not in ('svc', 'svc_ret'):
                 continue
             vec, *kv = r['detail'].split()
-            if int(vec, 16) != 0x21:
-                continue
             regs = {k: int(v, 16) for k, v in (x.split('=') for x in kv)}
-            ax = regs.get('ax', 0)
-            out.append((ax >> 8, ax & 0xff, regs.get('ds', 0), regs.get('dx', 0),
-                        r['module'], r['offset']))
+            if r['kind'] == 'svc':
+                out.append([int(vec, 16), regs, None, r['module'], r['offset']])
+            elif out and out[-1][2] is None:
+                out[-1][2] = regs
     return out
+
+
+def show(name, svc):
+    vec, call, ret, mod, off = svc
+    back = (f' -> AX={ret["ax"]:04X} BX={ret["bx"]:04X} CX={ret["cx"]:04X} DX={ret["dx"]:04X}'
+            if ret else '')
+    print(f'  {name}: INT {vec:02X}h AX={call["ax"]:04X} BX={call["bx"]:04X} CX={call["cx"]:04X} '
+          f'DX={call["dx"]:04X} DS={call["ds"]:04X} at {mod}+{off}{back}')
 
 
 def main() -> int:
@@ -71,12 +80,13 @@ def main() -> int:
     ok = True
     for name, last, want in [('quit', 'y', True)] + ([] if a.no_control else [('quit-control', 'n', False)]):
         status, rd = run(name, last, a.cycles, answer)
-        calls = int21(rd)
-        ends = [c for c in calls if c[0] == 0x4C]
-        tail = calls[-12:]
-        print(f'{name}: status {status}, {len(calls)} INT 21h calls, terminate {len(ends)}  ({rd.relative_to(ROOT)})')
-        for ah, al, ds, dx, mod, off in tail:
-            print(f'  {name}: AH={ah:02X} AL={al:02X} DS:DX={ds:04X}:{dx:04X} at {mod}+{off}')
+        svcs = services(rd)
+        ends = [k for k, c in enumerate(svcs) if c[0] == 0x21 and c[1]['ax'] >> 8 == 0x4C]
+        strings = [k for k, c in enumerate(svcs) if c[0] == 0x21 and c[1]['ax'] >> 8 == 0x09]
+        print(f'{name}: status {status}, {len(svcs)} services, terminate {len(ends)}  ({rd.relative_to(ROOT)})')
+        # The exit's services from the string on (the last ones without a string).
+        for c in svcs[strings[-1] - 1 if strings else -6:]:
+            show(name, c)
         if status != 0:
             print(f'{name}: NO DONE')
             ok = False

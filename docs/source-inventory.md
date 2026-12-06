@@ -432,10 +432,13 @@ marked). Image offsets of `TD3.EXE`.
   `.DAT`/`.POB`/`.LST`, `SCENE01.DAT/.LST`, the absent `SCENE01.HI`).
 - **The exit** (`make quit`, `tools/quit_check.py`: the right-answer route into the drive,
   Esc and Y, then Esc and Y at the select screen, fixed 1,800 cycles; MEASURED): after the
-  last Y the game frees two blocks (AH=49h at 0AB0D and 170BB), prints a `$`-terminated
-  string with AH=09h (DS:DX 272B:002B, from 16D12), restores INT 09h (AH=25h at 0CFDE) and
-  INT 00h (19349), and ends with AH=4Ch AL=00h (19332). The control route, N at the second
-  prompt, makes no terminate. These routes alone call AH=09h and 4Ch.
+  last Y the game frees two blocks (AH=49h at 0AB0D and 170BB), sets text mode (INT 10h
+  AX=0003h at 18E77), prints a `$`-terminated string with AH=09h (DS:DX 272B:002B, from 16D12:
+  a terminal clear-screen sequence, DOS homing the cursor by INT 10h AH=02h), reads the
+  cursor with INT 10h AH=03h at 16D1B (AL the `$` AH=09h left, page 0; CX=0607h, DX=0000h
+  returned), restores INT 09h (AH=25h at 0CFDE) and INT 00h (19349), and ends with AH=4Ch
+  AL=00h (19332). The control route, N at the second prompt, makes no terminate. These
+  routes alone call AH=09h, INT 10h AH=03h and AH=4Ch.
 - **BIOS**: INT 10h AX=0003h and 0013h, AH=0Fh and AX=1A00h (display combination), and INT
   1Ah AH=00h. The INT 1Ah calls are a delay routine at 16D31 that polls the BIOS tick count
   until a given number of 18.2 Hz ticks has passed (317 calls, 66.9 million polls on the long

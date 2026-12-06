@@ -76,8 +76,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    joystick runs. Next: the memory minimum for the ReadMe (owner, design "Memory": measured
    about 1.9 MB beside the Chip screens), a run on the 68040 and 68060 presets, leaving the
    game back to the system (the exit's services, `make quit`, MEASURED: AH=09h, then AH=4Ch;
-   the port's `RT_DOS_WRITE_STRING` is still off, so the host image stops at the AH=09h), and
-   gate 5's exit.
+   the port's `RT_DOS_WRITE_STRING` is still off, so the host image stops at the AH=09h; then
+   INT 10h AH=03h, AmigaXDev 6f783dc `RT_VIDEO_CURSOR_READ`, not yet synced), and gate 5's exit.
+   Blocking the sync: with the runtime at f1dcfa5, a build whose code is C8h bytes longer (the
+   AH=09h case alone) stalls in the introduction on a1200-030: a present nearly every field, 6
+   frames shown by field 400 against 79 at 58cedb5 (MEASURED, aprof and the display counters;
+   reported to AmigaXDev: the flight rows marked again after every field-task present). The
+   platform's own part: `DisplayQueue::begin` withdraws the queued frame at each present, so
+   presents that come every field and take about a field never show one and starve the guest;
+   a smoke check of the frames shown per field would catch it.
    Acceptance: gate 5.
 3. After the port is done: separate the simulation from the rendering (design "Frame
    rate"): a fixed-rate simulation step, rendering as fast as the machine allows,
