@@ -38,6 +38,8 @@ static struct file_buffer file_buffers[MAX_FILES];  /* read-ahead (file_buffer.h
  * and 1 once the translated program has returned or stopped. */
 char amiga_last_log[160];
 volatile uint8_t amiga_guest_ended = 0;
+/* The quit seam (amiga/quit.gdb): the bytes the guest wrote to the console (INT 21h AH=09h). */
+volatile uint32_t amiga_console_bytes = 0;
 
 /* After X-Wing 00183a9 and fdd5436: the read-ahead's raw calls, each made inside an
  * I/O window. */
@@ -557,6 +559,7 @@ void plat_service(void)
 /* Shell start: the Shell's output; Workbench start: none. */
 void plat_console(const void *buffer, uint32_t length)
 {
+    amiga_console_bytes += length;
     amiga_io_begin();
     BPTR out = Output();
     if (out && length) {

@@ -51,3 +51,4 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | `--exe`: the good runs on another executable (make package's extracted image) |
 | `tools/package_release.py` | Ultima Underworld `tools/package_release.py` at be7b027 | this game's members (Td3, ReadMe, ReadMe.info), its original manifests, `--plant-original` |
 | `release/icons/drawer.info.b64`, `release/icons/readme.info.b64` | Ultima Underworld `release/icons/` at be7b027 | none |
+| `src/platform/amiga/amiga_platform.c` | Ultima Underworld `src/platform/amiga/amiga_platform.c` at be7b027 | `amiga_console_bytes`, the quit seam: the bytes `plat_console` wrote |

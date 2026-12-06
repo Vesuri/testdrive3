@@ -82,6 +82,7 @@ static const uint8_t default_palette[248 * 3] = {
 #define BDA_PAGE_SIZE 0x44c
 #define BDA_PAGE_OFF  0x44e
 #define BDA_CURSOR    0x450
+#define BDA_CURSOR_SHAPE 0x460
 #define BDA_PAGE      0x462
 #define BDA_ROWS      0x484
 #define BDA_CHAR_H    0x485
@@ -98,6 +99,9 @@ static void bda_mode(uint8_t mode, uint16_t columns, uint16_t page_size, uint16_
     wr8(BDA_PAGE, 0);
     wr8(BDA_ROWS, 24);
     wr16(BDA_CHAR_H, char_h);
+#if RT_VIDEO_CURSOR_READ
+    wr16(BDA_CURSOR_SHAPE, 0x0607);     /* the reference's mode set: lines 6-7 */
+#endif
 }
 
 #if RT_DEV_EGA
@@ -373,7 +377,7 @@ static void vram_all(void)
 #if RT_VIDEO_PLANAR
 /* The changed rows as rectangles of whole 32-pixel groups (the c2p's
  * unit), rows with equal columns merged; the marks are cleared. */
-static void present(void)
+static void present_rows(void)
 {
 #if RT_DEV_DAC
     if (dac_changed) {
@@ -438,7 +442,7 @@ static void present(void)
 /* The changed rows as rectangles of whole 32-pixel groups (the c2p's unit), rows with
  * equal columns merged; the marks are cleared. The whole frame while DS or SS is at it
  * (rt_vram_ds_on). */
-static void present(void)
+static void present_rows(void)
 {
     int32_t n = 0;
     palette();
@@ -504,7 +508,7 @@ static uint16_t changed_blocks(int r, uint16_t x0, uint16_t x1)
 /* The marked rows' blocks that changed since the last present, as
  * rectangles of runs of changed blocks (the c2p's unit), rows with the same
  * blocks merged; the marks are cleared. Outside mode 13h nothing is shown. */
-static void present(void)
+static void present_rows(void)
 {
     int32_t n = 0, first = 0;
 #if RT_POINTER_SPRITE
@@ -602,7 +606,7 @@ static void present(void)
  * whole words of plane bytes), rows with equal columns merged; the marks are cleared.
  * Mode 13h passes the view (guest memory itself) and the masked pointer's box as a patch
  * in guest order; mode 0Eh copies page 0's changed bytes into the frame's planes. */
-static void present(void)
+static void present_rows(void)
 {
     int32_t n = 0;
     int ega = EGA_MODE();
@@ -730,7 +734,7 @@ static uint16_t changed_groups(int r, uint16_t x0, uint16_t x1)
  * changed groups (the c2p's unit), rows with the same groups merged; the marks are
  * cleared. A present that changes no group leaves the blank due (a later publication may
  * still show in it). Outside mode 13h nothing is shown. */
-static void present(void)
+static void present_rows(void)
 {
 #if RT_DEV_DAC
     if (dac_changed) {
@@ -821,6 +825,25 @@ static void present(void)
 }
 #endif
 
+/* Rows a field-task present may have shown before a store it interrupted (refresh_present):
+ * marked again at the next present, whatever brings it; they never bring one themselves. */
+static uint16_t again_top = 200, again_bottom = 0;
+
+static void present(void)
+{
+    for (uint16_t r = again_top; r < again_bottom; ++r) {
+        rt_vram_rows[r].lo = 0;
+        rt_vram_rows[r].hi = 320;
+    }
+    if (again_top < again_bottom) {
+        rt_vram_top = rt_vram_top < again_top ? rt_vram_top : again_top;
+        rt_vram_bottom = rt_vram_bottom > again_bottom ? rt_vram_bottom : again_bottom;
+        again_top = 200;
+        again_bottom = 0;
+    }
+    present_rows();
+}
+
 #if RT_PALETTE_ROWS
 /* Before a palette change: the rows stored since the last frame, as a VGA shows them
  * before its DAC changes. A game that draws a new screen's picture and then loads its
@@ -910,8 +933,9 @@ static int unflipped(void)
 
 /* A present from rt_video_refresh. In the field task it may interrupt a generated store
  * between its mark and the store itself (rt_entry.s rt_vram_mark; a REP string's whole
- * span before its loop): the last mark's rows are marked again, for the next present to
- * show what the store wrote. At a poll point (rt_video_poll_refresh) no store is open. */
+ * span before its loop): the last mark's rows go again with the next present, to show
+ * what the store wrote; they do not make one due (a present every field would starve the
+ * guest). At a poll point (rt_video_poll_refresh) no store is open. */
 static uint8_t at_poll;
 
 #if RT_VRAM_WINDOW || RT_FRAME_UNFLIPPED_FIELDS
@@ -920,12 +944,8 @@ static void refresh_present(void)
     uint16_t top = rt_vram_flight_top, bottom = rt_vram_flight_bottom;
     present();
     if (!at_poll && top < bottom) {
-        for (uint16_t r = top; r < bottom; ++r) {
-            rt_vram_rows[r].lo = 0;
-            rt_vram_rows[r].hi = 320;
-        }
-        rt_vram_top = rt_vram_top < top ? rt_vram_top : top;
-        rt_vram_bottom = rt_vram_bottom > bottom ? rt_vram_bottom : bottom;
+        again_top = top;
+        again_bottom = bottom;
     }
     rt_vram_flight_top = 200;
     rt_vram_flight_bottom = 0;
@@ -1153,6 +1173,16 @@ void rt_int10(void)
         }
 #endif
         break;
+#if RT_VIDEO_CURSOR_READ
+    case 0x03:  /* cursor position (BH's page, 0450h) and shape (0460h) from the BIOS data
+                 * area: text output is not modelled and does not move it */
+        if (rt_r.bx >> 8 > 7) {
+            rt_unsupported("video BIOS cursor read of a page above 7", 0x10, 0, 0);
+        }
+        rt_r.dx = rd16(BDA_CURSOR + 2u * (rt_r.bx >> 8));
+        rt_r.cx = rd16(BDA_CURSOR_SHAPE);
+        break;
+#endif
 #if RT_VIDEO_CHAR_READ
     case 0x08:  /* character and attribute at the cursor: text memory is not
                  * modelled; the reference's text screen is blank there (0720h) */

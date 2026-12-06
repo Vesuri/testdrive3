@@ -37,6 +37,15 @@ steering bits with the stick left and right (TD3_JOY_OK), and its plant:
 - stick: an image built with TD3_PLANT_NO_STICK (port 2 unread, the axes centred): no
   TD3_JOY_OK.
 
+Then the quit (amiga/quit.gdb; --no-quit leaves it out): Esc and Y in the drive, Esc and Y at
+the select screen, then the exit's string (amiga_console_bytes), the runtime's TD3_EXIT
+00000000 as the last log line, the result 0 to DOS and the chipset's DMA and interrupt enables
+as at the takeover (TD3_QUIT_OK), and its
+plant:
+
+- answer: N at the select screen's prompt (amiga/quit_no.gdb): the game stays, so the
+  fixture's field bound ends the run with TD3_QUIT_FAIL.
+
 Plants are built in build/amiga-plant-NAME from amiga/Makefile (PLANT_CFLAGS). Each run is
 bounded by the emulated fields of the fixture's first phase and by the fs-uae CPU time limit
 the Makefile sets (ulimit -t). Exit 0 only when the good run passes and every plant is caught.
@@ -55,6 +64,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 FIXTURE = REPO / "amiga/smoke.gdb"
 JOYSTICK = REPO / "amiga/joystick.gdb"
+QUIT = REPO / "amiga/quit.gdb"
+TOKENS = {JOYSTICK: ("TD3_JOY_OK ",), QUIT: ("TD3_QUIT_OK ",)}
 PLANTS = {
     "missing": {"remove": "SCENE01.DAT"},
     "stop": {"cflags": "-DTD3_PLANT_STOP", "expect": "TD3_PLANT_STOP"},
@@ -63,6 +74,7 @@ PLANTS = {
     "palette": {"cflags": "-DTD3_PLANT_PALETTE", "expect": "TD3_DISPLAY_FAIL"},
     "rows": {"cflags": "-DTD3_PLANT_DROP_ROWS", "expect": "TD3_DISPLAY_FAIL"},
     "stick": {"cflags": "-DTD3_PLANT_NO_STICK", "fixture": JOYSTICK, "expect": "TD3_JOY_FAIL"},
+    "answer": {"fixture": REPO / "amiga/quit_no.gdb", "expect": "TD3_QUIT_FAIL"},
 }
 
 
@@ -172,7 +184,7 @@ def display(out: str) -> str:
 
 def lines(out: str) -> list[str]:
     return [l for l in out.splitlines()
-            if l.startswith(("TD3_SMOKE", "TD3_JOY", "TD3_PLANT", "TD3_DISPLAY", "Gate emulator"))]
+            if l.startswith(("TD3_SMOKE", "TD3_JOY", "TD3_PLANT", "TD3_DISPLAY", "TD3_QUIT", "Gate emulator"))]
 
 
 def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
@@ -193,6 +205,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows", help="the plants to run ('' none)")
     ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
+    ap.add_argument("--no-quit", action="store_true", help="leave out the quit run and its plant")
     ap.add_argument("--no-good", action="store_true", help="the plants only")
     ap.add_argument("--exe", type=Path, default=REPO / "amiga/out/Td3.exe",
                     help="the good runs' executable (make package: the image without symbols; "
@@ -201,7 +214,8 @@ def main() -> int:
     ok = True
     if not a.no_good:
         runs = [(FIXTURE, ("TD3_SMOKE_OK ", "TD3_DISPLAY_OK "))] + (
-            [(JOYSTICK, ("TD3_JOY_OK ",))] if not a.no_joystick else [])
+            [(JOYSTICK, TOKENS[JOYSTICK])] if not a.no_joystick else []) + (
+            [(QUIT, TOKENS[QUIT])] if not a.no_quit else [])
         for fixture, tokens in runs:
             out = smoke(REPO / "amiga/out/Td3.elf", a.exe.resolve(), fixture)
             for l in lines(out):
@@ -211,7 +225,8 @@ def main() -> int:
             if not passed:
                 print(out[-3000:])
             ok &= passed
-    plants = [p for p in a.plants.split(",") if p] + (["stick"] if not a.no_joystick else [])
+    plants = [p for p in a.plants.split(",") if p] + (["stick"] if not a.no_joystick else []) + (
+        ["answer"] if not a.no_quit else [])
     for name in plants:
         plant = PLANTS[name]
         elf, exe = REPO / "amiga/out/Td3.elf", REPO / "amiga/out/Td3.exe"
@@ -227,10 +242,11 @@ def main() -> int:
         for l in lines(out):
             print(f"plant {name}:", l)
         fixture = plant.get("fixture", FIXTURE)
-        tokens = ("TD3_JOY_OK",) if fixture == JOYSTICK else ("TD3_SMOKE_OK", "TD3_DISPLAY_OK")
+        tokens = (TOKENS[QUIT] if fixture.name == "quit_no.gdb" else
+                  TOKENS.get(fixture, ("TD3_SMOKE_OK", "TD3_DISPLAY_OK")))
         passed = all(any(l.startswith(t) for l in out.splitlines()) for t in tokens)
         named = plant.get("expect", "TD3_SMOKE_") in "\n".join(
-            l for l in out.splitlines() if l.startswith(("TD3_SMOKE_", "TD3_JOY", "TD3_DISPLAY_")))
+            l for l in out.splitlines() if l.startswith(("TD3_SMOKE_", "TD3_JOY", "TD3_DISPLAY_", "TD3_QUIT")))
         caught = not passed and named
         print(f"plant {name}:", "caught" if caught else "MISSED")
         ok &= caught

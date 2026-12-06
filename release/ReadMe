@@ -36,8 +36,9 @@ From a Shell:
 From Workbench, the program uses its own drawer as the game directory, but
 any message it prints is lost: run it from a Shell while testing.
 
-The game takes over the machine while it runs. Leaving the game and
-returning to the system is not tested yet in this build.
+The game takes over the machine while it runs. To leave it, press Esc while
+driving and answer Y to return to the main select screen, then press Esc
+there and answer Y again: the game ends and the Shell comes back.
 
 Controls
 --------

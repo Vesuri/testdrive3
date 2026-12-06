@@ -73,7 +73,7 @@
 #define RT_INT02_IRET 0
 #define RT_INT20_EXIT 0            /* the C run-time exits by AH=4Ch */
 #define RT_DOS_GET_DRIVE 1         /* AH=19h at start */
-#define RT_DOS_WRITE_STRING 0
+#define RT_DOS_WRITE_STRING 1      /* AH=09h: the exit's string before AH=4Ch (make quit) */
 #define RT_DOS_DISK_FREE 0
 #define RT_DOS_MAKE_DIR 0
 #define RT_DOS_GET_DIR 1           /* AH=47h at start */
@@ -106,6 +106,7 @@
 #define RT_PRESENT_PATCH 0
 #define RT_PALETTE_ROWS 1
 #define RT_VIDEO_CHAR_READ 0
+#define RT_VIDEO_CURSOR_READ 1     /* INT 10h AH=03h at 16D1B on the way out (make quit) */
 #define RT_VIDEO_ALT_SELECT 0
 #define RT_IRQ_COUNTED 1
 #define RT_DSP_OWED 0
