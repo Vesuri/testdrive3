@@ -26,6 +26,7 @@ help:
 	@echo 'make host           the host image for Unicorn 68020: build/host/td3.elf (the runtime, src/port/, the generated program)'
 	@echo 'make host-play      a free host run (no reference) through the bypass into the drive; HOST PLAY REACHED'
 	@echo 'make frame-cap      the frame cap on the host image: every driving pass 29 ticks or more, an uncapped control shorter; FRAME CAP PASS'
+	@echo 'make two-minutes    the copy-protection bypass on the host image: driving past 2:00 as the right answer does, a cleared flag ending at 2:00; TWO MINUTES PASS'
 	@echo 'make host-run       gate 4 (lockstep): the host image against the newest host reference to question, right and drive, then the plants'
 	@echo 'make amiga          the Amiga image amiga/out/Td3.exe (production: IRQ0 from a CIA timer, AGA 256 colours, silent)'
 	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), the joystick (TD3_JOY_OK), the quit to the Shell (TD3_QUIT_OK), then the plants'
@@ -181,6 +182,15 @@ frame-cap: host
 	@$(ENV) ulimit -t 3000; nice -n 10 python3 tools/frame_cap.py --keys '$(HOST_PLAY_KEYS)' && \
 	if nice -n 10 python3 tools/frame_cap.py --keys '$(HOST_PLAY_KEYS)' --plant > tmp/work/frame-cap-plant.log; \
 	then echo 'frame cap plant: not caught'; exit 1; else echo 'frame cap plant: caught'; fi
+
+# The copy-protection bypass past two race-clock minutes (tools/two_minutes.py): the host image
+# through the bypass, the car moved and braked, to the 900th driving pass with the clock at the
+# original's 2:53.4; then the plant (DS:0088 cleared as a wrong answer leaves it) must end the
+# drive where the original's wrong answer does (pass 630). Both at once, bounded by CPU time.
+two-minutes: host
+	@$(ENV) ulimit -t 1800; nice -n 10 python3 tools/two_minutes.py --plant > tmp/work/two-minutes-plant.log & \
+	plant=$$!; nice -n 10 python3 tools/two_minutes.py; good=$$?; wait $$plant; caught=$$?; \
+	grep -v '^log:' tmp/work/two-minutes-plant.log; test $$good -eq 0 && test $$caught -eq 0
 
 # Host lockstep (tests/host_run.py) against the newest host reference (python3 tools/ref_loop.py
 # --host) with the IRQ footprint monitor (tests/irq_monitor.py): each milestone from the start,

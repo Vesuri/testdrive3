@@ -233,6 +233,10 @@ transfers and far transfers whose segment field is a relocated word:
   step (MEASURED, static and the executed bitmap). The names steering target and steering
   angle are INFERRED. This is the only per-tick term found: a step of (ticks + 17) grows only
   from 22 at 5 ticks to 46 at 29, so it compensates a slow pass only in part (DERIVED).
+- The race clock starts only when the car first moves: parked in P from the drive's start it
+  stays at 0:00.0 for 1,700 passes with either answer, so a parked wrong-answer drive never
+  reaches the two-minute end; once started it runs while the car stands braked (MEASURED,
+  fixed 25,000 cycles).
 - The race clock advances exactly one count a pass: 0EA0:00D2 increments DGROUP:B6BC, and at
   5 it clears it and increments the seconds (DGROUP:B6BF), at 60 the minutes (DGROUP:B6C0),
   which stop at 59; DGROUP:9441 nonzero holds the clock (MEASURED, static; snapshots on six
@@ -330,8 +334,8 @@ segment:offset form where it helps (MEASURED unless marked).
   | 00182 | write 1 | right answer |
   | 055B4 | write 0 | leaving the course selection (01EE:3636) with a different course in DS:0AFE (it calls 01EE:2736 first): the question is asked again for the new course |
   | 03DA9 | read | the question routine returns at once when set |
-  | 07BBD | read | in the driving loop, before the 5-tick wait: unset and DS:B6C0 = 2 (two race-clock minutes, 5.8 times faster than real time at the cap) ends the drive (message 1Fh through 0:1774, DS:008A = 3) |
-  | 0027B | read | four 1Bh-byte records at DS:E7BC get 5 when set and 1 when not: lives (INFERRED from the right-answer run's "This is your last life...") |
+  | 07BBD | read | in the driving loop, before the 5-tick wait: unset and DS:B6C0 = 2 (two race-clock minutes, 5.8 times faster than real time at the cap) ends the drive (message 1Fh through 0:1774, DS:008A = 3). MEASURED (fixed 25,000 cycles, three taps of A, six of the accelerator, then the brake on pass counts): a wrong answer's drive ends after pass 630, its last loop head at 1:59.4; the right answer's goes on, 2:53.4 at pass 900 |
+  | 0027B | read | four 1Bh-byte records at DS:E7BC get 5 when set and 1 when not (MEASURED in the drive: 5 after the right answer, 1 after a wrong one): lives (INFERRED from the right-answer run's "This is your last life...") |
   | 00621, 00673 | read | after a drive: when set (and DS:0B06 ≠ DS:0B07) the state's music through 01EE:1D22; when unset, the 24-bit total at DS:09D6/09D8 is cleared, so nothing carries over (INFERRED) |
   | 00206 | read | leaving the main select screen to drive: unset goes to state 2 (the question), set to state 5 (the drive) (MEASURED: on the second drive of a route it is read again and the question routine does not run) |
   | 00758, 00799 | read | after a drive: set goes on to the next leg (DS:09C1 counts legs against DS:0B04) or starts again at leg 1; unset returns to the main select screen (state 4) (INFERRED) |

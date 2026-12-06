@@ -70,8 +70,9 @@ pass condition (a probe at a named state). Only then is the port completed or op
 
 - The playable pre-alpha (design "Early release"): once driving works and its scenes match the
   reference, before whole-game lockstep.
-- Whole-game lockstep and the copy-protection bypass validated against the reference's
-  right-answer run (design "Copy protection").
+- The copy-protection bypass validated against the original's two-minute limit (design "Copy
+  protection", `make two-minutes`: passed); whole-game lockstep against the reference's
+  right-answer run.
 - The frame cap at 5 passes a second, then the separation of simulation and rendering (design
   "Frame rate").
 - Speed work with a deterministic cost meter, then the WHDLoad release.

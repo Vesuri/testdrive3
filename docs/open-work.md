@@ -7,27 +7,7 @@ on the shared reference DOSBox-X (`make dos-install`, `tools/dosref_run.py`) and
 window (`make dos-play`) ([source inventory](source-inventory.md)). The owner decisions are in
 [design](design.md).
 
-1. Copy protection: the evidence for the bypass (a code wheel; a wrong answer allows two
-   minutes of driving; the owner's decision is a complete bypass, design "Copy
-   protection"). Traced so far (source inventory, "Copy protection"): the question, the
-   comparison, the flag DS:0088 and its 12 direct accesses, and the read watch on four routes
-   (no indirect reads, no checksum, including a car change and the course selection), and
-   `make read-watch` checks it on the third car and the play-disk drive selection.
-   Still open: confirm the INFERRED names (lives, totals, legs, opponent) by trace; run the
-   read watch on a route through a finished leg and course (it needs a route that steers
-   along the road: keys chosen pass by pass from snapshots of repeated deterministic runs). The reference route answers right
-   (`tools/code_wheel.py` derives the answer each run). The bypass is in the port as two
-   `annotations/hle.csv` rows (services in `src/port/port_entry.i`, on while
-   `port_copy_bypass` is 1): the question's far call at 00176 skipped with its right-answer
-   return (AX = 0, so the game's own code sets DS:0088 at 00182), and the clear at 055B4
-   skipped; `make host-play` reaches the drive through it without the question. DS:0088 is
-   not set from start-up: the game's own store at 00182 sets it where the reference's
-   right-answer run does, so a reader before it (0027B, if it runs first) sees what it sees
-   on that run, which is the acceptance.
-   Acceptance for the bypass, in the port: no question shown, and the port matches the
-   reference's right-answer run, including drives past two race-clock minutes and a whole
-   course.
-2. P5, the vertical slice on the A1200 model, has passed gate 5 (`docs/phases.md`). P4 has
+1. P5, the vertical slice on the A1200 model, has passed gate 5 (`docs/phases.md`). P4 has
    passed: `make m68k-diff` (the lowering) and `make host-run` (`tests/host_run.py`, host
    lockstep from Ultima Underworld: the host image with `port_copy_bypass` 0 against the
    newest host reference of `tools/ref_loop.py --host`, its services, hardware interrupts at
@@ -107,6 +87,6 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    is to the reference's OPL is the shared re-hoster's own check (AmigaXDev), not yet heard
    against the reference by the owner. Next, after P5 (`docs/phases.md`): whole-game
    lockstep with the bypass validated against the right-answer run, then the speed work.
-3. After the port is done: separate the simulation from the rendering (design "Frame
+2. After the port is done: separate the simulation from the rendering (design "Frame
    rate"): a fixed-rate simulation step, rendering as fast as the machine allows,
    interpolated between world steps. Planned with its validation once the port plays.

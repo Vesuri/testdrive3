@@ -35,4 +35,4 @@ TD3.EXE,0x1c66a,car_index,data,MEASURED,"DS:0AFA, 0 the CERV, 2 the Pininfarina 
 TD3.EXE,0x24c81,key_code,data,MEASURED,"DS:9111, the INT 9 handler's translated key"
 TD3.EXE,0x27608,view_patch_table,data,MEASURED,"DS:BA98, 24 code offsets the patcher writes"
 TD3.EXE,0x27868,gfx_mode_index,data,MEASURED,"DS:BCF8, 2 x the video mode: 26h in every snapshot after the mode set"
-TD3.EXE,0x2a32c,lives_records,data,INFERRED,"DS:E7BC + 1Bh k: 5 with the flag set, 0 before (MEASURED values; the name INFERRED)"
+TD3.EXE,0x2a32c,lives_records,data,INFERRED,"DS:E7BC + 1Bh k: 0 before the question, 5 after the right answer, 1 after a wrong one (MEASURED values; the name INFERRED)"
