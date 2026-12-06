@@ -152,7 +152,9 @@
 /* -- options added since the runtime's a331ea7 (AmigaXDev de4cd66), from this game's
  * profile: the services and ports MEASURED on the reference (the service log and the port
  * aggregates; source inventory "Devices and services"); a 0 stops on the call or access -- */
-#define RT_ASYNC_HANDLER_TABLE 1   /* the translator's async_handler_table (port/ options) */
+#define RT_ASYNC_HANDLER_TABLE 0   /* the translator's async_handler_table is lineage_b only (the IR emitter
+                                    * names no irq0_async_handler): the game's one INT 08h handler
+                                    * (annotations/irq-handlers.csv), the one the footprint proof covers */
 #define RT_BENCH 1
 #define RT_DAC_CHANGES 1
 #define RT_DAC_READS 0             /* the game never reads 3C7h/3C9h */
@@ -179,7 +181,7 @@
 #define RT_IRQ_POST_RAISES 1
 #define RT_KEY_IDLE 0              /* no key wait: RT_KEY_READS is 0 */
 #define RT_MOUSE_SCALE 0           /* no mouse */
-#define RT_SMC_WINDOW 1            /* the translator's smc_window (port/ options) */
+#define RT_SMC_WINDOW 0            /* the translator's smc_window is lineage_b only (no smc_seg_lo) */
 #define RT_VRAM_WINDOW 0           /* the drawn-frame model (RT_FRAME_DRAWN) */
 
 /* -- tuning (not yet measured: set with the host bench) -- */

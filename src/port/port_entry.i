@@ -21,8 +21,6 @@ FM_EFFECT_FIXES	macro
 	endm
 RT_BENCH	macro
 	endm
-RT_SMC_WINDOW	macro
-	endm
 
 ; The private guest stack of interrupt handlers (port_config.h RT_IRQ_SS, RT_IRQ_SP): the
 ; monochrome window, unmapped in the game's colour modes.
@@ -31,10 +29,32 @@ IRQ_SS	equ	$b000
 IRQ_SP	equ	$8000
 	endm
 
-; High-level entries: none.
+; High-level entries (annotations/hle.csv): the copy protection bypass (docs/design.md
+; "Copy protection"). Each returns NE to skip its guest range and EQ to run it as in the
+; original: port_copy_bypass, 1 unless a harness clears it (host lockstep runs the original
+; question against the reference). d7 is scratch at a hook.
 PORT_HLE_XDEF	macro
+	xdef	rt_hle_code_wheel
+	xdef	rt_hle_keep_right
+	xdef	port_copy_bypass
 	endm
 PORT_HLE_XREF	macro
 	endm
 PORT_HLE_CODE	macro
+; The code-wheel question's far call skipped, with its right-answer return: AX = 0.
+rt_hle_code_wheel:
+	tst.b	port_copy_bypass
+	beq.s	.run
+	clr.w	d0
+	moveq	#1,d7
+.run:	rts
+; The right-answer flag's clear skipped.
+rt_hle_keep_right:
+	tst.b	port_copy_bypass
+	rts
+	section	.data,data
+port_copy_bypass:
+	dc.b	1
+	even
+	section	.text,code
 	endm

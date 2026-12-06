@@ -16,3 +16,10 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `tests/x86_sabotage.py` | Ultima Underworld `tests/x86_sabotage.py` at be7b027 | the binding's path; the worker count from `$AMIGA_JOBS`; the six 80186 plants checked as rejected by the decoder under the 8086 option instead of run |
 | `tests/dosbox_retf.py` | Ultima Underworld `tests/dosbox_retf.py` at be7b027 | this project's debug tree (`TD3_DOSBOX_X_DEBUG_SRC`); the process stopped through `fsuae_kill_recorded` with a recorded PID |
 | `tools/build_dosbox_x_debug.sh` | Ultima Underworld `tools/build_dosbox_x_debug.sh` at be7b027 | the base commit from `manifest/dosbox-x.tsv`; a local clone or a fetch instead of a worktree; nice 10 and `$AMIGA_JOBS` |
+| `tests/m68k_diff.py` | Ultima Underworld `tests/m68k_diff.py` at be7b027 | the binding imported from `tools/uc.py`; the sync symbol `TD3_SYNC`; the EMS variants and the recheck removed (no EMS); `rt_vdrv_return` (a frame call's publication) returns, and a hook row's service answers EQ (the copy protection bypass off: the original runs) |
+| `tests/m68k_blocks.py` | Ultima Underworld `tests/m68k_blocks.py` at be7b027 | the binding imported from `tools/uc.py` |
+| `tests/m68k_assembly.py` | Ultima Underworld `tests/m68k_assembly.py` at be7b027 | none |
+| `tests/cross_flags_cases.py` | Ultima Underworld `tests/cross_flags_cases.py` at be7b027 | none |
+| `tests/m68k_sabotage.py` | Ultima Underworld `tests/m68k_sabotage.py` at be7b027 | the worker count from `$AMIGA_JOBS`; the four EMS plants deferred when the port option is off and the program holds no EMS check, the five 80186 ones when the decoder rejects their opcode under the 8086 option; a text plant matching no line deferred as untargeted; an uncaught program plant rerun on every block it changes at four states, deferred as equivalent only when none mismatches |
+| `src/platform/host/host.s` | Ultima Underworld `src/platform/host/host.s` at be7b027 | one stub for each function of this runtime's `platform.h` |
+| `src/platform/host/host.c` | Ultima Underworld `src/platform/host/host.c` at be7b027 | no pointer sprites; the empty-program log `TD3_EMPTY` |
