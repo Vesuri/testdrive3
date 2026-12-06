@@ -78,9 +78,8 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    (`RT_DOS_WRITE_STRING`), INT 10h AH=03h (`RT_VIDEO_CURSOR_READ`), the C run-time's exit
    procedure at 1A9E6 (the sweep's row for the `lcall [di]` at 1936F), AH=4Ch with code 0,
    the program's result 0 to DOS and the chipset's DMA and interrupt enables as at the
-   takeover; an answer of N is caught on its field bound. Next: the memory minimum for the
-   ReadMe (owner, design "Memory": measured about 1.9 MB beside the Chip screens), and gate
-   5's exit. The platform's display queue withdraws the queued frame at each present
+   takeover; an answer of N is caught on its field bound. The ReadMe states 2 MB of Fast RAM (owner,
+   design "Memory"). Next: gate 5's exit. The platform's display queue withdraws the queued frame at each present
    (`DisplayQueue::begin`), so presents that come every field and take about a field would
    never show one and starve the guest (MEASURED once, with the shared runtime at f1dcfa5);
    a smoke check of the frames shown per field would catch it.

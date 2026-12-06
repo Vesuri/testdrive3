@@ -13,8 +13,8 @@ Requirements
 - A 68020 or better. Speed is not measured on real machines yet; a 68030 at
   50 MHz is estimated to run at about half speed, so a 68040 or 68060 is
   recommended.
-- Fast RAM: the program, its data and the game's DOS memory take about
-  1.9 MB, besides the screens in Chip RAM.
+- 2 MB of Fast RAM free, besides Chip RAM for the screens: the program, its
+  data and the game's DOS memory take about 1.9 MB of it.
 - About 1 MB of disk space for the game's files.
 
 Installation
