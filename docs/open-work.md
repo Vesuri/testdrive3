@@ -89,9 +89,11 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    bit 3 for the whole vertical blank, 231 fields for a fade-out, now 19 on a1200-030
    (scratch fixture; the reference's fade not yet timed). Open: the joystick run read left
    00 with JOY1DAT FF00h held for 100 fields in 1 of 5 runs (4 reruns pass; the earlier right
-   00 in 2 of 6 likely the same fault, its cause unknown). The shake (0E0A:0EA0: CRTC starts
-   F0h, 50h, 50h, 0 from 1749:000D, nonzero on every longer reference drive) stops the
-   runtime in chained mode 13h until the sync of AmigaXDev c60d675.
+   00 in 2 of 6 likely the same fault, its cause unknown). The collision shake (0E0A:0EA0:
+   CRTC starts F0h, 50h, 50h, 0 from 1749:000D, nonzero on every longer reference drive) is
+   shown from VGA memory at start x 4 (shared runtime at AmigaXDev 2866778); on a1200-030 the
+   reference route's Up taps reach it without a stop (scratch fixture), its pixels under the
+   offset not yet compared on the Amiga.
    Gate 5 passed on 2026-12-06: `make smoke` on `a1200-030` builds the image from generated code,
    reaches the drive (TD3_SMOKE_OK at the 30th visit of T_0794A), shows the guest's frame on
    the AGA screen pixel for pixel (TD3_DISPLAY_OK), checks the CIA rate and the asynchronous

@@ -92,7 +92,9 @@
 #define RT_DEV_GAMEPORT 1
 #define RT_GAMEPORT_TICKED 1       /* counted with IF set, a tick drops the sample (make joy) */
 /* The frame: the copy of the conventional-memory frame to A000h publishes it (VRAM_MODULES
- * and the annotated frame call); the CRTC start is written 0 only, outside the frames. */
+ * and the annotated frame call). The CRTC start (1749:000D, start = x/4 + y*80) is 0 but in
+ * the collision shake (0E0A:0EA0: F0h, 50h, 50h, 0; nonzero on every longer reference drive,
+ * MEASURED, ports.csv), shown at the next present (vga.c). */
 #define RT_FRAME_MOUSE_POLL 0
 #define RT_FRAME_CRTC_START 0
 #define RT_FRAME_UNFLIPPED_FIELDS 50   /* TUNING, not yet measured */
