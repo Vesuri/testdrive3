@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch dos-probe port-check vendor-check indirect-sweep gen check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch dos-probe port-check vendor-check indirect-sweep gen static-map-check surface-check check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -19,6 +19,8 @@ help:
 	@echo 'make read-watch     the copy-protection flag reads on the third-car and play-disk routes'
 	@echo 'make indirect-sweep the indirect sites, their table and traced targets against annotations/indirect.csv'
 	@echo 'make gen            generate build/gen from the image and annotations: the IRQ0 proof, the audit, the coverage'
+	@echo 'make static-map-check static and live evidence agree: coverage, indirect sites, code writes, the frozen sync set'
+	@echo 'make surface-check  the external surface (docs/external-surface.md) against the trace corpus'
 	@echo 'make port-check     src/port/ against the reference at the entry, the runtime built on the host against it'
 	@echo 'make dos-probe      DOS and BIOS answers at the launch (AH=1Bh, 36h, AX=1009h) on the reference, by a probe of our own'
 	@echo 'make dos-play       play the configured game in a DOSBox-X window (fresh copy; CYCLES=fixed 1800)'
@@ -80,6 +82,12 @@ indirect-sweep:
 gen: vendor-check
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
 	@$(ENV) ulimit -t 1800 && nice -n 10 python3 -m translator.gen
+
+static-map-check: gen
+	@$(ENV) nice -n 10 python3 tools/static_map_check.py --plant
+
+surface-check:
+	@$(ENV) nice -n 10 python3 tools/surface_check.py --plant
 
 dos-probe:
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }

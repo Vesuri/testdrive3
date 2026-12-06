@@ -1,0 +1,38 @@
+module,offset,name,kind,evidence,note
+TD3.EXE,0x00206,main_select_flag_read,code,MEASURED,the main select screen leaving for a drive reads the copy-protection flag (read watch sel1/sel2)
+TD3.EXE,0x00f78,key_routine,code,MEASURED,"takes 14h (Ctrl-J) joystick on, 15h (Ctrl-K) off"
+TD3.EXE,0x01b6c,joystick_calibrate,code,MEASURED,"""Move joystick all over"""
+TD3.EXE,0x01de4,drive_input,code,MEASURED,reads the stick once a pass while DS:0092 is set
+TD3.EXE,0x03da9,question_flag_read,code,MEASURED,"the code-wheel question reads the flag, once a run (make read-watch)"
+TD3.EXE,0x055b4,protection_flag_clear,code,DERIVED,"the clear of DS:0088 the bypass removes (design ""Copy protection"")"
+TD3.EXE,0x07bbd,drive_loop_flag_read,code,MEASURED,the driving loop reads the flag every pass
+TD3.EXE,0x0bcdd,ring_clear,code,MEASURED,"0AAD:120D, clears the 4 KiB record ring in code segment 0AAD"
+TD3.EXE,0x0bf87,ring_read,code,INFERRED,"0AAD:14B7, reads the records back (a replay; not reached on the routes)"
+TD3.EXE,0x0c012,ring_record,code,MEASURED,"0AAD:1542, writes records to the ring"
+TD3.EXE,0x0c7b2,gameport_read,code,MEASURED,"0C15:0662, one-shot then counts the axis reads"
+TD3.EXE,0x0c826,joystick_read,code,MEASURED,"0C15:06D6, clamps each axis, returns the buttons"
+TD3.EXE,0x0c850,pit_seed_mix,code,MEASURED,reads PIT 40h and 42h unlatched into its argument
+TD3.EXE,0x0cfe6,irq1_handler,code,MEASURED,"0C15:0E96, the keyboard handler (irq-handlers.csv)"
+TD3.EXE,0x0d236,irq0_handler,code,MEASURED,"0C15:10E6 at 145.65 Hz, chains the BIOS every 8th tick (irq-handlers.csv)"
+TD3.EXE,0x0d703,frame_copy,code,MEASURED,"rep movsw of the frame buffer to VRAM, row by row"
+TD3.EXE,0x120a4,view_patcher,code,MEASURED,"0E0A:4004, patches 24 immediates from the table DS:BA98 (self-modifying.csv)"
+TD3.EXE,0x16d31,tick_delay,code,MEASURED,polls INT 1Ah until a number of BIOS ticks passes
+TD3.EXE,0x18d90,gfx_set_mode,code,DERIVED,"18D9:0000, mode 0-14h through the table cs:0260; stores 2 x the mode to DS:BCF8"
+TD3.EXE,0x1914c,mz_entry,code,MEASURED,the unpacked entry 1913:001C (make entry)
+TD3.EXE,0x192d6,crt_exit,code,DERIVED,"1913:01A6, the C run-time terminator (noreturn.csv)"
+TD3.EXE,0x1adea,sound_tick,code,MEASURED,"1AA1:03DA, the sound driver tick called by the IRQ0 handler"
+TD3.EXE,0x1b1f3,sound_hook_c8ba,code,MEASURED,"1AA1:07E3, device hook DS:C8BA with the Ad Lib"
+TD3.EXE,0x1b298,sound_hook_c8c2,code,MEASURED,"1AA1:0888, device hook DS:C8C2"
+TD3.EXE,0x1b2d5,sound_hook_c8bc,code,MEASURED,"1AA1:08C5, device hook DS:C8BC"
+TD3.EXE,0x1b3b5,sound_hook_c8be,code,MEASURED,"1AA1:09A5, device hook DS:C8BE"
+TD3.EXE,0x1b730,sound_tick_hook,code,MEASURED,"1AA1:0D20, call [0C8C6h] in the tick"
+TD3.EXE,0x1b869,sound_command_loop,code,MEASURED,"1AA1:0E59, the channels' script commands, call [0C8C4h]"
+TD3.EXE,0x1bbf8,protection_ok,data,MEASURED,"DS:0088, 1 after a right answer (12 direct accesses)"
+TD3.EXE,0x1bbf9,protection_ask_again,data,MEASURED,"DS:0089, the wheel asked again (read at 04046)"
+TD3.EXE,0x1bc02,joystick_on,data,MEASURED,DS:0092
+TD3.EXE,0x1bc10,irq0_ticks,data,MEASURED,"DS:00A0, counted by the IRQ0 handler"
+TD3.EXE,0x1c66a,car_index,data,MEASURED,"DS:0AFA, 0 the CERV, 2 the Pininfarina Mythos"
+TD3.EXE,0x24c81,key_code,data,MEASURED,"DS:9111, the INT 9 handler's translated key"
+TD3.EXE,0x27608,view_patch_table,data,MEASURED,"DS:BA98, 24 code offsets the patcher writes"
+TD3.EXE,0x27868,gfx_mode_index,data,MEASURED,"DS:BCF8, 2 x the video mode: 26h in every snapshot after the mode set"
+TD3.EXE,0x2a32c,lives_records,data,INFERRED,"DS:E7BC + 1Bh k: 5 with the flag set, 0 before (MEASURED values; the name INFERRED)"
