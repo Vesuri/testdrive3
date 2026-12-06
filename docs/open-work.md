@@ -21,30 +21,29 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    Acceptance for the bypass, in the port: no question shown, and the port matches the
    reference's right-answer run, including drives past two race-clock minutes and a whole
    course.
-2. P3, x86 semantics differential-tested: the gate 3 exit in `docs/phases.md`. P2 has passed:
-   the image model `tools/td3_model.py`, `port/` and `annotations/` map the program;
-   `make gen` translates every one of the 26,041 executed instruction starts (the audit at
-   `tests/audit.csv`, the IRQ0 footprint proof with the sound driver's bounds, hooks and
-   dead store); `make static-map-check` holds the coverage, the indirect sites
-   (`make indirect-sweep`), the code writes of every trace by kind and writer, and the sync
-   set frozen in `manifest/sync-set.tsv` (1,170 poll points, 8 hold sites: a change
-   re-records every long reference); `make surface-check` the external surface
-   (`docs/external-surface.md`); names in `disasm/symbols.csv`. `src/port/` is measured on the
-   reference (`make port-check`, `make dos-probe`), and the runtime's own EXEC unpacks TD3.EXE
-   byte for byte (`RT_EXEC_EXEPACK`).
-   Next: the differential of the shared translator's IR semantics against Unicorn on this
-   game's forms, the synthetic space and boundary corpora and straight-line blocks of game
-   code, flags compared where defined, with the reference's undefined-flag profile, and its
-   sabotage plants (Ultima Underworld's `tests/x86_diff.py`, adapted at a pinned commit with
-   the binding `tools/uc.py`).
-   For P4: the host IRQ0 monitor must carry a rule for each runtime row the proof relies on:
+2. P4, the 68020 back end on a host 68k core: the gate 4 exit in `docs/phases.md`. P3 has
+   passed: `make x86-diff` runs `tests/x86_diff.py` (from Ultima Underworld) over the game's
+   732 instruction forms, the synthetic space and boundary corpora and blocks of game code in
+   $AMIGA_JOBS shards, about 145,000 cases with no mismatch; Unicorn's RETF without the 16-bit
+   SP wrap is settled by the unpatched heavy-debug DOSBox-X single step (`make dos-oracle`,
+   `tests/dosbox_retf.py`); its sabotage plants are each caught, and the six on 80186 forms are
+   checked as rejected by the decoder under the 8086 option instead. P2 is mapped and checked
+   by `make gen`, `make static-map-check` and `make surface-check`; the sync set is frozen in
+   `manifest/sync-set.tsv`.
+   Next: the 68020 lowering against the IR on Unicorn 68020 (`tests/m68k_diff.py`, the
+   instruction corpora, and `tests/m68k_blocks.py`, the generated program's blocks, from
+   Ultima Underworld; the forms corpus has passed, 4,980 cases), with their sabotage plants;
+   then the host build (the runtime, `src/port/` and the generated program for Unicorn
+   68020, a host platform) and host references recorded with interrupts only at the poll
+   points (`DOSREF_POLLS`), in lockstep to the first milestones (question, right, drive).
+   The host IRQ0 monitor must carry a rule for each runtime row the proof relies on:
    the dead store's span (a read of DS:CADD-CAE2 bytes the store at 1B8B5 last wrote fails),
    the bounds of `irq-bounds.csv` at handler entry and return, the load bounds of
    `irq-load-bounds.csv` (the script command word at 1B896 in 1..12, command 11's operand at
    1B9CB in 0Ch..52h) at every execution, and the SI entry bounds of `irq-entry-bounds.csv`
    (1B33E even 00h-14h, 1B1C1 00h-15h, owner 2026-12-06) at every entry, the walk that
    measured them covering only the songs these routes played.
-   Acceptance: gate 3.
+   Acceptance: gate 4.
 3. After the port is done: separate the simulation from the rendering (design "Frame
    rate"): a fixed-rate simulation step, rendering as fast as the machine allows,
    interpolated between world steps. Planned with its validation once the port plays.

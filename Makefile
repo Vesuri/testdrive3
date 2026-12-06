@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch dos-probe port-check vendor-check indirect-sweep gen static-map-check surface-check check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch dos-probe port-check vendor-check indirect-sweep gen static-map-check surface-check x86-diff dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -21,6 +21,8 @@ help:
 	@echo 'make gen            generate build/gen from the image and annotations: the IRQ0 proof, the audit, the coverage'
 	@echo 'make static-map-check static and live evidence agree: coverage, indirect sites, code writes, the frozen sync set'
 	@echo 'make surface-check  the external surface (docs/external-surface.md) against the trace corpus'
+	@echo 'make dos-oracle     build the unpatched heavy-debug DOSBox-X, the single-step tie-breaker of make x86-diff'
+	@echo 'make x86-diff       gate 3: the IR semantics against Unicorn on the game forms and the synthetic corpora, then the sabotage plants'
 	@echo 'make port-check     src/port/ against the reference at the entry, the runtime built on the host against it'
 	@echo 'make dos-probe      DOS and BIOS answers at the launch (AH=1Bh, 36h, AX=1009h) on the reference, by a probe of our own'
 	@echo 'make dos-play       play the configured game in a DOSBox-X window (fresh copy; CYCLES=fixed 1800)'
@@ -88,6 +90,12 @@ static-map-check: gen
 
 surface-check:
 	@$(ENV) nice -n 10 python3 tools/surface_check.py --plant
+
+dos-oracle:
+	@tools/build_dosbox_x_debug.sh
+
+x86-diff:
+	@$(ENV) python3 tests/x86_gate.py
 
 dos-probe:
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
