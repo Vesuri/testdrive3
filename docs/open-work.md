@@ -28,8 +28,12 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    interrupts, no drivers, no EMS; load segment 105Bh; vectors 00h, 08h, 09h and 24h; the BIOS
    INT 08h at FFEA5h) and the first annotations (`modules.csv`, `entries.csv`,
    `irq-handlers.csv`, `indirect.csv` for the IRQ0 handler's BIOS chain, `irq-ports.csv`) are
-   in. `python3 -m translator.gen` descends the whole program (the C run-time exit's indirect
-   call at 1920D stops flow, its target 192D6 in `noreturn.csv`) and passes the IRQ0
+   in. `make gen` (`python3 -m translator.gen`) passes: it descends the whole program (the C run-time exit's indirect
+   call at 1920D stops flow, its target 192D6 in `noreturn.csv`), every one of the 26,041 executed
+   instruction starts translated (`make indirect-sweep`: the 16 graphics-library per-mode tables and 2
+   C switches derived, the set-mode routine's and the key dispatch's tables by hand; the packed file's
+   EXEPACK prologue, which the runtime's EXEC replaces, left out by the model), the audit at
+   `tests/audit.csv` (9 dispatcher exits, 38 guards, the flag events of two whole-FLAGS readers), and the IRQ0
    footprint proof of the sound driver's tick (1AA1:03DA, called by the handler). Its
    hooks and dispatches are followed (`irq-hooks.csv`: the two tick hooks, the five Ad Lib
    device hooks at 9 sites, the constant hook 0C8C8h, the event and command tables with all
@@ -49,7 +53,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    PSP matches too, with `RT_PSP_HANDLER_SEG` (INT 23h/24h at COMMAND.COM's 0701h, not the
    parent LOADFIX's 0814h), and it sets `RT_PIT_UNLATCHED` (the seed mix at 0C850 reads 40h
    and 42h without a latch; the platform answers channel 2's frozen 0529h).
-   Next: generation's next stops, past the proof: the audit (no `tests/audit.csv` yet: 1 AF store, 2 PF stores, 30 dispatcher exits, 1 full-flag materialization, 17 stop_unknown sites) and the coverage, 765 executed instructions unclassified. The host IRQ0 monitor, with the
+   Next: the rest of gate 2 (the static map check, the code writes' per-path checks, `disasm/symbols.csv` and `docs/external-surface.md`, the sync set frozen). The host IRQ0 monitor, with the
    host build, must carry a rule for each runtime row the proof relies on: the dead store's
    span (a read of DS:CADD-CAE2 bytes the store at 1B8B5 last wrote fails), the bounds of
    `irq-bounds.csv` at handler entry and return, and the load bounds of

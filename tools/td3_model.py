@@ -7,6 +7,13 @@ never the packed file. No overlays, no loaded drivers. The root's code segments 
 paragraphs the static descent of `make inspect` (tools/inspect_disks.py, Census) reaches
 from the real entry through relocated far transfers; the code ends where DGROUP (1BB7h)
 begins. Image offsets are at load segment 0, the original's own numbering.
+
+The executed starts (`executed`) leave out the packed file's own entry, the EXEPACK stub's
+prologue at the MZ CS:IP (1D81:0010, image 1D820-1D841): it runs on the packed file's
+bytes, which the unpacked image does not hold there, copies the stub up and returns far
+to the copy (traced as its own code, module -). The runtime's EXEC (`RT_EXEC_EXEPACK`)
+does the unpacking instead, checked byte for byte by tools/exepack_check.py. The span is
+decoded from the packed file to its first RETF, not listed by hand.
 """
 
 from __future__ import annotations
@@ -118,11 +125,30 @@ def runs(patterns: str = '') -> list[Path]:
                   if (p / 'trace/summary.txt').exists())
 
 
+@functools.lru_cache(maxsize=4)
+def packed_prologue(path: Path = REF / ROOT) -> frozenset[int]:
+    """The instruction starts of the packed file's entry up to its first RETF, at image
+    offsets (the stub's prologue, run in place before it moves itself)."""
+    import capstone
+    raw = Path(path).read_bytes()
+    words = memoryview(raw[:28]).cast('H')
+    header, ip, cs = words[4] * 16, words[10], words[11]
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_16)
+    out = set()
+    for i in md.disasm(raw[header + cs * 16 + ip:header + cs * 16 + ip + 0x100], cs * 16 + ip):
+        out.add(i.address)
+        if i.mnemonic == 'retf':
+            return frozenset(out)
+    raise ValueError(f'{path}: no RETF in the packed entry\'s first 256 bytes')
+
+
 def executed(traces: list[Path]) -> dict[str, set[int]]:
     out: dict[str, set[int]] = {}
     for t in traces:
         for f in t.glob('executed-*.bin'):
             out.setdefault(f.name[9:-4], set()).update(i for i, b in enumerate(f.read_bytes()) if b)
+    if ROOT in out:
+        out[ROOT] -= packed_prologue()
     return out
 
 
