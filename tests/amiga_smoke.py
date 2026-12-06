@@ -7,14 +7,28 @@ The good run: amiga/out/Td3.elf through amiga/debug.sh with amiga/smoke.gdb (eac
 own emulator directory and debugger port, tools/gate_launch.py; headless, WINDOW=none). Pass:
 a TD3_SMOKE_OK line: the 30th visit of the driving loop's head T_0794A with IRQ0 run
 asynchronously, frames shown and the game's INT 09h run since the drive began (the fixture's
-header). Then the plants, each of which must end without TD3_SMOKE_OK and with the line that
+header), then TD3_DISPLAY_OK: at a later visit of the loop's head with the display settled (no
+guest store marked since the last present, no buffer queued and not yet shown, no DAC write
+unseen; amiga/display.gdb), the shown buffer is decoded as the hardware fetches it, from its
+copper list: the bitplane pointers (equal to the buffer's), BPLCON0's eight
+planes, BPL1MOD/BPL2MOD for the row stride and the colour registers through BPLCON3's bank
+and LOCT. Every one of the 64000 pixels must equal the guest's mode 13h frame (linear A0000h)
+and every one of the 256 colours rt_dac's 6-bit values widened to 8 by repeating the top
+bits (Td3.cpp buildPalette), else the first differing pixel or colour is named
+(TD3_DISPLAY_FAIL). Then the plants, each of which must end without TD3_SMOKE_OK and with the line that
 names its failure:
 
 - missing: SCENE01.DAT left out of the run's copy of the game tree: the drive cannot load;
 - stop: an image built with TD3_PLANT_STOP (the third file open stops loudly, rt_stop): the
   planted text in the line that ends the run;
 - timer: an image built with TD3_PLANT_NO_TIMER (plat_timer_rate ignores the game's rate, so
-  IRQ0 stays at the BIOS's 18.2 Hz): the run must not pass.
+  IRQ0 stays at the BIOS's 18.2 Hz): the run must not pass;
+- c2p: an image built with TD3_PLANT_C2P_ROW (row 120's pixels 40-47 overwritten in every
+  plane after each conversion): TD3_DISPLAY_FAIL;
+- palette: an image built with TD3_PLANT_PALETTE (colour 7's red bit 2 flipped in the copper
+  palette): TD3_DISPLAY_FAIL;
+- rows: an image built with TD3_PLANT_DROP_ROWS (each present's rectangles clipped above row
+  160, so rows 160-199 are never converted): TD3_DISPLAY_FAIL.
 
 Then the joystick (amiga/joystick.gdb; --no-joystick leaves it out): at the drive's 11th pass
 Ctrl-J, the calibration with port 2's stick moved all over and its button, then the game's
@@ -32,6 +46,8 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -43,6 +59,9 @@ PLANTS = {
     "missing": {"remove": "SCENE01.DAT"},
     "stop": {"cflags": "-DTD3_PLANT_STOP", "expect": "TD3_PLANT_STOP"},
     "timer": {"cflags": "-DTD3_PLANT_NO_TIMER", "expect": "TD3_SMOKE_FAIL"},
+    "c2p": {"cflags": "-DTD3_PLANT_C2P_ROW", "expect": "TD3_DISPLAY_FAIL"},
+    "palette": {"cflags": "-DTD3_PLANT_PALETTE", "expect": "TD3_DISPLAY_FAIL"},
+    "rows": {"cflags": "-DTD3_PLANT_DROP_ROWS", "expect": "TD3_DISPLAY_FAIL"},
     "stick": {"cflags": "-DTD3_PLANT_NO_STICK", "fixture": JOYSTICK, "expect": "TD3_JOY_FAIL"},
 }
 
@@ -52,14 +71,108 @@ def sh(cmd: str, **env) -> subprocess.CompletedProcess:
                           capture_output=True, env={**os.environ, **env})
 
 
+DUMPS = REPO / "tmp/work/amiga-display"   # amiga/display.gdb's ../tmp/work/amiga-display
+
+
 def smoke(elf: Path, exe: Path, fixture: Path = FIXTURE, **env) -> str:
+    if fixture == FIXTURE:
+        shutil.rmtree(DUMPS, ignore_errors=True)
+        DUMPS.mkdir(parents=True)
     r = sh(f'nice -n 10 python3 tools/gate_launch.py amiga/debug.sh "{fixture}" "{exe}"',
            TD3_ELF=str(elf), WINDOW="none", **env)
-    return r.stdout + r.stderr
+    out = r.stdout + r.stderr
+    if fixture == FIXTURE and any(l.startswith("TD3_DISPLAY_DUMP ") for l in out.splitlines()):
+        out += "\n" + display(out) + "\n"
+    return out
+
+
+def copper_display(words: list[int]) -> tuple[dict[int, int], list[int | None], dict[int, int]]:
+    """The copper list's moves up to its end, as the chip set takes them: the registers'
+    last values, the 256 colours (24-bit; BPLCON3 bits 15-13 the bank, bit 9 LOCT: a write
+    with LOCT clear sets the high nibbles and copies them to the low, with LOCT set the low
+    nibbles only) and the bitplane pointers."""
+    regs: dict[int, int] = {}
+    colours: list[int | None] = [None] * 256
+    for k in range(0, len(words) - 1, 2):
+        w1, w2 = words[k], words[k + 1]
+        if w1 == 0xFFFF and w2 == 0xFFFE:
+            break
+        if w1 & 1:
+            continue   # a wait or a skip: the palette and pointers are set before the window
+        reg = w1 & 0x1FE
+        regs[reg] = w2
+        if 0x180 <= reg <= 0x1BE:
+            con3 = regs.get(0x106, 0)
+            i = (con3 >> 13) * 32 + (reg - 0x180) // 2
+            r, g, b = (w2 >> 8) & 15, (w2 >> 4) & 15, w2 & 15
+            if con3 & 0x200:
+                c = colours[i] or 0
+                colours[i] = (c & 0xF0F0F0) | (r << 16) | (g << 8) | b
+            else:
+                colours[i] = (r * 17 << 16) | (g * 17 << 8) | b * 17
+    pointers = {p: (regs.get(0xE0 + 4 * p, 0) << 16) | regs.get(0xE2 + 4 * p, 0) for p in range(8)}
+    return regs, colours, pointers
+
+
+def display(out: str) -> str:
+    """TD3_DISPLAY_OK, or TD3_DISPLAY_FAIL naming the first differing pixel or colour."""
+    m = re.search(r"^TD3_DISPLAY_DUMP buffer=(\d+) serial=(\d+) mode=(\w+) bpr=(\d+) rows=(\d+) "
+                  r"planes=([\w,]+)", out, re.M)
+    if not m:
+        return "TD3_DISPLAY_FAIL no dump"
+    if int(m[3], 16) != 0x13:
+        return f"TD3_DISPLAY_FAIL the guest's video mode is {m[3]}h, not 13h"
+    bpr, rows = int(m[4]), int(m[5])
+    planes_at = [int(p, 16) for p in m[6].split(",")]
+    guest = (DUMPS / "guest.bin").read_bytes()[::-1]    # reversed: linear A0000h + o at -o
+    dac = (DUMPS / "dac.bin").read_bytes()
+    cop = (DUMPS / "copper.bin").read_bytes()
+    planes = [(DUMPS / f"plane{p}.bin").read_bytes() for p in range(8)]
+    if len(guest) != 64000 or len(dac) != 768 or len(cop) != 2400 or any(len(p) != bpr * rows for p in planes):
+        return "TD3_DISPLAY_FAIL a dump has the wrong size"
+    words = [int.from_bytes(cop[k:k + 2], "big") for k in range(0, len(cop), 2)]
+    regs, colours, pointers = copper_display(words)
+    con0 = regs.get(0x100, 0)
+    if (con0 >> 12 & 7) | (con0 >> 1 & 8) != 8:
+        return f"TD3_DISPLAY_FAIL BPLCON0 {con0:04x}h shows not eight planes"
+    for p in range(8):
+        if pointers[p] != planes_at[p]:
+            return (f"TD3_DISPLAY_FAIL the copper list's BPL{p + 1}PT {pointers[p]:x} is not the "
+                    f"buffer's plane {p} at {planes_at[p]:x}")
+    stride = [40 + ((regs.get(0x108 if p % 2 == 0 else 0x10A, 0) ^ 0x8000) - 0x8000) for p in range(8)]
+    for p in range(8):
+        if stride[p] * 199 + 40 > len(planes[p]):
+            return f"TD3_DISPLAY_FAIL plane {p}'s stride {stride[p]} reads past its buffer"
+    for y in range(200):
+        for xb in range(40):
+            bytes8 = [planes[p][y * stride[p] + xb] for p in range(8)]
+            for bit in range(8):
+                x = xb * 8 + bit
+                v = 0
+                for p in range(8):
+                    v |= (bytes8[p] >> (7 - bit) & 1) << p
+                want = guest[y * 320 + x]
+                if v != want:
+                    return f"TD3_DISPLAY_FAIL pixel x={x} y={y}: the screen shows {v:02x}h, the guest {want:02x}h"
+    for i in range(256):
+        want = 0
+        for c in range(3):
+            d = dac[i * 3 + c] & 0x3F
+            want = want << 8 | (d << 2 | d >> 4)
+        if colours[i] is None:
+            return f"TD3_DISPLAY_FAIL colour {i} is not set by the copper list"
+        if colours[i] != want:
+            return (f"TD3_DISPLAY_FAIL colour {i}: the copper list sets {colours[i]:06x}, the DAC "
+                    f"{dac[i * 3]:02x} {dac[i * 3 + 1]:02x} {dac[i * 3 + 2]:02x} gives {want:06x}")
+    used = len(set(guest))
+    if used < 16:   # a blank frame on a blank screen would match: the drive's frame has many
+        return f"TD3_DISPLAY_FAIL the guest's frame has only {used} distinct pixel values"
+    return f"TD3_DISPLAY_OK buffer={m[1]} serial={m[2]} pixels=64000 colours=256 distinct={used}"
 
 
 def lines(out: str) -> list[str]:
-    return [l for l in out.splitlines() if l.startswith(("TD3_SMOKE", "TD3_JOY", "TD3_PLANT", "Gate emulator"))]
+    return [l for l in out.splitlines()
+            if l.startswith(("TD3_SMOKE", "TD3_JOY", "TD3_PLANT", "TD3_DISPLAY", "Gate emulator"))]
 
 
 def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
@@ -78,19 +191,20 @@ def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--plants", default="missing,stop,timer", help="the plants to run ('' none)")
+    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows", help="the plants to run ('' none)")
     ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
     ap.add_argument("--no-good", action="store_true", help="the plants only")
     a = ap.parse_args()
     ok = True
     if not a.no_good:
-        runs = [(FIXTURE, "TD3_SMOKE_OK ")] + ([(JOYSTICK, "TD3_JOY_OK ")] if not a.no_joystick else [])
-        for fixture, token in runs:
+        runs = [(FIXTURE, ("TD3_SMOKE_OK ", "TD3_DISPLAY_OK "))] + (
+            [(JOYSTICK, ("TD3_JOY_OK ",))] if not a.no_joystick else [])
+        for fixture, tokens in runs:
             out = smoke(REPO / "amiga/out/Td3.elf", REPO / "amiga/out/Td3.exe", fixture)
             for l in lines(out):
                 print(f"good {fixture.stem}:", l)
-            passed = any(l.startswith(token) for l in out.splitlines())
-            print(f"good {fixture.stem} run:", token.strip() if passed else "FAIL")
+            passed = all(any(l.startswith(t) for l in out.splitlines()) for t in tokens)
+            print(f"good {fixture.stem} run:", " ".join(t.strip() for t in tokens) if passed else "FAIL")
             if not passed:
                 print(out[-3000:])
             ok &= passed
@@ -109,9 +223,11 @@ def main() -> int:
         out = smoke(elf, exe, plant.get("fixture", FIXTURE), **env)
         for l in lines(out):
             print(f"plant {name}:", l)
-        passed = any(l.startswith(("TD3_SMOKE_OK", "TD3_JOY_OK")) for l in out.splitlines())
+        fixture = plant.get("fixture", FIXTURE)
+        tokens = ("TD3_JOY_OK",) if fixture == JOYSTICK else ("TD3_SMOKE_OK", "TD3_DISPLAY_OK")
+        passed = all(any(l.startswith(t) for l in out.splitlines()) for t in tokens)
         named = plant.get("expect", "TD3_SMOKE_") in "\n".join(
-            l for l in out.splitlines() if l.startswith(("TD3_SMOKE_", "TD3_JOY")))
+            l for l in out.splitlines() if l.startswith(("TD3_SMOKE_", "TD3_JOY", "TD3_DISPLAY_")))
         caught = not passed and named
         print(f"plant {name}:", "caught" if caught else "MISSED")
         ok &= caught

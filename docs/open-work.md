@@ -41,8 +41,13 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    stick A, silent: the OPL writes reach the runtime's register file) boots on the shared
    `a1200-030` preset into the drive: `make smoke` (`amiga/smoke.gdb`, `tests/amiga_smoke.py`:
    Enter on the game's state byte into the drive, then 30 visits of T_0794A with the CIA rate,
-   the asynchronous ticks, the shown frames and the keys checked; a missing data file, a
-   planted stop and the timer's rate ignored are caught; then the joystick,
+   the asynchronous ticks, the shown frames and the keys checked; then the display,
+   `amiga/display.gdb`: at a later loop head with the display settled, the shown buffer
+   decoded as its copper list fetches it (bitplane pointers, BPLCON0, the moduli, the colours
+   through BPLCON3's bank and LOCT) equals the guest's mode 13h frame in all 64000 pixels and
+   rt_dac in all 256 colours (TD3_DISPLAY_OK); a missing data file, a planted stop, the
+   timer's rate ignored, a c2p row overwritten, a palette entry flipped and the dirty rows
+   below 160 dropped are caught; then the joystick,
    `amiga/joystick.gdb`: Ctrl-J at the drive's 11th pass turns joystick steering on and
    calibrates from port 2, the steering bits following the stick, a stick left unread caught;
    the production key drain leaves keys to the game's own INT 09h, `RT_KEY_DRAIN_GUARD`);

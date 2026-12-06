@@ -45,3 +45,6 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | rewritten: Enter by the harness's `monitor key` on the game's state byte into the drive, then the driving loop's head counted with the rate, asynchronous tick, frame and key checks |
 | `tools/gate_launch.py` | Ultima Underworld `tools/gate_launch.py` at be7b027 | none |
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the drive smoke and three plants (a missing data file, a planted stop, the timer's rate ignored) |
+| `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the display check's plants (`TD3_PLANT_C2P_ROW`, `TD3_PLANT_PALETTE`, `TD3_PLANT_DROP_ROWS`) |
+| `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the probes read at the top level by the stop's pc (no breakpoint commands), then the display phase (`amiga/display.gdb`) |
+| `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the display check (the shown buffer's copper list, bitplanes and colours decoded against the guest's frame and rt_dac, TD3_DISPLAY_OK) and its three plants |

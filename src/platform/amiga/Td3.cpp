@@ -459,6 +459,9 @@ uint32_t Td3::buildPalette(uint16_t back)
     for (uint16_t k = 0; k < 256 * 3; ++k) {
         table[1 + k] = (display->dac[k] & 0x3f) * 0x04104104u;
     }
+#ifdef TD3_PLANT_PALETTE     /* the display check's plant (tests/amiga_smoke.py): colour 7's red */
+    table[1 + 7 * 3] ^= 0x04000000u;
+#endif
     table[1 + 256 * 3] = 0;
     for (uint16_t k = 0; k < 256; ++k) {
         display->rgb[k] = ((table[1 + k * 3] >> 24) << 16) |
@@ -522,6 +525,9 @@ void Td3::finishDisplayUpdate(uint16_t back)
             end - y, r.lo, y, &display->bm[back]);
         for (; y < end; ++y) display->queue.clear(back, y);
     }
+#ifdef TD3_PLANT_C2P_ROW     /* the display check's plant (tests/amiga_smoke.py): row 120 x 40-47 */
+    for (unsigned k = 0; k < 8; ++k) display->bm[back].Planes[k][120 * display->bm[back].BytesPerRow + 5] = 0x5a;
+#endif
     if (!display->paletteValid[back]) {
         buildPalette(back);
     }
@@ -538,6 +544,11 @@ void Td3::present(const uint8_t* frame, const struct plat_rect* rects, int32_t n
     display->frame = frame;
     for (int32_t k = 0; k < n; ++k) {
         const struct plat_rect* r = &rects[k];
+#ifdef TD3_PLANT_DROP_ROWS   /* the display check's plant (tests/amiga_smoke.py): rows 160-199 */
+        if (r->y0 >= 160) continue;
+        display->queue.mark(r->x0, r->y0, r->x1, r->y1 > 160 ? 160 : r->y1);
+        continue;
+#endif
         display->queue.mark(r->x0, r->y0, r->x1, r->y1);
     }
     finishDisplayUpdate(back);
