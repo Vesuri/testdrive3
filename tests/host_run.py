@@ -28,8 +28,8 @@ Inputs replayed from the reference:
   (ports.csv counts 1, in code order, DERIVED): plat_pit_count(ch) answers that byte in both
   halves of the count, and no other PIT read is answered;
 - the OPL status (388h): the model's value (plat_dsp_status's argument): the reference's
-  reads have no order or time (ports.csv); the answers are counted by value and printed with
-  the reference's whole-run counts (its values have no 06h bits: DOSBox-X's OPL2 status);
+  reads have no order or time (ports.csv); the answers are counted by value, printed with
+  the reference's whole-run counts, and each value must be one the reference read;
 - the clock: the BIOS tick count at the entry is the arm row's (bios_ticks): the reference is
   armed at the EXEPACK stub with its tick count pinned and the poll gate holds every interrupt
   to the first poll point (its first irq row, at svc=0), where the port's bda[] has the
@@ -108,6 +108,7 @@ SABOTAGE = {
     "frame": ("one frame byte (A0000h+7D00h) changed at the milestone", "frame:", "question"),
     "machine": ("the BIOS data area's CRTC base (0463h, read by the guest) changed at the milestone",
                 "machine byte 00463", "question"),
+    "opl": ("the OPL status answered with an OPL2's low bits (06h), the runtime's old fixed value", "OPL status", "question"),
     "pit": ("the first PIT read answered with its low bit flipped", "", "right"),
     "key": ("the second Enter's make sent as Space", "", "right"),
     "bypass": ("port_copy_bypass left 1: the code-wheel question skipped", "", "right"),
@@ -567,8 +568,8 @@ class Host(host_play.Host):
         elif n == "plat_dsp_status":
             if a[0] != 0x388:
                 self.stop_early(f"status read of port {a[0]:X}h: no such device in this port")
-            self.opl_answers[a[1]] = self.opl_answers.get(a[1], 0) + 1
-            res = a[1]
+            res = a[1] | 0x06 if self.sabotage == "opl" else a[1]
+            self.opl_answers[res] = self.opl_answers.get(res, 0) + 1
         elif n == "plat_read":
             data = self.files[a[0]].read(a[2])
             if self.sabotage == "read" and data and self.watching:   # the guest's reads
@@ -907,6 +908,10 @@ def check(milestone: str, sabotage: str | None = None, stall: int = 120,
     print(f"OPL status answers (model value: reads) {sorted(h.opl_answers.items())}; the reference's "
           f"whole run (value: reads) {sorted(ref.opl.items())}")
     print(f"frame presents: {h.presents}")
+    stray = sorted(set(h.opl_answers) - set(ref.opl))
+    if stray:
+        problems.append(f"OPL status answered {' '.join(f'{v:02x}' for v in stray)}h, values the reference "
+                        f"never read ({' '.join(f'{v:02x}' for v in sorted(ref.opl))}h)")
     if h.stopped_at != label:
         problems.append(f"milestone label {label} not reached (exit {h.exit}, at {h.where()}"
                         f"{', log: ' + h.log[-1] if h.log else ''})")

@@ -87,6 +87,7 @@
 #define RT_PIT_LATCH_ANY 0
 #define RT_OPL_ADLIB 1             /* the OPL2 at 388h/389h (td3.cfg: Ad Lib) */
 #define RT_DEV_OPL_TIMERS 1        /* the status port 388h read */
+#define RT_OPL_STATUS_LOW 0x00     /* the reference's OPL3 (sbtype sb16): 388h reads only 00h and C0h (MEASURED, ports.csv) */
 #define RT_DEV_DSP 0
 #define RT_DEV_GAMEPORT 1
 #define RT_GAMEPORT_TICKED 1       /* counted with IF set, a tick drops the sample (make joy) */
