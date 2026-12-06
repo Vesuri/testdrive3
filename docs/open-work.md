@@ -35,11 +35,22 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    difference; question, right and drive pass with RAM, frame, DAC and the machine bytes the
    guest read equal, then 11 plants caught). `make host-play` runs the image freely through
    the bypass into the drive.
-   Next: the A1200 image from Ultima Underworld's `src/platform/amiga/` (AGA 256 colours,
-   the timer, keyboard and joystick), booted on the shared `a1200-030` preset to the drive
-   with a probe at a named state; IRQ0 asynchronous there (design "IRQ0 delivery"), so the
-   host IRQ0 monitor (`tests/irq_monitor.py` from Ultima Underworld, the hook in
-   `tests/host_run.py`) comes first, with a rule for each runtime row the proof relies on:
+   The A1200 image (`make amiga`: `src/platform/amiga/` from Ultima Underworld, AGA 256
+   colours by c2p at each present, IRQ0 asynchronous from a CIA-B timer at the rate the game
+   programs, the game's own INT 09h for the keys, port 2's digital joystick as the gameport's
+   stick A, silent: the OPL writes reach the runtime's register file) boots on the shared
+   `a1200-030` preset into the drive: `make smoke` (`amiga/smoke.gdb`, `tests/amiga_smoke.py`:
+   Enter on the game's state byte into the drive, then 30 visits of T_0794A with the CIA rate,
+   the asynchronous ticks, the shown frames and the keys checked; a missing data file, a
+   planted stop and the timer's rate ignored are caught); `make amiga-play` opens a window.
+   Still open for gate 5: the joystick read on the Amiga (Ctrl-J, the calibration and steering
+   from port 2, by the harness's `monitor input`: `amiga/joystick.gdb`,
+   `tests/amiga_smoke.py --joystick`, not yet passing: the shared runtime's production
+   `rt_keyboard_drain()` at every service INT hands pending keys to the BIOS model although
+   the game's own INT 09h is installed, `RT_KEY_DRAIN_GUARD` needing `RT_KEY_INT15`, so the
+   Ctrl-J make reaches the game only by chance; reported to AmigaXDev), and the host IRQ0 monitor the asynchronous
+   delivery relies on (design "IRQ0 delivery"; `tests/irq_monitor.py` from Ultima Underworld,
+   the hook in `tests/host_run.py`), with a rule for each runtime row the proof relies on:
    the dead store's span (a read of DS:CADD-CAE2 bytes the store at 1B8B5 last wrote fails),
    the bounds of `irq-bounds.csv` at handler entry and return, the load bounds of
    `irq-load-bounds.csv` (the script command word at 1B896 in 1..12, command 11's operand at

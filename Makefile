@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play host-run dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play host-run amiga smoke amiga-play dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -26,6 +26,9 @@ help:
 	@echo 'make host           the host image for Unicorn 68020: build/host/td3.elf (the runtime, src/port/, the generated program)'
 	@echo 'make host-play      a free host run (no reference) through the bypass into the drive; HOST PLAY REACHED'
 	@echo 'make host-run       gate 4 (lockstep): the host image against the newest host reference to question, right and drive, then the plants'
+	@echo 'make amiga          the Amiga image amiga/out/Td3.exe (production: IRQ0 from a CIA timer, AGA 256 colours, silent)'
+	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), then the plants'
+	@echo 'make amiga-play     play the Amiga image in an FS-UAE window (a1200-030; AMIGA_CPU=68040 or 68060 for another preset)'
 	@echo 'make dos-oracle     build the unpatched heavy-debug DOSBox-X, the single-step tie-breaker of make x86-diff'
 	@echo 'make x86-diff       gate 3: the IR semantics against Unicorn on the game forms and the synthetic corpora, then the sabotage plants'
 	@echo 'make port-check     src/port/ against the reference at the entry, the runtime built on the host against it'
@@ -171,3 +174,21 @@ host-run: host
 		nice -n 10 python3 tests/host_run.py --milestone $$m || exit 1; done; \
 	nice -n 10 python3 tests/host_run.py --milestone question --sabotage && \
 	nice -n 10 python3 tests/host_run.py --milestone right --sabotage --plants pit,key,bypass
+
+# The Amiga image (P5, docs/phases.md): the generated program (production: no TD3_SYNC), the
+# runtime and src/platform/amiga/, built by amiga/Makefile (after Ultima Underworld's).
+amiga:
+	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
+	@$(ENV) nice -n 10 $(MAKE) -s -C amiga -j"$$AMIGA_JOBS"
+
+# Gate 5's smoke (tests/amiga_smoke.py, amiga/smoke.gdb): headless on the shared a1200-030
+# preset through the introduction and the select screen into the drive, the driving loop's
+# head T_0794A visited 30 times with IRQ0 asynchronous, frames shown and keys taken
+# (TD3_SMOKE_OK), then the plants (a missing data file, a planted stop, the timer's rate
+# ignored), each of which must fail. Each fs-uae is bounded by CPU time.
+smoke: amiga
+	@$(ENV) ulimit -t 1800; nice -n 10 python3 tests/amiga_smoke.py
+
+# Play the Amiga image in an FS-UAE window at normal priority (interactive play).
+amiga-play: amiga
+	@$(ENV) amiga/run.sh

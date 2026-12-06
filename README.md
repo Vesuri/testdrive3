@@ -3,7 +3,6 @@
 An Amiga port of Test Drive III: The Passion (Accolade, 1990), from the DOS release. The
 owner's floppy images are pinned, extracted and inventoried without running them, and the
 game is installed and configured by its own installer under the shared reference DOSBox-X.
-There is no port code yet.
 
 ## Inputs
 
@@ -33,6 +32,9 @@ make joy            # joystick steering on the reference: calibration, stick lef
 make read-watch     # the copy-protection flag reads on the third-car and play-disk routes, with planted defects; prints READ WATCH PASS
 make dos-probe      # the launch's INT 21h AH=1Bh/36h and INT 10h AX=1009h answers on the reference, by a probe of our own, with planted defects; prints PROBE PASS
 make port-check     # src/port/ against the reference at the entry, every runtime module built on the host against it and linted, with planted defects; prints PORT PASS
+make amiga          # the Amiga image amiga/out/Td3.exe from the generated program, the runtime and src/platform/amiga/
+make smoke          # gate 5's smoke: headless on the a1200-030 preset into the drive, with planted defects; prints AMIGA SMOKE PASS
+make amiga-play     # the Amiga image in an FS-UAE window (a1200-030)
 make check          # the inputs, the m68k toolchain, amigaxdev, dosbox-x and 7zz
 ```
 
