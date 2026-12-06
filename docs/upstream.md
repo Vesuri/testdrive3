@@ -52,3 +52,4 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `tools/package_release.py` | Ultima Underworld `tools/package_release.py` at be7b027 | this game's members (Td3, ReadMe, ReadMe.info), its original manifests, `--plant-original` |
 | `release/icons/drawer.info.b64`, `release/icons/readme.info.b64` | Ultima Underworld `release/icons/` at be7b027 | none |
 | `src/platform/amiga/amiga_platform.c` | Ultima Underworld `src/platform/amiga/amiga_platform.c` at be7b027 | `amiga_console_bytes`, the quit seam: the bytes `plat_console` wrote |
+| `src/platform/amiga/amiga_platform.c` | Ultima Underworld `src/platform/amiga/amiga_platform.c` at be7b027 | `plat_vga_status`: bit 3 a 4-line retrace pulse 12 lines after the display, bit 0 through the whole vertical blank (the palette load's wait, MEASURED) |

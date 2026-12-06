@@ -504,15 +504,21 @@ uint16_t plat_pit_count(uint32_t ch)
     return (uint16_t)(count & ~1u);
 }
 
-/* VGA input status from the beam: bit 3 (and 0) in the vertical blank, bit 0 in the
- * horizontal blank, around the 200-line display window. */
+/* VGA input status from the beam, around the 200-line display window: bit 0 in the
+ * vertical and the horizontal blank, bit 3 only in a 4-line retrace pulse 12 lines after
+ * the display, as mode 13h's 2-line retrace 12 of its 49 blank lines in. The palette load
+ * (0C15:0ADE) waits for bit 0 without bit 3 over 6 reads: the reference reads 05h there
+ * 103,055 times and 0Dh 34 (MEASURED, ports.csv of drive25k); bit 3 through the whole
+ * vertical blank left it only the horizontal blank, 14 fields a fade step on a1200-030. */
 uint8_t plat_vga_status(void)
 {
     ULONG beam = *(volatile ULONG *)0xdff004;       /* VPOSR:VHPOSR */
     UWORD v = (UWORD)((beam >> 8) & 0x1ff), h = (UWORD)(beam & 0xff);
     UWORD top = AMIGA_TOP_LINE;
-    int vblank = v < top || v >= top + 200;
-    return (uint8_t)((vblank ? 0x09 : 0) | (h < 0x38 || h >= 0xd8 ? 0x01 : 0));
+    UWORD end = (UWORD)(top + 200);
+    int vblank = v < top || v >= end;
+    int retrace = v >= end + 12 && v < end + 16;
+    return (uint8_t)((retrace ? 0x08 : 0) | (vblank || h < 0x38 || h >= 0xd8 ? 0x01 : 0));
 }
 
 /* The OPL status (388h, RT_DEV_OPL_TIMERS) answers at once: the model's value (ports.c). */

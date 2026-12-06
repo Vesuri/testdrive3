@@ -82,7 +82,16 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    design "Memory"). The platform's display queue withdraws the queued frame at each present
    (`DisplayQueue::begin`), so presents that come every field and take about a field would
    never show one and starve the guest (MEASURED once, with the shared runtime at f1dcfa5);
-   a smoke check of the frames shown per field would catch it.
+   a smoke check of the frames shown per field would catch it. The 3DAh status from the
+   beam has bit 3 only in a 4-line retrace pulse after the display and bit 0 through the
+   vertical blank: the palette load's wait at 0C15:0ADE (six reads of blank without retrace,
+   05h 103,055 times on the reference's drive25k, 0Dh 34) found only horizontal blanks under
+   bit 3 for the whole vertical blank, 231 fields for a fade-out, now 19 on a1200-030
+   (scratch fixture; the reference's fade not yet timed). Open: the joystick run read left
+   00 with JOY1DAT FF00h held for 100 fields in 1 of 5 runs (4 reruns pass; the earlier right
+   00 in 2 of 6 likely the same fault, its cause unknown). The shake (0E0A:0EA0: CRTC starts
+   F0h, 50h, 50h, 0 from 1749:000D, nonzero on every longer reference drive) stops the
+   runtime in chained mode 13h until the sync of AmigaXDev c60d675.
    Gate 5 passed on 2026-12-06: `make smoke` on `a1200-030` builds the image from generated code,
    reaches the drive (TD3_SMOKE_OK at the 30th visit of T_0794A), shows the guest's frame on
    the AGA screen pixel for pixel (TD3_DISPLAY_OK), checks the CIA rate and the asynchronous
