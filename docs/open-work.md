@@ -20,9 +20,10 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    `annotations/hle.csv` rows (services in `src/port/port_entry.i`, on while
    `port_copy_bypass` is 1): the question's far call at 00176 skipped with its right-answer
    return (AX = 0, so the game's own code sets DS:0088 at 00182), and the clear at 055B4
-   skipped; `make host-play` reaches the drive through it without the question. Still to
-   decide by the read watch: whether any reader of DS:0088 runs before 00182 (then DS:0088
-   is set from start-up as well).
+   skipped; `make host-play` reaches the drive through it without the question. DS:0088 is
+   not set from start-up: the game's own store at 00182 sets it where the reference's
+   right-answer run does, so a reader before it (0027B, if it runs first) sees what it sees
+   on that run, which is the acceptance.
    Acceptance for the bypass, in the port: no question shown, and the port matches the
    reference's right-answer run, including drives past two race-clock minutes and a whole
    course.
