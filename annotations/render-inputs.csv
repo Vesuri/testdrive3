@@ -66,5 +66,3 @@ writer,offset,size,class,changed,evidence
 07B4F/07D1E/0E17F,E2EA,1,discrete,6 of 51,changes in steps while the steering is held (on 6 of 51 heads)
 07B55,00D2,1,discrete,51 of 51,the generator 0000:0F30 (called at 07B55 and in the wait at 07BEB): a new byte every pass
 07BEB,00D2,1,discrete,51 of 51,the generator 0000:0F30 (called at 07B55 and in the wait at 07BEB): a new byte every pass
-irq0,88B8,2,unseen,0 of 51,unchanged at every kept head
-irq0,BA65,2,unseen,0 of 51,unchanged at every kept head

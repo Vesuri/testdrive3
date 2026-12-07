@@ -7,9 +7,16 @@ image's per-instruction labels T_xxxxx) and every guest memory access attributed
 path it ran under, up to DEPTH calls deep: a shadow stack of the call sites, a frame ending
 when the guest SP (d4, mirrored: offset ^ 7FFFh, translator/lower.py) is back at its value
 before the call; an interrupt handler's instructions (IRQ0 0C15:10E6, IRQ1 0C15:0E96) to the
-handler, from its entry until the SP is back above the interrupt's frame (an iret, or the
-BIOS's when the handler chains it). Each byte's last writer gives the edges writer -> reader,
-with the passes between them.
+handler, from its entry (its frame at SS:SP there, SS's base from a2, translator/lower.py
+SEGBASE) until the handler's exit (its iret, or IRQ0's far jump to the previous INT 08h at
+0C15:10E9, the runtime's BIOS tick then) and the pop of its frame's 6 bytes after it: the
+interrupted code resumes inside a translated block, before its next label, so what it touches
+after the pop is its own. Between the exit and the pop only the frame, the chain's target at
+0C15:1099, the BIOS tick count 0040:006C, the interrupt vectors, the delivery's frames and the
+free stack under the interrupted SP may be touched (an interrupt delivered then nests: IRQ1
+while IRQ0's chain is leaving); anything else is a stray, and the main level reading the
+delivery's frames shows an interrupt ended too early. Each byte's last writer gives the edges
+writer -> reader, with the passes between them.
 
 At every pass head it keeps the SP, whether SS is DS (a2 and a3, translator/lower.py
 SEGBASE) and the main level's lowest SP in the pass; with --dgroup ADDR also the 64 KiB at
@@ -20,9 +27,11 @@ bytes) and the edges read in a later pass. PASS MAP PASS needs: every pass mappe
 pass head reached with an empty shadow stack; the route's known calls at their sites (the race
 clock 0EA0:00BC from 156B0, the steering 096F:0000 from 156C5, the frame copy's 0C15:13D6 from
 07B45 with frame_copy 0C15:15B3 under it); the frame copy writing VRAM and reading at least
-as many bytes; no interrupt handler writing VRAM. --plant also checks that the SP read
-unmirrored, interrupts ended only at a guest iret and the translated blocks kept unflushed
-(the memory hooks then miss them) each fail.
+as many bytes; no interrupt handler writing VRAM; no stray at an interrupt's exit and no main
+level read of the delivery's frames. --plant also checks that the SP read unmirrored, an
+interrupt ended at its exit label (before its frame's pop), the BIOS tick count left out of
+what an exit may touch and the translated blocks kept unflushed (the memory hooks then miss
+them) each fail.
 """
 from __future__ import annotations
 
@@ -43,12 +52,21 @@ from translator import emit  # noqa: E402
 MOD = 'TD3.EXE'
 HEAD = 0x0794A
 IRQS = {0x0D236: 'irq0', 0x0CFE6: 'irq1'}
+CHAIN = 0x0D259                       # 0C15:10E9, IRQ0's jmp far cs:[1099h] to the previous INT 08h
+IRQ_FRAMES = (0xB7F00, 0xB7FFF)       # the interrupt delivery's frames
+LOAD = 0x105B0                        # the image's linear base (DGROUP 1BB7h at 2C120h)
+BDA_TICKS = (0x0046C, 0x0046F)        # 0040:006C, the runtime's BIOS tick count
+# What an interrupt's exit may touch before its frame is popped, besides the frame and the
+# free stack under the interrupted SP: the delivery's frames, the chain's target (0C15:1099),
+# the BIOS tick count, the interrupt vectors 08h and 09h.
+LEAVING = (IRQ_FRAMES, (LOAD + 0x0D1E9, LOAD + 0x0D1EC), BDA_TICKS, (0x00020, 0x00027))
+FREE_STACK = 0x20                     # bytes under the interrupted SP a nested delivery touches
 VRAM = (0xA0000, 0xAFFFF)
 # (path, callee): the race clock 0EA0:00BC, the steering 096F:0000, the frame copy's call
 KNOWN = (('07AFA/156B0', 0x0EABC), ('07AFA/156C5', 0x096F0), ('07B45', 0x0D526))
 FRAME_COPY = 0x0D703
 OUT = ROOT / 'tmp/work/pass-map'
-PLANTS = ('sp', 'iret', 'noflush')
+PLANTS = ('sp', 'exit', 'bda', 'noflush')
 
 
 class Fail(Exception):
@@ -84,7 +102,10 @@ def run(keys: str, start: int, passes: int, depth: int, plant: str | None,
     for v in byaddr.values():
         v.sort()
     mirror = 0 if plant == 'sp' else 0x7FFF
-    S = dict(irq=None, irq_sp=0, pending=False, pass_=0, unwound=0, copy=0, sp_min=0xFFFF)
+    S = dict(pending=False, pass_=0, unwound=0, copy=0, sp_min=0xFFFF, stray=[],
+             frame_reads=0, main_sp=0)
+    ints = []    # the interrupts open: name, the SP above the frame, the frame, its bytes unpopped
+    leaving = [r for r in LEAVING if not (plant == 'bda' and r == BDA_TICKS)]
     heads = []   # each pass head: the SP, SS equal to DS (a2 and a3, translator/lower.py SEGBASE)
     stack, paths = [], [()]
     lastw, edges = {}, collections.defaultdict(set)
@@ -106,15 +127,27 @@ def run(keys: str, start: int, passes: int, depth: int, plant: str | None,
         for o in offs:
             c = cur[0]
             sp = (h.e.reg_read(U.M68K['d4']) & 0xFFFF) ^ mirror
-            if S['irq'] and plant != 'iret' and sp >= S['irq_sp']:
-                S['irq'] = None
-            if o in IRQS and S['irq'] is None:
-                S['irq'], S['irq_sp'] = (IRQS[o],), sp + 6
-            if S['irq']:
-                c[S['irq']]['n'] += 1
-                if insns[o].op == 'iret':
-                    S['irq'] = None
+            if ints and not ints[-1]['left'] and sp >= ints[-1]['above']:
+                ints.pop()
+            if o in IRQS and (not ints or ints[-1]['left']):
+                ss = HP.TOP - (h.e.reg_read(U.M68K['a2']) & 0xFFFFFFFF) - 0x7FFF
+                ints.append({'name': (IRQS[o],), 'above': sp + 6, 'frame': (ss + sp, ss + sp + 5),
+                             'left': 0, 'sp': ss + S['main_sp']})
+            if ints:
+                top = ints[-1]
+                if top['left']:
+                    if len(S['stray']) < 20:
+                        S['stray'].append(f'{o:05X} reached before {top["name"][0]}\'s frame popped')
+                    ints.pop()
+                    continue
+                c[top['name']]['n'] += 1
+                if insns[o].op == 'iret' or o == CHAIN:
+                    if plant == 'exit':
+                        ints.pop()
+                    else:
+                        top['left'] = 6
                 continue
+            S['main_sp'] = sp
             if o == HEAD:
                 if S['pass_'] >= 1:
                     heads[-1]['sp_min'] = S['sp_min']
@@ -155,7 +188,27 @@ def run(keys: str, start: int, passes: int, depth: int, plant: str | None,
                 S['pending'] = True
 
     def who():
-        return [S['irq']] if S['irq'] else paths
+        return [ints[-1]['name']] if ints else paths
+
+    def leave(lin, size, kind):
+        """An access between an interrupt's exit and its frame's pop; the main level's
+        reads of the delivery's frames."""
+        if not ints:
+            if kind == 'r' and IRQ_FRAMES[0] <= lin <= IRQ_FRAMES[1]:
+                S['frame_reads'] += 1
+            return
+        top = ints[-1]
+        if not top['left']:
+            return
+        a, b = top['frame']
+        if kind == 'r' and a <= lin and lin + size - 1 <= b:
+            top['left'] = max(0, top['left'] - size)
+            if not top['left']:
+                ints.pop()
+        elif not (any(x <= lin and lin + size - 1 <= y for x, y in leaving)
+                  or top['sp'] - FREE_STACK <= lin and lin + size <= top['sp']):
+            if len(S['stray']) < 20:
+                S['stray'].append(f'{kind} {lin:05X}+{size}')
 
     @U.MEM_CB
     def rd(e, kind, addr, size, value, user):
@@ -163,6 +216,7 @@ def run(keys: str, start: int, passes: int, depth: int, plant: str | None,
         q = who()
         for x in q:
             cur[0][x]['r'].update(range(lin, lin + size))
+        leave(lin, size, 'r')
         me = q[-1]
         for b in range(lin, lin + size):
             w = lastw.get(b)
@@ -176,6 +230,7 @@ def run(keys: str, start: int, passes: int, depth: int, plant: str | None,
         q = who()
         for x in q:
             cur[0][x]['w'].update(range(lin, lin + size))
+        leave(lin, size, 'w')
         for b in range(lin, lin + size):
             lastw[b] = (q[-1], S['pass_'])
         return True
@@ -202,7 +257,7 @@ def run(keys: str, start: int, passes: int, depth: int, plant: str | None,
     tree = [{'/'.join(k): {'n': v['n'], 'callee': v['callee'], 'r': ranges(v['r']),
                            'w': ranges(v['w'])} for k, v in pr.items()} for pr in rec]
     return {'start': start, 'passes': tree, 'unwound': S['unwound'], 'copy': S['copy'],
-            'heads': heads[:-1],
+            'heads': heads[:-1], 'stray': S['stray'], 'frame_reads': S['frame_reads'],
             'edges': [['/'.join(a), '/'.join(b), g, ranges(v)] for (a, b, g), v in edges.items()]}
 
 
@@ -212,6 +267,10 @@ def check(m, passes: int) -> list[str]:
         bad.append(f'{len(m["passes"])} passes mapped of {passes}')
     if m['unwound']:
         bad.append(f'{m["unwound"]} pass heads reached with calls open')
+    if m.get('stray'):
+        bad.append(f'an interrupt exit touched {", ".join(m["stray"])} before its frame was popped')
+    if m.get('frame_reads'):
+        bad.append(f'the main level read the delivery\'s frames {m["frame_reads"]} times')
     if m['copy'] < len(m['passes']):
         bad.append(f'frame_copy reached {m["copy"]} times under 07B45 in {len(m["passes"])} passes')
     for k, pr in enumerate(m['passes']):

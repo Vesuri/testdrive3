@@ -177,14 +177,15 @@ host-play: host
 
 # The driving pass's map (tools/pass_map.py, open work 2a): host-play's free run to pass 150,
 # then 4 passes with every guest instruction and access attributed to its call path; then each
-# plant (the SP read unmirrored, interrupts ended only at an iret, the blocks unflushed) must fail.
+# plant (the SP read unmirrored, an interrupt ended at its exit label before its frame's pop,
+# the BIOS tick count left out of what an exit may touch, the blocks unflushed) must fail.
 pass-map: host
 	@$(ENV) ulimit -t 1500; nice -n 10 python3 tools/pass_map.py --keys '$(HOST_PLAY_KEYS)' && \
-	ok=0; pids=; for p in sp iret noflush; do \
+	ok=0; pids=; for p in sp exit bda noflush; do \
 		nice -n 10 python3 tools/pass_map.py --keys '$(HOST_PLAY_KEYS)' --quiet --plant $$p \
 			> tmp/work/pass-map-plant-$$p.log 2>&1 & pids="$$pids $$!"; \
 	done; for q in $$pids; do wait $$q && ok=1; done; \
-	for p in sp iret noflush; do grep -q 'PASS MAP FAIL' tmp/work/pass-map-plant-$$p.log \
+	for p in sp exit bda noflush; do grep -q 'PASS MAP FAIL' tmp/work/pass-map-plant-$$p.log \
 		&& echo "pass map plant $$p: caught" || { echo "pass map plant $$p: not caught"; ok=1; }; done; \
 	test $$ok -eq 0
 

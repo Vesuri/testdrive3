@@ -306,8 +306,13 @@ transfers and far transfers whose segment field is a relocated word:
   decision (shared `playbooks/fixed-time-simulation.md`).
 - **The driving pass's calls** (`make pass-map`, `tools/pass_map.py`: the host image's free
   run, the bypass and up-arrow taps, passes 150–153; every guest instruction and access
-  attributed to its call path; the host image is in lockstep with the reference to the drive,
-  `make host-run`, but this route is the host's own). Guest instructions a pass at the main level,
+  attributed to its call path, an interrupt's from its handler's entry to the pop of its frame
+  after the handler's exit, since the interrupted code resumes inside a translated block before
+  its next label: IRQ0's chain to the previous INT 08h every eighth tick (0C15:10E9) leaves
+  through the runtime's BIOS tick, which touches only the frame, its target at 0C15:1099, the
+  tick count 0040:006C and the vectors, and an IRQ1 delivered then nests in it; the host image
+  is in lockstep with the reference to the drive, `make host-run`, but this route is the host's
+  own). Guest instructions a pass at the main level,
   pass 152 (IRQ0 adds 18,000–22,000 a pass and writes about 120 bytes):
   | Site | Callee | Instructions | Bytes written | Inside |
   |---|---|---|---|---|
@@ -378,7 +383,7 @@ transfers and far transfers whose segment field is a relocated word:
   tallest (the copy's source then starts at 7EDB0h), which the background overwrites in the
   same pass before the copy reads them. No other world call writes the frame buffer or VRAM.
 
-  The drawing reads 7154 bytes the world wrote, in 69 regions (`annotations/render-inputs.csv`),
+  The drawing reads 7150 bytes the world wrote, in 67 regions (`annotations/render-inputs.csv`),
   most of them from 0E0A:4C5F: three tables C80h apart at DGROUP 27BE, 343E and 40BE, of which
   the drawing reads a slice that moves with the road (40 words from 2856 early, 72 from 27BE in
   the heaviest stretch); only the second changes, every word by the same step while the car
@@ -390,17 +395,17 @@ transfers and far transfers whose segment field is a relocated word:
   pass 389, the world call at 15769 (under 0E0A:75EB: 15134, 15217 and 1528D) writes three
   blocks C80h apart at 24B8, 3138 and 3DB8 and the tables at 9A8B-A2AC, read as the next
   stretch of road (INFERRED); and the generator's byte DGROUP:00D2 (0000:0F30, called at 07B55
-  and in the wait), new every pass. 26 regions did not change at any kept head, so their class
-  is not yet measured. The drawing's side effects, 22 bytes
+  and in the wait), new every pass. 24 regions did not change at any kept head, so their class
+  is not yet measured. The drawing's side effects, 10 bytes
   (`annotations/render-effects.csv`): 0E0A:397B's BA39–BA3A and BA4F and BC90–BC92 stored at
   15794, read by the steering in the next pass; BA4F read by the main level; 0E0A:45BF's 957E
   read by 156CF in the next pass; the projection's 663E–663F read by the world call 13F9D
-  (11488) in the same pass; and 12 bytes read by the timer interrupt (0E0A:351B's words at
-  linear 509C6h, 509EAh, 50B30h and 50B9Eh, 88E6 from under 0E0A:313D, BA77 from under
-  0E0A:45BF), through the sound driver's event pointer DS:C7F1 (1AA1:041B) or its instrument
-  pointer DS:C920 (1AA1:0941). The drawing's own state, written by drawing calls and read by
-  no world call in these windows, is `annotations/render-scratch.csv` (179 regions, 21,768
-  bytes outside the frame buffer and VRAM).
+  (11488) in the same pass. No interrupt reads a byte the drawing writes: the sound driver
+  reads its song through the event pointer DS:C7F1 (1AA1:041B) and its instruments through
+  DS:C91E (1AA1:0934, a block it allocates at 1AA1:0393), and neither reaches the drawing's
+  bytes. The drawing's own state, written by drawing calls and read by no world call in these
+  windows, is `annotations/render-scratch.csv` (172 regions, 21,782 bytes outside the frame
+  buffer and VRAM).
 - **The drawing left out** (`make skip-draw`, `tools/skip_draw.py`; MEASURED). The host image
   run twice from the start, the control and a run that steps over every drawing call in
   every other pass (each site a call without arguments, or `push cs` and a near call: the PC
@@ -410,7 +415,7 @@ transfers and far transfers whose segment field is a relocated word:
   speed, and its discarded result at the loop's [bp-2] (F822: 078C:029A and 0330), which the
   harness syncs or leaves out; the key byte DS:9111 when keys come by IRQ0 tick, as the
   route's accelerator taps do, since a pass that does less work meets a given tick at
-  another point (the gate's windows press their keys by pass); and the 22 side-effect
+  another point (the gate's windows press their keys by pass); and the 10 side-effect
   bytes, which carry everything else: the background starts a search (0E0A:367A sets BA39
   and BA4F to FFh), 0E0A:397B keeps its minimum in BA39 and the type in BA4F while it
   draws (0E0A:3C61-3C76), 0E0A:76D4 compares it again (7705), and the steering reads it in

@@ -119,14 +119,17 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    stretch are left until they decide something (owner, 2026-12-07: no matrix now). The
    drawing's calls, inputs and side effects are measured over passes 150–157, 400–407 and
    1050–1057 and with the steering held (`make render-seam`; source inventory, "The drawing's
-   seam"): 7154 input bytes, 22 bytes of side effects, and the drawing left out of every
-   other pass leaves the world unchanged once they stand in (`make skip-draw`). The world reads
+   seam"): 7150 input bytes and 10 bytes of side effects, which the world alone reads, each
+   computed in the rasterization itself, so each comes from the tick's own drawing in its
+   place in the pass and a frame between ticks saves and restores them; the drawing left out
+   of every other pass leaves the world unchanged once they stand in (`make skip-draw`;
+   source inventory, "The drawing left out"). The world reads
    the ticks a pass took (DGROUP:B6C2: the steering at 096F:112A, the race clock at 0E0A:0C3E,
    078C:043A), 29 under the frame cap but more after a long pass (the message box's wait), so
-   the scheduler (d) gives the tick its own elapsed ticks. In order:
+   the scheduler (c) gives the tick its own elapsed ticks. In order:
    a. The drawing's inputs (MEASURED): what the drawing calls read that the world calls
-      wrote (memwatch, the host image; the regions in `annotations/render-inputs.csv`, 26 of
-      its 69 not yet seen changing, among them 0E0A:4C5F's first and third tables: their
+      wrote (memwatch, the host image; the regions in `annotations/render-inputs.csv`, 24 of
+      its 67 not yet seen changing, among them 0E0A:4C5F's first and third tables: their
       class needs routes where they do, the other cars present, a crash, and the 0E0A:4C5F
       records' fields named; `tools/host_play.py` holds a key with `key+` and releases it
       with `key-`): the camera (the player's car on the road, lateral
@@ -135,22 +138,13 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       distance along the road through segment crossings and wraps, an angle by the shorter
       arc), discrete (the nearer tick's: gear, clock digits, car images, lights, the CRTC
       start) or derived by the drawing, in its class column.
-   b. The drawing's side effects (MEASURED; `make skip-draw`; source inventory, "The drawing
-      left out"): the 22 bytes of `annotations/render-effects.csv` are computed in the
-      rasterization itself (the background starts a search at 0E0A:367A, 0E0A:397B keeps
-      its minimum while drawing, the steering reads it next pass), so each comes from the
-      tick's own drawing in its place in the pass and a frame between ticks saves and
-      restores them. Open: 8 of them are read by the timer interrupt's sound driver
-      (through its event pointer DS:C7F1 and instrument pointer DS:C920), which can read a
-      frame's value while that frame draws: what they are to the sound, and whether a
-      frame's values can be heard.
-   c. The frame entry (shared): a frame drawn between ticks runs the drawing calls as
+   b. The frame entry (shared): a frame drawn between ticks runs the drawing calls as
       generated code from a port hook, with the world's state put back after; ask
       AmigaXDev for that facility (a call into a guest routine at an annotated entry from
       a hook, its register contract and stack) rather than restructure the loop here. No
       hand-written drawing; the speed work's native routines come later, through the
       replacement table.
-   d. The scheduler (`src/port/` hooks and the platform; the frame cap's hook at 07BE3
+   c. The scheduler (`src/port/` hooks and the platform; the frame cap's hook at 07BE3
       becomes it): the tick, the pass's world calls with the input read at its start, when
       29 CIA ticks have passed since the last; between ticks, frames at alpha = (the field
       a frame will be shown in - the tick's) / the tick's fields, clamped to [0, 1]: the
@@ -162,7 +156,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       ticks, doubling to 1,024. A crash, a police stop, a reset or a scene change takes the
       nearer tick unmixed and starts the history again. Other loops counted in passes
       (the crash, the stop, the finish, the menus) keep the capped pass.
-   e. Latency: an input read at tick k shows from the next frame and fully at tick k+1;
+   d. Latency: an input read at tick k shows from the next frame and fully at tick k+1;
       the original's frame comes at the end of a pass that takes the whole 0.2 s on the
       reference machine (24-50 ticks a pass at 1,800 cycles, MEASURED), so no later than
       it. Measured by paired runs from one state with and without a key.
