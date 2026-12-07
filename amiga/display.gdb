@@ -6,11 +6,12 @@
 # or the VBI where the platform presents and flips) whose display is settled: no guest store marked since the last
 # present (rt_vram_top >= rt_vram_bottom), no buffer queued and not yet shown
 # (queue.pending < 0, so queue.shown holds the last queued buffer, the one the VBI put on
-# the screen) and no DAC write unseen (rt_dac equal to the platform's copy, display->dac).
-# Then these are dumped into ../tmp/work/amiga-display/ (from amiga/, gdb's directory): the
-# guest's mode 13h frame (linear A0000h, 64000 bytes; guest memory reversed, linear L at
-# rt_guest - L, src/runtime/runtime.h), rt_dac, the shown buffer's eight bitplanes and its
-# copper list. Bounded by 200 visits (about 40 s of emulated time at the capped 5 a second).
+# the screen) and no DAC write unseen (rt_dac equal to the platform's copy, display->dac);
+# with $want_shake (amiga/shake.gdb) the CRTC start nonzero as well. Then these are dumped
+# into ../tmp/work/amiga-display/ (from amiga/, gdb's directory): VGA memory (linear A0000h,
+# all 64 KiB, the shown frame from byte start x 4 on, wrapping; guest memory reversed,
+# linear L at rt_guest - L, src/runtime/runtime.h), rt_dac, the shown buffer's eight
+# bitplanes and its copper list. Bounded by 200 visits (about 40 s of emulated time at the capped 5 a second).
 # gdb aborts the whole file at the first unknown symbol: keep in step with the source.
 set $d = Td3::application->display
 set $visits = 0
@@ -24,7 +25,7 @@ while $visits < 200 && !$settled
     quit 1
   end
   set $visits = $visits + 1
-  if rt_vram_top >= rt_vram_bottom && $d->queue.pending < 0
+  if rt_vram_top >= rt_vram_bottom && $d->queue.pending < 0 && (!$want_shake || 'vga.c'::rt_vga_regs.start != 0)
     set $k = 0
     while $k < 192 && ((unsigned int *) rt_dac)[$k] == ((unsigned int *) $d->dac)[$k]
       set $k = $k + 1
@@ -43,7 +44,7 @@ if !$settled
 end
 set $b = $d->queue.shown
 # dump takes its start and end as single words: no spaces in them.
-set $g0 = rt_guest - 0xa0000 - 63999
+set $g0 = rt_guest - 0xa0000 - 65535
 set $g1 = rt_guest - 0xa0000 + 1
 dump binary memory ../tmp/work/amiga-display/guest.bin $g0 $g1
 set $dac0 = (unsigned char *) &rt_dac
@@ -78,5 +79,5 @@ dump binary memory ../tmp/work/amiga-display/plane6.bin $p0 $p1
 set $p0 = $d->bm[$b].Planes[7]
 set $p1 = $p0 + $bpr * $rows
 dump binary memory ../tmp/work/amiga-display/plane7.bin $p0 $p1
-printf "TD3_DISPLAY_DUMP buffer=%d serial=%u mode=%x bpr=%u rows=%u planes=%x,%x,%x,%x,%x,%x,%x,%x visits=%d unsettled=%d shown=%u\n", $b, $d->queuedSerial, *(unsigned char *)(rt_guest - 0x449), $bpr, $rows, $d->bm[$b].Planes[0], $d->bm[$b].Planes[1], $d->bm[$b].Planes[2], $d->bm[$b].Planes[3], $d->bm[$b].Planes[4], $d->bm[$b].Planes[5], $d->bm[$b].Planes[6], $d->bm[$b].Planes[7], $visits, $unsettled, amiga_display_count
+printf "TD3_DISPLAY_DUMP buffer=%d serial=%u mode=%x bpr=%u rows=%u planes=%x,%x,%x,%x,%x,%x,%x,%x visits=%d unsettled=%d shown=%u start=%x\n", $b, $d->queuedSerial, *(unsigned char *)(rt_guest - 0x449), $bpr, $rows, $d->bm[$b].Planes[0], $d->bm[$b].Planes[1], $d->bm[$b].Planes[2], $d->bm[$b].Planes[3], $d->bm[$b].Planes[4], $d->bm[$b].Planes[5], $d->bm[$b].Planes[6], $d->bm[$b].Planes[7], $visits, $unsettled, amiga_display_count, 'vga.c'::rt_vga_regs.start
 quit 0

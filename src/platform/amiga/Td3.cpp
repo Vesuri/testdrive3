@@ -605,6 +605,9 @@ void Td3::finishDisplayUpdate(uint16_t back)
 
 void Td3::present(const uint8_t* frame, const struct plat_rect* rects, int32_t n)
 {
+#ifdef TD3_PLANT_SHAKE_STILL  // the shake check's plant (tests/amiga_smoke.py): shaken frames never shown
+    if (rt_vga_regs.start) return;
+#endif
     uint16_t back = beginDisplayUpdate();
     display->frame = frame;
     for (int32_t k = 0; k < n; ++k) {

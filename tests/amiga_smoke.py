@@ -12,7 +12,8 @@ guest store marked since the last present, no buffer queued and not yet shown, n
 unseen; amiga/display.gdb), the shown buffer is decoded as the hardware fetches it, from its
 copper list: the bitplane pointers (equal to the buffer's), BPLCON0's eight
 planes, BPL1MOD/BPL2MOD for the row stride and the colour registers through BPLCON3's bank
-and LOCT. Every one of the 64000 pixels must equal the guest's mode 13h frame (linear A0000h)
+and LOCT. Every one of the 64000 pixels must equal the guest's mode 13h frame (VGA memory at linear
+A0000h from byte CRTC start x 4 on, wrapping at 64 KiB)
 and every one of the 256 colours rt_dac's 6-bit values widened to 8 by repeating the top
 bits (Td3.cpp buildPalette), else the first differing pixel or colour is named
 (TD3_DISPLAY_FAIL). Then the plants, each of which must end without TD3_SMOKE_OK and with the line that
@@ -52,6 +53,14 @@ plant:
 - answer: N at the select screen's prompt (amiga/quit_no.gdb): the game stays, so the
   fixture's field bound ends the run with TD3_QUIT_FAIL.
 
+Then the shake (amiga/shake.gdb; --no-shake leaves it out): the reference route's Up taps
+into the collision shake (TD3_SHAKE, the CRTC start nonzero), then the display check at a
+settled display with the start still nonzero: every pixel equal to VGA memory from byte
+start x 4 on, wrapping at 64 KiB (TD3_DISPLAY_OK), and its plant:
+
+- still: an image built with TD3_PLANT_SHAKE_STILL (no present while the start is nonzero, so
+  the screen keeps the unshaken frame): TD3_DISPLAY_FAIL.
+
 Plants are built in build/amiga-plant-NAME from amiga/Makefile (PLANT_CFLAGS). Each run is
 bounded by the emulated fields of the fixture's first phase and by the fs-uae CPU time limit
 the Makefile sets (ulimit -t). Exit 0 only when the good run passes and every plant is caught.
@@ -71,7 +80,8 @@ REPO = Path(__file__).resolve().parent.parent
 FIXTURE = REPO / "amiga/smoke.gdb"
 JOYSTICK = REPO / "amiga/joystick.gdb"
 QUIT = REPO / "amiga/quit.gdb"
-TOKENS = {JOYSTICK: ("TD3_JOY_OK ",), QUIT: ("TD3_QUIT_OK ",)}
+SHAKE = REPO / "amiga/shake.gdb"
+TOKENS = {JOYSTICK: ("TD3_JOY_OK ",), QUIT: ("TD3_QUIT_OK ",), SHAKE: ("TD3_SHAKE ", "TD3_DISPLAY_OK ")}
 PLANTS = {
     "missing": {"remove": "SCENE01.DAT"},
     "stop": {"cflags": "-DTD3_PLANT_STOP", "expect": "TD3_PLANT_STOP"},
@@ -83,6 +93,7 @@ PLANTS = {
     "onsets": {"cflags": "-DTD3_PLANT_FIELD_ONSETS", "expect": "passes: the note timing"},
     "withdraw": {"cflags": "-DTD3_PLANT_WITHDRAW", "expect": "passes: the frames"},
     "stick": {"cflags": "-DTD3_PLANT_NO_STICK", "fixture": JOYSTICK, "expect": "TD3_JOY_FAIL"},
+    "still": {"cflags": "-DTD3_PLANT_SHAKE_STILL", "fixture": SHAKE, "expect": "TD3_DISPLAY_FAIL"},
     "answer": {"fixture": REPO / "amiga/quit_no.gdb", "expect": "TD3_QUIT_FAIL"},
 }
 
@@ -96,14 +107,14 @@ DUMPS = REPO / "tmp/work/amiga-display"   # amiga/display.gdb's ../tmp/work/amig
 
 
 def smoke(elf: Path, exe: Path, fixture: Path = FIXTURE, **env) -> str:
-    if fixture == FIXTURE:
+    if fixture in (FIXTURE, SHAKE):
         shutil.rmtree(DUMPS, ignore_errors=True)
         DUMPS.mkdir(parents=True)
     r = sh(f'nice -n 10 python3 tools/gate_launch.py amiga/debug.sh "{fixture}" "{exe}"',
            TD3_ELF=str(elf), WINDOW="none", **env)
     out = r.stdout + r.stderr
-    if fixture == FIXTURE and any(l.startswith("TD3_DISPLAY_DUMP ") for l in out.splitlines()):
-        out += "\n" + display(out) + "\n"
+    if fixture in (FIXTURE, SHAKE) and any(l.startswith("TD3_DISPLAY_DUMP ") for l in out.splitlines()):
+        out += "\n" + display(out, fixture == SHAKE) + "\n"
     return out
 
 
@@ -135,8 +146,10 @@ def copper_display(words: list[int]) -> tuple[dict[int, int], list[int | None], 
     return regs, colours, pointers
 
 
-def display(out: str) -> str:
-    """TD3_DISPLAY_OK, or TD3_DISPLAY_FAIL naming the first differing pixel or colour."""
+def display(out: str, shaken: bool = False) -> str:
+    """TD3_DISPLAY_OK, or TD3_DISPLAY_FAIL naming the first differing pixel or colour. The
+    shown frame is VGA memory from byte start x 4 on, wrapping at 64 KiB (the CRTC start in
+    chained mode 13h); shaken (amiga/shake.gdb) needs the start nonzero."""
     m = re.search(r"^TD3_DISPLAY_DUMP buffer=(\d+) serial=(\d+) mode=(\w+) bpr=(\d+) rows=(\d+) "
                   r"planes=([\w,]+)", out, re.M)
     if not m:
@@ -145,12 +158,19 @@ def display(out: str) -> str:
         return f"TD3_DISPLAY_FAIL the guest's video mode is {m[3]}h, not 13h"
     bpr, rows = int(m[4]), int(m[5])
     planes_at = [int(p, 16) for p in m[6].split(",")]
-    guest = (DUMPS / "guest.bin").read_bytes()[::-1]    # reversed: linear A0000h + o at -o
+    s = re.search(r"^TD3_DISPLAY_DUMP .* start=(\w+)$", out, re.M)
+    if not s:
+        return "TD3_DISPLAY_FAIL no CRTC start in the dump line"
+    start4 = int(s[1], 16) * 4
+    if shaken and not start4:
+        return "TD3_DISPLAY_FAIL the CRTC start is 0: no shake to compare"
+    vram = (DUMPS / "guest.bin").read_bytes()[::-1]     # reversed: linear A0000h + o at -o
     dac = (DUMPS / "dac.bin").read_bytes()
     cop = (DUMPS / "copper.bin").read_bytes()
     planes = [(DUMPS / f"plane{p}.bin").read_bytes() for p in range(8)]
-    if len(guest) != 64000 or len(dac) != 768 or len(cop) != 2400 or any(len(p) != bpr * rows for p in planes):
+    if len(vram) != 65536 or len(dac) != 768 or len(cop) != 2400 or any(len(p) != bpr * rows for p in planes):
         return "TD3_DISPLAY_FAIL a dump has the wrong size"
+    guest = bytes(vram[(start4 + o) & 0xFFFF] for o in range(64000))   # the shown frame
     words = [int.from_bytes(cop[k:k + 2], "big") for k in range(0, len(cop), 2)]
     regs, colours, pointers = copper_display(words)
     con0 = regs.get(0x100, 0)
@@ -188,12 +208,12 @@ def display(out: str) -> str:
     used = len(set(guest))
     if used < 16:   # a blank frame on a blank screen would match: the drive's frame has many
         return f"TD3_DISPLAY_FAIL the guest's frame has only {used} distinct pixel values"
-    return f"TD3_DISPLAY_OK buffer={m[1]} serial={m[2]} pixels=64000 colours=256 distinct={used}"
+    return f"TD3_DISPLAY_OK buffer={m[1]} serial={m[2]} start={start4 // 4:x} pixels=64000 colours=256 distinct={used}"
 
 
 def lines(out: str) -> list[str]:
     return [l for l in out.splitlines()
-            if l.startswith(("TD3_SMOKE", "TD3_JOY", "TD3_PLANT", "TD3_DISPLAY", "TD3_QUIT", "Gate emulator"))]
+            if l.startswith(("TD3_SMOKE", "TD3_SHAKE", "TD3_JOY", "TD3_PLANT", "TD3_DISPLAY", "TD3_QUIT", "Gate emulator"))]
 
 
 def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
@@ -215,6 +235,7 @@ def main() -> int:
     ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets", help="the plants to run ('' none)")
     ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
     ap.add_argument("--no-quit", action="store_true", help="leave out the quit run and its plant")
+    ap.add_argument("--no-shake", action="store_true", help="leave out the shake run and its plant")
     ap.add_argument("--no-good", action="store_true", help="the plants only")
     ap.add_argument("--exe", type=Path, default=REPO / "amiga/out/Td3.exe",
                     help="the good runs' executable (make package: the image without symbols; "
@@ -224,7 +245,8 @@ def main() -> int:
     if not a.no_good:
         runs = [(FIXTURE, ("TD3_SMOKE_OK ", "TD3_DISPLAY_OK "))] + (
             [(JOYSTICK, TOKENS[JOYSTICK])] if not a.no_joystick else []) + (
-            [(QUIT, TOKENS[QUIT])] if not a.no_quit else [])
+            [(QUIT, TOKENS[QUIT])] if not a.no_quit else []) + (
+            [(SHAKE, TOKENS[SHAKE])] if not a.no_shake else [])
         for fixture, tokens in runs:
             out = smoke(REPO / "amiga/out/Td3.elf", a.exe.resolve(), fixture)
             for l in lines(out):
@@ -235,7 +257,7 @@ def main() -> int:
                 print(out[-3000:])
             ok &= passed
     plants = [p for p in a.plants.split(",") if p] + (["stick"] if not a.no_joystick else []) + (
-        ["answer"] if not a.no_quit else [])
+        ["answer"] if not a.no_quit else []) + (["still"] if not a.no_shake else [])
     for name in plants:
         plant = PLANTS[name]
         elf, exe = REPO / "amiga/out/Td3.elf", REPO / "amiga/out/Td3.exe"
@@ -255,7 +277,7 @@ def main() -> int:
                   TOKENS.get(fixture, ("TD3_SMOKE_OK", "TD3_DISPLAY_OK")))
         passed = all(any(l.startswith(t) for l in out.splitlines()) for t in tokens)
         named = plant.get("expect", "TD3_SMOKE_") in "\n".join(
-            l for l in out.splitlines() if l.startswith(("TD3_SMOKE_", "TD3_JOY", "TD3_DISPLAY_", "TD3_QUIT")))
+            l for l in out.splitlines() if l.startswith(("TD3_SMOKE_", "TD3_SHAKE", "TD3_JOY", "TD3_DISPLAY_", "TD3_QUIT")))
         caught = not passed and named
         print(f"plant {name}:", "caught" if caught else "MISSED")
         ok &= caught

@@ -79,11 +79,21 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    bit 3 for the whole vertical blank, 231 fields for a fade-out, now 19 on a1200-030
    (380 ms, scratch fixture) against the reference's 451-461 ms for the same 16 palette
    loads (three fade-outs at fixed 1,800 cycles, probes at 0CCA9 and 0CCD5, MEASURED): a
-   load a 50 Hz field or two on the Amiga, two 70 Hz frames on the VGA. The collision shake (0E0A:0EA0:
-   CRTC starts F0h, 50h, 50h, 0 from 1749:000D, nonzero on every longer reference drive) is
-   shown from VGA memory at start x 4 (shared runtime at AmigaXDev 2866778); on a1200-030 the
-   reference route's Up taps reach it without a stop (scratch fixture), its pixels under the
-   offset not yet compared on the Amiga.
+   load a 50 Hz field or two on the Amiga, two 70 Hz frames on the VGA. The collision shake (0E0A:0EA0) moves the CRTC start
+   through 1749:000D (start = y x 80 + x / 4) from a table of (y, x) byte pairs at
+   0E0A:0E80, read from the entry DS:9432 - 1 down to entry 0 (DERIVED from the code):
+   DS:9432 is armed with 4 (0E0A:0ED7: starts F0h, 50h, 50h, 0, whole rows), 5 (0E0A:3357,
+   4499, 45A5: entry 4 adds start 1, 4 pixels left), 10h (0E0A:0E47: entries 15 to 0, up to
+   start 282h, 8 rows and 8 pixels, past the 1,536 bytes of VGA memory under the frame, so
+   the bottom rows show the frame's top rows) and computed values (096F:0879 and 08D3,
+   `bp-12 + 1`, bounds not yet known). It is shown from VGA memory at start x 4 (the shared
+   runtime's conversion), checked by `make smoke`'s shake run (`amiga/shake.gdb`: the
+   reference route's Up taps until the start is nonzero, then the display check with the
+   shown frame decoded from VGA memory at the start, wrapping at 64 KiB; TD3_DISPLAY_OK at
+   start F0h and at start 1 on a1200-030, MEASURED; a plant never showing shaken frames
+   caught). The design row "Collision shake" assumed whole rows within 4 spare rows; the
+   4- and 8-pixel starts and the rows past the spare rows are put to the owner before the
+   copper version is built.
    Gate 5 passed on 2026-12-06: `make smoke` on `a1200-030` builds the image from generated code,
    reaches the drive (TD3_SMOKE_OK at the 30th visit of T_0794A), shows the guest's frame on
    the AGA screen pixel for pixel (TD3_DISPLAY_OK), checks the CIA rate and the asynchronous
