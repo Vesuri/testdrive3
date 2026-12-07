@@ -87,6 +87,76 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    is to the reference's OPL is the shared re-hoster's own check (AmigaXDev), not yet heard
    against the reference by the owner. Next, after P5 (`docs/phases.md`): whole-game
    lockstep with the bypass validated against the right-answer run, then the speed work.
-2. After the port is done: separate the simulation from the rendering (design "Frame
-   rate"): a fixed-rate simulation step, rendering as fast as the machine allows,
-   interpolated between world steps. Planned with its validation once the port plays.
+2. Separate the simulation from the rendering and draw interpolated frames between world
+   steps (design "Frame rate"; shared `playbooks/fixed-time-simulation.md` and
+   `simulation-and-presentation.md`): 50 frames a second, a new one every field, with the
+   world at true speed (owner, 2026-12-07). The world step stays the original's: one
+   driving pass, 0.2 s of race clock and physics, due every 29 CIA ticks (5.02 a second,
+   B6C2 = 29, as the frame cap holds it now), so a tick is the capped port's pass and is
+   checked against it; about 10 frames a tick show the world mixed between the last two
+   ticks. In order:
+   a. Map the pass (MEASURED): the calls from the loop head 078C:008A to the wait at
+      078C:031D on the reference route and the host image, each with its instructions and
+      its reads and writes (`tools/memwatch.c`), named in `disasm/symbols.csv`: which
+      advance the world (`drive_input` 01DE4, the steering 096F:0000, the race clock
+      0EA0:00BC, the other cars, collisions), which only draw (the view into the game's
+      frame buffer, `frame_copy` 0D703, the frame calls storing to A000h directly:
+      dashboard, mirror) and which do both; whether the dashboard is drawn every pass or
+      on change.
+   b. Price it on the Amiga (MEASURED, one route for all): per pass on the `a1200-030`
+      preset, and the 020, 040 and 060 presets, the fields in the world calls, the drawing,
+      the copy to VRAM and the present (c2p, the queue), in the early drive and the
+      heaviest stretch (passes 1,050-1,099). A frame every field needs drawing and present
+      within (200 ms - the world's) / 10 per tick: a table per preset of the frame rate
+      today's drawing allows, put to the owner with the preset 50 is set for. The gap is
+      what the speed work after this item closes.
+   c. The drawing's inputs (MEASURED): what the drawing calls read that the world calls
+      wrote (memwatch, the host image): the camera (the player's car on the road, lateral
+      offset, heading, pitch), the other cars, the road and scenery position, the
+      dashboard's values, the shake. Each continuous (mixed: a position as one fixed-point
+      distance along the road through segment crossings and wraps, an angle by the shorter
+      arc), discrete (the nearer tick's: gear, clock digits, car images, lights, the CRTC
+      start) or derived by the drawing; in a new `annotations/render-inputs.csv`.
+   d. The drawing's side effects (MEASURED): each write by a drawing call that a world call
+      reads later (an off-road flag, the generator at 0000:0F30, sound triggers, a depth
+      sort, a collision test), kept in the tick or saved and restored around frames. Gate:
+      a host build that leaves the drawing out of every other pass keeps host lockstep
+      through the drive milestone, RAM equal at every pass head but for the frame buffer
+      and the declared drawing scratch; a plant leaving one such write in a skipped pass
+      is caught.
+   e. The frame entry (shared): a frame drawn between ticks runs the drawing calls as
+      generated code from a port hook, with the world's state put back after; ask
+      AmigaXDev for that facility (a call into a guest routine at an annotated entry from
+      a hook, its register contract and stack) rather than restructure the loop here. No
+      hand-written drawing; the speed work's native routines come later, through the
+      replacement table.
+   f. The scheduler (`src/port/` hooks and the platform; the frame cap's hook at 07BE3
+      becomes it): the tick, the pass's world calls with the input read at its start, when
+      29 CIA ticks have passed since the last; between ticks, frames at alpha = (the field
+      a frame will be shown in - the tick's) / the tick's fields, clamped to [0, 1]: the
+      inputs mixed from tick k-1's toward tick k's written over the guest's, the drawing
+      and the copy run, the inputs put back, then presented. Paced from the last present
+      (the next frame starts once the last is queued); the tick runs first when due; a
+      frame at alpha 1 forced after 3 ticks without one; interpolation off (each pass
+      drawing as now) when frames fall below one a tick over 8 ticks, retried after 64
+      ticks, doubling to 1,024. A crash, a police stop, a reset or a scene change takes the
+      nearer tick unmixed and starts the history again. Other loops counted in passes
+      (the crash, the stop, the finish, the menus) keep the capped pass.
+   g. Latency: an input read at tick k shows from the next frame and fully at tick k+1;
+      the original's frame comes at the end of a pass that takes the whole 0.2 s on the
+      reference machine (24-50 ticks a pass at 1,800 cycles, MEASURED), so no later than
+      it. Measured by paired runs from one state with and without a key.
+   The gates, each with a plant: ticks unchanged (host lockstep with n frames drawn a tick
+   at fixed alphas 0, 1/n, ..., RAM equal at every pass head; plant: a mixed input not put
+   back); the inputs complete (on every tick of the route the frame at alpha 0 is tick
+   k-1's own frame pixel for pixel and at alpha 1 tick k's; plant: one input left out of
+   the mix); frames write only the frame buffer, VRAM and the declared drawing scratch
+   (memwatch; plant: a world write left in a frame); true speed on the Amiga (in 120 s of
+   emulated time 602 ticks, plus or minus 1, and the race clock at 2:00, frames dropped
+   before ticks; `make two-minutes` on the frames build); smooth (while moving, the
+   camera's distance along the road grows every frame, no step back at a tick or a
+   segment crossing); the frame rate (frames shown a second on each preset over one
+   route, against 50; the display check at a frame between ticks); the owner's drive.
+   Then the speed work: the drawing and the present within a field on the chosen preset,
+   each change under these gates (profiled, native routines through the replacement table,
+   the copy to VRAM and the c2p as seams).
