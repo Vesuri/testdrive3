@@ -11,6 +11,26 @@
 source drive.gdb
 set $flag_at = 0x2c1b2
 set $steer_at = 0x35551
+# The calibration (DERIVED from 01B6C and 01E44): DS:BC the X minimum, BE the centre, C0 the
+# maximum, C2 the latest X (two reads summed); right needs C2 > BE + (C0 - BE) / 8, left
+# C2 < BE - (BE - BC) / 4. A guest word at DS:o is big-endian at rt_guest - (0x2c120 + o) - 1.
+# td3_steer: DS:9431's bits as any of 25 fields saw them (about five passes). drive_input
+# (01DE4) clears it at 01DEC and sets its bits at 01E44 only after the gameport read
+# (0C15:06D6), a 201h poll that lasts as long as the axis count: one sample at an arbitrary
+# field read 00 with the stick right in 4 of 12 runs, the game's X at 340 against a threshold
+# of 193 (MEASURED 2026-12-07). Bounded by fields: a stopped loop is not waited for.
+define td3_steer
+  set $arg0 = 0
+  set $f = 0
+  while $f < 25
+    monitor fields 1
+    set $arg0 = $arg0 | *(unsigned char *)(rt_guest - $steer_at)
+    set $f = $f + 1
+  end
+end
+define td3_calib
+  printf "TD3_JOY calibration %s: X min %u centre %u max %u now %u\n", $arg0, *(unsigned short *)(rt_guest - 0x2c1dd), *(unsigned short *)(rt_guest - 0x2c1df), *(unsigned short *)(rt_guest - 0x2c1e1), *(unsigned short *)(rt_guest - 0x2c1e3)
+end
 # Ctrl-J at the driving loop's 11th pass (make joy presses it at the 10th): the first passes
 # come only after the drive's scene has loaded, well after DS:0086 turns 5.
 break T_0794A
@@ -50,19 +70,21 @@ monitor input JOY2_FIRE_BUTTON 1
 monitor fields 10
 monitor input JOY2_FIRE_BUTTON 0
 monitor fields 150
-set $centre = *(unsigned char *)(rt_guest - $steer_at)
-# A release and the next press two fields apart: the harness's events on one axis in the
-# same field can apply out of order and leave it centred (once in three runs: right read 00).
+td3_steer $centre
+td3_calib "centre"
+# A release and the next press two fields apart.
 monitor input JOY2_LEFT 1
 monitor fields 100
-set $left = *(unsigned char *)(rt_guest - $steer_at)
+td3_steer $left
 set $joy_left = *(unsigned short *)0xdff00c
+td3_calib "left"
 monitor input JOY2_LEFT 0
 monitor fields 2
 monitor input JOY2_RIGHT 1
 monitor fields 100
-set $right = *(unsigned char *)(rt_guest - $steer_at)
+td3_steer $right
 set $joy_right = *(unsigned short *)0xdff00c
+td3_calib "right"
 monitor input JOY2_RIGHT 0
 set $reads = rt_joystick_reads - $reads0
 printf "TD3_JOY steering DS:9431: centre %02x, left %02x, right %02x; 201h reads %u; JOY1DAT left %04x right %04x\n", $centre, $left, $right, $reads, $joy_left, $joy_right

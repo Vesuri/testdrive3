@@ -36,7 +36,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    timer's rate ignored, a c2p row overwritten, a palette entry flipped and the dirty rows
    below 160 dropped are caught; then the joystick,
    `amiga/joystick.gdb`: Ctrl-J at the drive's 11th pass turns joystick steering on and
-   calibrates from port 2, the steering bits following the stick, a stick left unread caught;
+   calibrates from port 2, the steering bits following the stick (as any of 25 fields saw
+   them: `drive_input` clears them at 01DEC and sets them at 01E44, so one sample between
+   the two read 00 in 4 of 12 runs, MEASURED), a stick left unread caught;
    the production key drain leaves keys to the game's own INT 09h, `RT_KEY_DRAIN_GUARD`);
    `make amiga-play` opens a window. The host IRQ0 monitor the asynchronous delivery relies on
    (design "IRQ0 delivery") runs in `make host-run`: `tests/irq_monitor.py` from Ultima
@@ -77,9 +79,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    bit 3 for the whole vertical blank, 231 fields for a fade-out, now 19 on a1200-030
    (380 ms, scratch fixture) against the reference's 451-461 ms for the same 16 palette
    loads (three fade-outs at fixed 1,800 cycles, probes at 0CCA9 and 0CCD5, MEASURED): a
-   load a 50 Hz field or two on the Amiga, two 70 Hz frames on the VGA. Open: the joystick run read left
-   00 with JOY1DAT FF00h held for 100 fields in 1 of 5 runs (4 reruns pass; the earlier right
-   00 in 2 of 6 likely the same fault, its cause unknown). The collision shake (0E0A:0EA0:
+   load a 50 Hz field or two on the Amiga, two 70 Hz frames on the VGA. The collision shake (0E0A:0EA0:
    CRTC starts F0h, 50h, 50h, 0 from 1749:000D, nonzero on every longer reference drive) is
    shown from VGA memory at start x 4 (shared runtime at AmigaXDev 2866778); on a1200-030 the
    reference route's Up taps reach it without a stop (scratch fixture), its pixels under the
