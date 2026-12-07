@@ -7,11 +7,12 @@
 # present (rt_vram_top >= rt_vram_bottom), no buffer queued and not yet shown
 # (queue.pending < 0, so queue.shown holds the last queued buffer, the one the VBI put on
 # the screen) and no DAC write unseen (rt_dac equal to the platform's copy, display->dac);
-# with $want_shake (amiga/shake.gdb) the CRTC start nonzero as well. Then these are dumped
+# with $want_shake (amiga/shake.gdb) the CRTC start nonzero as well; and the start the
+# shared runtime last presented (video.c presented_start) the guest's. Then these are dumped
 # into ../tmp/work/amiga-display/ (from amiga/, gdb's directory): VGA memory (linear A0000h,
 # all 64 KiB, the shown frame from byte start x 4 on, wrapping; guest memory reversed,
 # linear L at rt_guest - L, src/runtime/runtime.h), rt_dac, the shown buffer's eight
-# bitplanes and its copper list. Bounded by 200 visits (about 40 s of emulated time at the capped 5 a second).
+# bitplanes and its copper list, then the real video (below). Bounded by 200 visits (about 40 s of emulated time at the capped 5 a second).
 # gdb aborts the whole file at the first unknown symbol: keep in step with the source.
 set $d = Td3::application->display
 set $visits = 0
@@ -25,7 +26,7 @@ while $visits < 200 && !$settled
     quit 1
   end
   set $visits = $visits + 1
-  if rt_vram_top >= rt_vram_bottom && $d->queue.pending < 0 && (!$want_shake || 'vga.c'::rt_vga_regs.start != 0)
+  if rt_vram_top >= rt_vram_bottom && $d->queue.pending < 0 && (!$want_shake || 'vga.c'::rt_vga_regs.start != 0) && 'vga.c'::rt_vga_regs.start == 'video.c'::presented_start
     set $k = 0
     while $k < 192 && ((unsigned int *) rt_dac)[$k] == ((unsigned int *) $d->dac)[$k]
       set $k = $k + 1
@@ -55,29 +56,40 @@ set $c1 = $c0 + 600
 dump binary memory ../tmp/work/amiga-display/copper.bin $c0 $c1
 set $bpr = $d->bm[$b].BytesPerRow
 set $rows = $d->bm[$b].Rows
-set $p0 = $d->bm[$b].Planes[0]
-set $p1 = $p0 + $bpr * $rows
+# Each plane's whole allocation (src/platform/amiga/Td3.cpp: the padding the scroll's fetch
+# reads before and after the frame, and the spare rows under it): $plane bytes from $frame
+# before the plane's frame.
+set $plane = $d->bm[$b].Planes[1] - $d->bm[$b].Planes[0]
+set $frame = $d->bm[$b].Planes[0] - $d->screen[$b]
+set $p0 = $d->bm[$b].Planes[0] - $frame
+set $p1 = $p0 + $plane
 dump binary memory ../tmp/work/amiga-display/plane0.bin $p0 $p1
-set $p0 = $d->bm[$b].Planes[1]
-set $p1 = $p0 + $bpr * $rows
+set $p0 = $d->bm[$b].Planes[1] - $frame
+set $p1 = $p0 + $plane
 dump binary memory ../tmp/work/amiga-display/plane1.bin $p0 $p1
-set $p0 = $d->bm[$b].Planes[2]
-set $p1 = $p0 + $bpr * $rows
+set $p0 = $d->bm[$b].Planes[2] - $frame
+set $p1 = $p0 + $plane
 dump binary memory ../tmp/work/amiga-display/plane2.bin $p0 $p1
-set $p0 = $d->bm[$b].Planes[3]
-set $p1 = $p0 + $bpr * $rows
+set $p0 = $d->bm[$b].Planes[3] - $frame
+set $p1 = $p0 + $plane
 dump binary memory ../tmp/work/amiga-display/plane3.bin $p0 $p1
-set $p0 = $d->bm[$b].Planes[4]
-set $p1 = $p0 + $bpr * $rows
+set $p0 = $d->bm[$b].Planes[4] - $frame
+set $p1 = $p0 + $plane
 dump binary memory ../tmp/work/amiga-display/plane4.bin $p0 $p1
-set $p0 = $d->bm[$b].Planes[5]
-set $p1 = $p0 + $bpr * $rows
+set $p0 = $d->bm[$b].Planes[5] - $frame
+set $p1 = $p0 + $plane
 dump binary memory ../tmp/work/amiga-display/plane5.bin $p0 $p1
-set $p0 = $d->bm[$b].Planes[6]
-set $p1 = $p0 + $bpr * $rows
+set $p0 = $d->bm[$b].Planes[6] - $frame
+set $p1 = $p0 + $plane
 dump binary memory ../tmp/work/amiga-display/plane6.bin $p0 $p1
-set $p0 = $d->bm[$b].Planes[7]
-set $p1 = $p0 + $bpr * $rows
+set $p0 = $d->bm[$b].Planes[7] - $frame
+set $p1 = $p0 + $plane
 dump binary memory ../tmp/work/amiga-display/plane7.bin $p0 $p1
-printf "TD3_DISPLAY_DUMP buffer=%d serial=%u mode=%x bpr=%u rows=%u planes=%x,%x,%x,%x,%x,%x,%x,%x visits=%d unsettled=%d shown=%u start=%x\n", $b, $d->queuedSerial, *(unsigned char *)(rt_guest - 0x449), $bpr, $rows, $d->bm[$b].Planes[0], $d->bm[$b].Planes[1], $d->bm[$b].Planes[2], $d->bm[$b].Planes[3], $d->bm[$b].Planes[4], $d->bm[$b].Planes[5], $d->bm[$b].Planes[6], $d->bm[$b].Planes[7], $visits, $unsettled, amiga_display_count, 'vga.c'::rt_vga_regs.start
+printf "TD3_DISPLAY_DUMP buffer=%d serial=%u mode=%x bpr=%u rows=%u plane=%u frame=%u planes=%x,%x,%x,%x,%x,%x,%x,%x visits=%d unsettled=%d shown=%u start=%x\n", $b, $d->queuedSerial, *(unsigned char *)(rt_guest - 0x449), $bpr, $rows, $plane, $frame, $d->bm[$b].Planes[0], $d->bm[$b].Planes[1], $d->bm[$b].Planes[2], $d->bm[$b].Planes[3], $d->bm[$b].Planes[4], $d->bm[$b].Planes[5], $d->bm[$b].Planes[6], $d->bm[$b].Planes[7], $visits, $unsettled, amiga_display_count, 'vga.c'::rt_vga_regs.start
+# The emulator's real video: a one-field profile's screenshot is the field before the traced
+# one, the shown buffer at this stop (shared docs/reference/headless-fsuae.md); no buffer may
+# be handed off meanwhile. The stub takes the file quoted: a relative path, no spaces.
+set $video_shown = amiga_display_count
+monitor profile 1 "" "../tmp/work/amiga-display/video.bin"
+printf "TD3_DISPLAY_VIDEO shown %u -> %u\n", $video_shown, amiga_display_count
 quit 0

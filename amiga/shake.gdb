@@ -4,8 +4,8 @@
 # every 4 fields; the game's shake, 0E0A:0EA0, reached at the 29th to 32nd step on a1200-030,
 # MEASURED 2026-12-06 and 07), at most 60 steps. Then at visits of the driving loop's head a settled
 # display (amiga/display.gdb's conditions) with the start still nonzero, at most 200 visits,
-# and the dumps (amiga/display.gdb), which tests/amiga_smoke.py decodes as the frame
-# shown from VGA memory at the start x 4, wrapping at 64 KiB.
+# and the dumps and the real video (amiga/display.gdb), which tests/amiga_smoke.py compares
+# with the frame shown from VGA memory at the start x 4, colour 0 past its end.
 source drive.gdb
 # rt_vga_regs by its file: once C++ code names the runtime's struct rt_vga_regs (a plant in
 # Td3.cpp), gdb takes the bare name for the type and the expression fails.

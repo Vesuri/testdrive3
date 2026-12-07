@@ -86,14 +86,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    4499, 45A5: entry 4 adds start 1, 4 pixels left), 10h (0E0A:0E47: entries 15 to 0, up to
    start 282h, 8 rows and 8 pixels, past the 1,536 bytes of VGA memory under the frame, so
    the bottom rows show the frame's top rows) and computed values (096F:0879 and 08D3,
-   `bp-12 + 1`, bounds not yet known). It is shown from VGA memory at start x 4 (the shared
-   runtime's conversion), checked by `make smoke`'s shake run (`amiga/shake.gdb`: the
-   reference route's Up taps until the start is nonzero, then the display check with the
-   shown frame decoded from VGA memory at the start, wrapping at 64 KiB; TD3_DISPLAY_OK at
-   start F0h and at start 1 on a1200-030, MEASURED; a plant never showing shaken frames
-   caught). Next, the copper and `BPLCON1` version (design "Collision shake",
-   owner 2026-12-07: rows past VGA memory's end colour 0), checked by the same run and in
-   the emulator's real video.
+   `bp-12 + 1`, bounds not yet known: a start past the 9 spare rows stops by name). The AGA
+   screen shows it by the copper and `BPLCON1` (design "Collision shake"; the shared
+   runtime's `RT_CRTC_START_PLATFORM`): every plane fetched one 64-bit word earlier, its
+   pointers and delay set from the start at each present, colour 0 past VGA memory's end.
+   `make smoke`'s display check decodes the shown buffer's FMODE 3 fetch from its copper list
+   and compares the emulator's real video (a one-field profile's screenshot) pixel for pixel,
+   unshaken and in the shake run (`amiga/shake.gdb`: the reference route's Up taps until the
+   start is nonzero; equal at starts 1 and 50h on a1200-030, MEASURED; plants leaving the
+   start unshown and flipping every pen by BPLCON4, which only the real video sees, caught).
    Gate 5 passed on 2026-12-06: `make smoke` on `a1200-030` builds the image from generated code,
    reaches the drive (TD3_SMOKE_OK at the 30th visit of T_0794A), shows the guest's frame on
    the AGA screen pixel for pixel (TD3_DISPLAY_OK), checks the CIA rate and the asynchronous

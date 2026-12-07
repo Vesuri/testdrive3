@@ -20,7 +20,6 @@ extern "C" {
 #include "Input.h"
 #include "Audio.h"
 #include "AmigaHardware.h"
-#include "Bitmap.h"
 #include "CopperList.h"
 #include "Palette24Bit.h"
 
@@ -30,8 +29,25 @@ extern struct GfxBase* GfxBase;
 #define SCREEN_WIDTH 320
 #define SCREEN_HEIGHT 200
 #define SCREEN_PLANES 8
-#define PLANE_BYTES (SCREEN_WIDTH / 8 * SCREEN_HEIGHT)
+// The collision shake (design "Collision shake"): the picture shown from VGA memory byte
+// start x 4 as the VGA does, by the copper and BPLCON1. Every plane is fetched one 64-bit
+// word earlier (DDFSTRT $18, the moduli -8: 48 bytes a line, 40 on), its pointers at the
+// start rounded up to 64 pixels less that word and the rest delayed: one pixel a VGA byte,
+// one plane bit a pixel, 40 plane bytes a row. Each plane: PLANE_PAD bytes the start-0 fetch
+// reads before the frame (hidden left of the window), the frame, SPARE_ROWS rows of colour 0
+// for VGA memory past it (bytes 64000-65535 all 0 at the shake, MEASURED; then colour 0 where
+// the VGA wraps to the frame's top rows, owner 2026-12-07), and PLANE_PAD bytes the deepest
+// start's last line fetches past them. The table's deepest start is 282h (8 rows, 8 pixels).
+#define SPARE_ROWS 9
+#define PLANE_PAD 8
+#define PLANE_BYTES (PLANE_PAD + SCREEN_WIDTH / 8 * (SCREEN_HEIGHT + SPARE_ROWS) + PLANE_PAD)
 #define SCREEN_BYTES (PLANE_BYTES * SCREEN_PLANES)
+#define VGA_BYTES 65536u
+#define START_BYTES_MAX ((uint32_t)SCREEN_WIDTH * SPARE_ROWS)
+static_assert(PLANE_BYTES % 8 == 0 && PLANE_PAD % 8 == 0, "FMODE 3 fetches planes on 8-byte boundaries");
+// The CRTC start in VGA memory bytes (plat_crtc_start), shown from the next present on.
+static uint32_t startBytes;
+static void showStartIn(uint32_t* copper, struct BitMap* bm);
 #define COPPER_LONGS 600
 
 #define DMA_ALL (DMAF_ALL | DMAF_MASTER | DMAF_BLITHOG)
@@ -59,11 +75,11 @@ volatile uint32_t amiga_io_frames = 0; // of those, inside I/O windows (host-tim
 struct DisplayState {
     uint8_t* screen[2];
     uint32_t* copper[2];
-    Bitmap* bitmap[2];
     CopperList* list[2];
     struct BitMap bm[2];
     DisplayQueue queue;
     uint32_t paletteIndex;
+    uint32_t scrollIndex;   // each list's BPLCON1 move, then its 16 bitplane pointer moves
     uint32_t colours[2][1 + 256 * 3 + 1];
     uint32_t rgb[256], currentRGB[256];
     uint8_t dac[768];
@@ -212,23 +228,32 @@ Td3::Td3() :
     for (uint16_t b = 0; b < 2; ++b) {
         display->copper[b] = (uint32_t*)AllocMem(COPPER_LONGS * 4, MEMF_CHIP | MEMF_CLEAR);
         if (!display->copper[b]) return;
-        display->bitmap[b] = new Bitmap(display->screen[b], SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_PLANES, false);
         display->list[b] = new CopperList(display->copper[b], COPPER_LONGS);
-        if (!display->bitmap[b] || !display->list[b]) return;
+        if (!display->list[b]) return;
         InitBitMap(&display->bm[b], SCREEN_PLANES, SCREEN_WIDTH, SCREEN_HEIGHT);
         for (uint16_t plane = 0; plane < SCREEN_PLANES; ++plane) {
-            display->bm[b].Planes[plane] = display->screen[b] + plane * PLANE_BYTES;
+            display->bm[b].Planes[plane] = display->screen[b] + plane * PLANE_BYTES + PLANE_PAD;
         }
         uint32_t at = display->list[b]->setPlayfield(1, SCREEN_WIDTH, SCREEN_HEIGHT,
             SCREEN_PLANES, false, false, false, false, false, true, AMIGA_TOP_LINE + SCREEN_HEIGHT / 2);
         // The framework's AGA fetch ($20-$98) takes the DMA slots of sprites
-        // 3-7; FMODE 3 fetches the same 320 pixels at the same place from $38.
-        display->copper[b][at++] = copperMove(ddfstrt, 0x38);
+        // 3-7; FMODE 3 fetches the same 320 pixels at the same place from $38,
+        // and from $18 one 64-pixel word more before them (the shake's scroll;
+        // sprites 0-7 lose their slots, and none is shown).
+        display->copper[b][at++] = copperMove(ddfstrt, 0x18);
         display->copper[b][at++] = copperMove(ddfstop, 0xb0);
+        display->copper[b][at++] = copperMove(bpl1mod, (uint16_t)-8);
+        display->copper[b][at++] = copperMove(bpl2mod, (uint16_t)-8);
         // No sprites; BPLCON4 cleared (an inherited bitplane XOR mask remaps every pen).
+#ifdef TD3_PLANT_BPLCON4     /* the real video's plant (tests/amiga_smoke.py): pens XORed by 1 */
+        display->copper[b][at++] = copperMove(bplcon4, 0x0100);
+#else
         display->copper[b][at++] = copperMove(bplcon4, 0x0000);
-        display->list[b]->showBitmap(at, *display->bitmap[b]);
-        display->paletteIndex = at + SCREEN_PLANES * 2;
+#endif
+        display->scrollIndex = at;
+        at += 1 + SCREEN_PLANES * 2;
+        showStartIn(display->copper[b] + display->scrollIndex, &display->bm[b]);
+        display->paletteIndex = at;
         at = buildPalette(b);
         if (at >= COPPER_LONGS) return;
         display->copper[b][at] = 0xfffffffe;
@@ -258,7 +283,6 @@ Td3::~Td3()
     if (display) {
         for (uint16_t b = 0; b < 2; ++b) {
             delete display->list[b];
-            delete display->bitmap[b];
             if (display->copper[b]) FreeMem(display->copper[b], COPPER_LONGS * 4);
             if (display->screen[b]) FreeMem(display->screen[b], SCREEN_BYTES);
         }
@@ -572,6 +596,31 @@ static void c2p(const void* chunky, int32_t w, int32_t h, int32_t x, int32_t y, 
                    : "r"(d2), "r"(d3) : "cc", "memory");
 }
 
+// The start in a list: VGA memory bytes 64000 on that it shows must be 0 (the spare rows
+// stand for them); past VGA memory's end colour 0 (design "Collision shake").
+static void showStartIn(uint32_t* copper, struct BitMap* bm)
+{
+    uint32_t start = startBytes;
+    uint32_t past = start < VGA_BYTES - SCREEN_WIDTH * SCREEN_HEIGHT ? start : VGA_BYTES - SCREEN_WIDTH * SCREEN_HEIGHT;
+    if (past) {
+        const uint8_t* vga = rt_span(0xa0000 + SCREEN_WIDTH * SCREEN_HEIGHT, past);
+        for (uint32_t k = 0; k < past; ++k) {
+            if (vga[k]) rt_stop("CRTC start shows nonzero VGA memory past the frame", start, k);
+        }
+    }
+    uint32_t up = (start + 63) & ~63u;          // the start rounded up to 64 pixels
+    uint16_t delay = (uint16_t)(up - start);    // 0-60 pixels, in steps of 4
+    // BPLCON1 (AGA): PF1H5-2 (odd planes, lores pixels) bits 0-3 and PF1H7-6 bits 10-11,
+    // PF2H5-2 (even) bits 4-7 and PF2H7-6 bits 14-15; the 35 ns bits (8-9, 12-13) clear.
+    uint16_t lo = delay & 15, hi = delay >> 4 & 3;
+    copper[0] = copperMove(bplcon1, (uint16_t)(lo | lo << 4 | hi << 10 | hi << 14));
+    for (uint16_t p = 0; p < SCREEN_PLANES; ++p) {
+        uint32_t at = (uint32_t)bm->Planes[p] + up / 8 - 8;
+        copper[1 + 2 * p] = copperMove(bpl1pth + 4 * p, (uint16_t)(at >> 16));
+        copper[2 + 2 * p] = copperMove(bpl1ptl + 4 * p, (uint16_t)at);
+    }
+}
+
 void Td3::finishDisplayUpdate(uint16_t back)
 {
     // Each bitmap remembers changes since its own last conversion, including
@@ -589,6 +638,7 @@ void Td3::finishDisplayUpdate(uint16_t back)
             end - y, r.lo, y, &display->bm[back]);
         for (; y < end; ++y) display->queue.clear(back, y);
     }
+    showStartIn(display->copper[back] + display->scrollIndex, &display->bm[back]);
 #ifdef TD3_PLANT_C2P_ROW     /* the display check's plant (tests/amiga_smoke.py): row 120 x 40-47 */
     for (unsigned k = 0; k < 8; ++k) display->bm[back].Planes[k][120 * display->bm[back].BytesPerRow + 5] = 0x5a;
 #endif
@@ -605,9 +655,6 @@ void Td3::finishDisplayUpdate(uint16_t back)
 
 void Td3::present(const uint8_t* frame, const struct plat_rect* rects, int32_t n)
 {
-#ifdef TD3_PLANT_SHAKE_STILL  // the shake check's plant (tests/amiga_smoke.py): shaken frames never shown
-    if (rt_vga_regs.start) return;
-#endif
     uint16_t back = beginDisplayUpdate();
     display->frame = frame;
     for (int32_t k = 0; k < n; ++k) {
@@ -620,6 +667,18 @@ void Td3::present(const uint8_t* frame, const struct plat_rect* rects, int32_t n
         display->queue.mark(r->x0, r->y0, r->x1, r->y1);
     }
     finishDisplayUpdate(back);
+}
+
+// Chained mode 13h's start (a word address: the picture from VGA memory byte start x 4),
+// shown by the next present's list (showStartIn).
+extern "C" void plat_crtc_start(uint16_t start)
+{
+    uint32_t bytes = (uint32_t)start * 4;
+    if (bytes > START_BYTES_MAX) rt_stop("CRTC start past the spare rows", start, 0);
+#ifdef TD3_PLANT_SHAKE_STILL  // the shake check's plant (tests/amiga_smoke.py): the start never shown
+    bytes = 0;
+#endif
+    startBytes = bytes;
 }
 
 extern "C" void plat_present(const uint8_t* frame, const struct plat_rect* rects, int32_t n)

@@ -31,6 +31,7 @@
 	xdef	plat_mouse
 	xdef	plat_present
 	xdef	plat_palette
+	xdef	plat_crtc_start
 	xdef	plat_present_ega
 	xdef	plat_palette_ega
 	xdef	plat_service
@@ -126,6 +127,9 @@ plat_present:
 	nop
 	rts
 plat_palette:
+	nop
+	rts
+plat_crtc_start:
 	nop
 	rts
 plat_present_ega:

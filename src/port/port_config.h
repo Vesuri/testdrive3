@@ -106,6 +106,9 @@
 #define RT_VIDEO_IO_FLUSH 1
 #define RT_VIDEO_QUERIES 1         /* INT 10h AH=1Ah and AH=0Fh at start */
 #define RT_PRESENT_PATCH 0
+/* The CRTC start to the platform (design "Collision shake"): the frame stays VGA memory from
+ * byte 0 and the AGA copper and BPLCON1 show the start (src/platform/amiga/Td3.cpp). */
+#define RT_CRTC_START_PLATFORM 1
 #define RT_PALETTE_ROWS 1
 #define RT_VIDEO_CHAR_READ 0
 #define RT_VIDEO_CURSOR_READ 1     /* INT 10h AH=03h at 16D1B on the way out (make quit) */

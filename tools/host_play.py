@@ -11,7 +11,9 @@ and the keys of --keys are pressed (scan bytes into rt_key_ring, IRQ1 posted for
 the visits of generated instruction labels (`T_00176#1=enter`) or at IRQ0 ticks
 (`@3000=enter`). The run ends at
 plat_exit, a runtime stop, the label of --until (`T_XXXXX[#N]`: a pass) or the
-instruction budget (a failure). Every presented frame is kept; --png writes the last one.
+instruction budget (a failure). Every presented frame is kept; --png writes the last one
+(VGA memory from byte 0: the CRTC start the shake moves, plat_crtc_start, is recorded, not
+applied).
 Exit 0 only at --until.
 
 Helpers after Ultima Underworld's tests/host_run.py (be7b027, manifest/references.tsv):
@@ -107,6 +109,7 @@ class Host:
         self.log, self.console = [], b''
         self.exit = None
         self.frame = bytearray(64000)
+        self.crtc_start = 0
         self.dac = bytes(768)
         self.presents = 0
         self.vga_reads = self.pit = 0
@@ -226,6 +229,8 @@ class Host:
             self.e.write(self.syms['rt_present_due'], b'\1')
         elif n == 'plat_palette':
             self.dac = self.mem(a[0], 768)
+        elif n == 'plat_crtc_start':
+            self.crtc_start = a[0] & 0xFFFF
         elif n == 'plat_log':
             self.log.append(self.cstr(a[0]))
             print('log:', self.log[-1])
