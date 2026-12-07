@@ -112,43 +112,35 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    driving pass, 0.2 s of race clock and physics, due every 29 CIA ticks (5.02 a second,
    B6C2 = 29, as the frame cap holds it now), so a tick is the capped port's pass and is
    checked against it; about 10 frames a tick show the world mixed between the last two
-   ticks. In order:
-   a. Map the pass (MEASURED): the calls from the loop head 078C:008A to the wait at
-      078C:031D on the reference route and the host image, each with its instructions and
-      its reads and writes (`tools/memwatch.c`), named in `disasm/symbols.csv`: which
-      advance the world (`drive_input` 01DE4, the steering 096F:0000, the race clock
-      0EA0:00BC, the other cars, collisions), which only draw (the view into the game's
-      frame buffer, `frame_copy` 0D703, the frame calls storing to A000h directly:
-      dashboard, mirror) and which do both; whether the dashboard is drawn every pass or
-      on change.
-   b. Price it on the Amiga (MEASURED, one route for all): per pass on the `a1200-030`
+   ticks. The pass is mapped (`make pass-map`; source inventory, "The driving pass's calls"). In order:
+   a. Price it on the Amiga (MEASURED, one route for all): per pass on the `a1200-030`
       preset, and the 020, 040 and 060 presets, the fields in the world calls, the drawing,
       the copy to VRAM and the present (c2p, the queue), in the early drive and the
       heaviest stretch (passes 1,050-1,099). A frame every field needs drawing and present
       within (200 ms - the world's) / 10 per tick: a table per preset of the frame rate
       today's drawing allows, put to the owner. The gap to 50 on `a1200-030` is what the
       speed work after this item works on; any rate above the tick's is a gain.
-   c. The drawing's inputs (MEASURED): what the drawing calls read that the world calls
+   b. The drawing's inputs (MEASURED): what the drawing calls read that the world calls
       wrote (memwatch, the host image): the camera (the player's car on the road, lateral
       offset, heading, pitch), the other cars, the road and scenery position, the
       dashboard's values, the shake. Each continuous (mixed: a position as one fixed-point
       distance along the road through segment crossings and wraps, an angle by the shorter
       arc), discrete (the nearer tick's: gear, clock digits, car images, lights, the CRTC
       start) or derived by the drawing; in a new `annotations/render-inputs.csv`.
-   d. The drawing's side effects (MEASURED): each write by a drawing call that a world call
+   c. The drawing's side effects (MEASURED): each write by a drawing call that a world call
       reads later (an off-road flag, the generator at 0000:0F30, sound triggers, a depth
       sort, a collision test), kept in the tick or saved and restored around frames. Gate:
       a host build that leaves the drawing out of every other pass keeps host lockstep
       through the drive milestone, RAM equal at every pass head but for the frame buffer
       and the declared drawing scratch; a plant leaving one such write in a skipped pass
       is caught.
-   e. The frame entry (shared): a frame drawn between ticks runs the drawing calls as
+   d. The frame entry (shared): a frame drawn between ticks runs the drawing calls as
       generated code from a port hook, with the world's state put back after; ask
       AmigaXDev for that facility (a call into a guest routine at an annotated entry from
       a hook, its register contract and stack) rather than restructure the loop here. No
       hand-written drawing; the speed work's native routines come later, through the
       replacement table.
-   f. The scheduler (`src/port/` hooks and the platform; the frame cap's hook at 07BE3
+   e. The scheduler (`src/port/` hooks and the platform; the frame cap's hook at 07BE3
       becomes it): the tick, the pass's world calls with the input read at its start, when
       29 CIA ticks have passed since the last; between ticks, frames at alpha = (the field
       a frame will be shown in - the tick's) / the tick's fields, clamped to [0, 1]: the
@@ -160,7 +152,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       ticks, doubling to 1,024. A crash, a police stop, a reset or a scene change takes the
       nearer tick unmixed and starts the history again. Other loops counted in passes
       (the crash, the stop, the finish, the menus) keep the capped pass.
-   g. Latency: an input read at tick k shows from the next frame and fully at tick k+1;
+   f. Latency: an input read at tick k shows from the next frame and fully at tick k+1;
       the original's frame comes at the end of a pass that takes the whole 0.2 s on the
       reference machine (24-50 ticks a pass at 1,800 cycles, MEASURED), so no later than
       it. Measured by paired runs from one state with and without a key.

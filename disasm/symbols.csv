@@ -6,6 +6,7 @@ TD3.EXE,0x01de4,drive_input,code,MEASURED,reads the stick once a pass while DS:0
 TD3.EXE,0x03da9,question_flag_read,code,MEASURED,"the code-wheel question reads the flag, once a run (make read-watch)"
 TD3.EXE,0x055b4,protection_flag_clear,code,DERIVED,"the clear of DS:0088 the bypass removes (design ""Copy protection"")"
 TD3.EXE,0x07bbd,drive_loop_flag_read,code,MEASURED,the driving loop reads the flag every pass
+TD3.EXE,0x096f0,steering_update,code,MEASURED,"096F:0000, called at 156C5 every driving pass; the only executed reader of DGROUP:B6C2 (the name INFERRED, source inventory ""Pacing"")"
 TD3.EXE,0x0bcdd,ring_clear,code,MEASURED,"0AAD:120D, clears the 4 KiB record ring in code segment 0AAD"
 TD3.EXE,0x0bf87,ring_read,code,INFERRED,"0AAD:14B7, reads the records back (a replay; not reached on the routes)"
 TD3.EXE,0x0c012,ring_record,code,MEASURED,"0AAD:1542, writes records to the ring"
@@ -14,8 +15,12 @@ TD3.EXE,0x0c826,joystick_read,code,MEASURED,"0C15:06D6, clamps each axis, return
 TD3.EXE,0x0c850,pit_seed_mix,code,MEASURED,reads PIT 40h and 42h unlatched into its argument
 TD3.EXE,0x0cfe6,irq1_handler,code,MEASURED,"0C15:0E96, the keyboard handler (irq-handlers.csv)"
 TD3.EXE,0x0d236,irq0_handler,code,MEASURED,"0C15:10E6 at 145.65 Hz, chains the BIOS every 8th tick (irq-handlers.csv)"
+TD3.EXE,0x0d526,frame_copy_call,code,MEASURED,"0C15:13D6, called at 07B45 every driving pass; reaches frame_copy (make pass-map)"
 TD3.EXE,0x0d703,frame_copy,code,MEASURED,"rep movsw of the frame buffer to VRAM, row by row"
+TD3.EXE,0x0eabc,race_clock_update,code,MEASURED,"0EA0:00BC, called at 156B0 every driving pass; draws the race clock digits to A000h when they change (make pass-map)"
 TD3.EXE,0x120a4,view_patcher,code,MEASURED,"0E0A:4004, patches 24 immediates from the table DS:BA98 (self-modifying.csv)"
+TD3.EXE,0x1568b,drive_pass_a,code,MEASURED,"0E0A:75EB, called at 07AFA: the race clock, the steering and 0E0A:33C2, about 88,000 instructions a pass (make pass-map)"
+TD3.EXE,0x15774,drive_pass_b,code,MEASURED,"0E0A:76D4, called at 07B09: 0E0A:313D and 0E0A:45BF, about 167,000 instructions a pass (make pass-map)"
 TD3.EXE,0x16d31,tick_delay,code,MEASURED,polls INT 1Ah until a number of BIOS ticks passes
 TD3.EXE,0x18d90,gfx_set_mode,code,DERIVED,"18D9:0000, mode 0-14h through the table cs:0260; stores 2 x the mode to DS:BCF8"
 TD3.EXE,0x1914c,mz_entry,code,MEASURED,the unpacked entry 1913:001C (make entry)

@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play frame-cap host-run amiga smoke amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map frame-cap host-run amiga smoke amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -174,6 +174,19 @@ host-play: host
 	@mkdir -p tmp/work
 	@$(ENV) ulimit -t 1500; nice -n 10 python3 tools/host_play.py --budget 3000000000 \
 		--keys '$(HOST_PLAY_KEYS)' --until 'T_0794A#200' --png tmp/work/host-play.png
+
+# The driving pass's map (tools/pass_map.py, open work 2a): host-play's free run to pass 150,
+# then 4 passes with every guest instruction and access attributed to its call path; then each
+# plant (the SP read unmirrored, interrupts ended only at an iret, the blocks unflushed) must fail.
+pass-map: host
+	@$(ENV) ulimit -t 1500; nice -n 10 python3 tools/pass_map.py --keys '$(HOST_PLAY_KEYS)' && \
+	ok=0; pids=; for p in sp iret noflush; do \
+		nice -n 10 python3 tools/pass_map.py --keys '$(HOST_PLAY_KEYS)' --quiet --plant $$p \
+			> tmp/work/pass-map-plant-$$p.log 2>&1 & pids="$$pids $$!"; \
+	done; for q in $$pids; do wait $$q && ok=1; done; \
+	for p in sp iret noflush; do grep -q 'PASS MAP FAIL' tmp/work/pass-map-plant-$$p.log \
+		&& echo "pass map plant $$p: caught" || { echo "pass map plant $$p: not caught"; ok=1; }; done; \
+	test $$ok -eq 0
 
 # The frame cap (tools/frame_cap.py, annotations/hle.csv frame_cap): host-play's free run into
 # the drive with the cap and without it; every capped pass takes 29 ticks or more (DGROUP:B6C2),

@@ -304,6 +304,30 @@ transfers and far transfers whose segment field is a relocated word:
   introduction, not while driving (MEASURED).
 - A frame limiter or a fixed simulation rate in the port changes behaviour and is an owner
   decision (shared `playbooks/fixed-time-simulation.md`).
+- **The driving pass's calls** (`make pass-map`, `tools/pass_map.py`: the host image's free
+  run, the bypass and up-arrow taps, passes 150–153; every guest instruction and access
+  attributed to its call path; the host image is in lockstep with the reference to the drive,
+  `make host-run`, but this route is the host's own). Guest instructions a pass at the main level,
+  pass 152 (IRQ0 adds 18,000–22,000 a pass and writes about 120 bytes):
+  | Site | Callee | Instructions | Bytes written | Inside |
+  |---|---|---|---|---|
+  | 07AFA | 0E0A:75EB | 88,426 | 33,609 | the race clock 0EA0:00BC (from 156B0), the steering 096F:0000 (156C5, 2,183), and 0E0A:33C2 (1576C, 85,583): 0E0A:4C5F (12,379), 0E0A:384B (27,471), 0E0A:351B (40,586), 0E0A:363B (3,408, writes 26,068 bytes of the frame buffer) |
+  | 07B09 | 0E0A:76D4 | 166,831 | 16,624 | 0E0A:313D (161,954): 0E0A:397B (118,266) and 0E0A:27EA (10,887); 0E0A:45BF (4,615) |
+  | 07B03, 07B13, 07B4F | 078C:0414 | 75–150 each | 16–46 | |
+  | 07B28, 07B2C, 07B30, 07B34 | 078C:10B0, 15BC, 16AC, 193A | 14–35 each | 2–13 | 07B30's stores to A000h directly at rows 114–167, the dashboard |
+  | 07B45 | 0C15:13D6 | 739 | 25,932 | `frame_copy` (25,898 bytes to VRAM: rows 11–111; 1,578 of them from the call at 0C15:13DB, rows 11–29, columns 168–255) |
+  | 07B55, 07BEB | 0000:0F30 | 32; 72,512 | 22 | the generator; at 07BEB in the capped wait (07BE3), so 72,512 is the cap's waiting, not work |
+
+  Work at the main level, the wait left out, is 270,192–272,335 instructions in the four passes (MEASURED).
+  The dashboard is drawn on change: the race clock's digits go to A000h directly
+  (rows 8–13, from 156B0) in two of the four passes, the dashboard's (rows 114–167, 07B30) in one;
+  the view is copied every pass (MEASURED). Bytes read in a later pass than the one that wrote
+  them, other than by the call that wrote them (MEASURED, passes 150–153): 544 from 0E0A:351B
+  read by 0E0A:313D, 122 from 0E0A:4C5F read under 0E0A:75EB's call at 156CA, 6 written
+  under 0E0A:76D4 (by 0E0A:397B and at 15794) read by the steering, and 117 more in 34 smaller edges;
+  state a call keeps for itself does not show as an edge. `drive_input` runs under 07B4F's call, from
+  0000:0F9B (16 instructions with the joystick off). Which calls only draw is open work 2b
+  and 2c.
 
 ## Copy protection
 
