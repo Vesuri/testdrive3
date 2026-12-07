@@ -91,9 +91,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    reference route's Up taps until the start is nonzero, then the display check with the
    shown frame decoded from VGA memory at the start, wrapping at 64 KiB; TD3_DISPLAY_OK at
    start F0h and at start 1 on a1200-030, MEASURED; a plant never showing shaken frames
-   caught). The design row "Collision shake" assumed whole rows within 4 spare rows; the
-   4- and 8-pixel starts and the rows past the spare rows are put to the owner before the
-   copper version is built.
+   caught). Next, the copper and `BPLCON1` version (design "Collision shake",
+   owner 2026-12-07: rows past VGA memory's end colour 0), checked by the same run and in
+   the emulator's real video.
    Gate 5 passed on 2026-12-06: `make smoke` on `a1200-030` builds the image from generated code,
    reaches the drive (TD3_SMOKE_OK at the 30th visit of T_0794A), shows the guest's frame on
    the AGA screen pixel for pixel (TD3_DISPLAY_OK), checks the CIA rate and the asynchronous
