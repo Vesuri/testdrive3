@@ -114,7 +114,7 @@ Each is 0 or 1; an option at 0 compiles to nothing.
 | `RT_GAMEPORT_TICKED` | *needs RT_DEV_GAMEPORT*: a game counting with IF set and checking its tick: reads numbered (`rt_joystick_reads`), the read numbered `rt_joystick_tick_read` calls `plat_joystick_tick` | no numbering |
 | `RT_FRAME_MOUSE_POLL` | INT 33h AX=3 ends a frame | no frame end at the poll |
 | `RT_FRAME_CRTC_START` | a CRTC start write (a page flip) presents at once | the start only stored |
-| `RT_VIDEO_PLANAR` | the planar VGA behind A0000h (`vga.c`; the translator's VGA device sites, `rt_ega_*`) | chained mode 13h in guest RAM: the graphics stores mark rows (`rt_vram_mark`), only the 32-pixel groups whose pixels changed since the last present are presented; the frame is VGA memory from byte CRTC start × 4 on, wrapping at 64 KiB (a start change shows every row at the next present; stores to window bytes FA00h-FFFFh are not marked, so a row showing them changes only with the start) |
+| `RT_VIDEO_PLANAR` | the planar VGA behind A0000h (`vga.c`; the translator's VGA device sites, `rt_ega_*`) | chained mode 13h in guest RAM: the graphics stores mark rows (`rt_vram_mark`), only the 32-pixel groups whose pixels changed since the last present are presented; the frame is VGA memory from byte CRTC start × 4 on, wrapping at 64 KiB (a start change shows every row at the next present; stores to window bytes FA00h-FFFFh are not marked, so a row showing them changes only with the start; `RT_CRTC_START_PLATFORM` below hands the start to the platform instead) |
 | `RT_POINTER_SPRITE` | the hardware-sprite pointer (`pointer.c`, `rt_hle_pointer_tracked`, the translator's pointer annotation) | no guest pointer |
 | `RT_DEV_VGA` | the VGA's registers (`vga.c`: the whitelist below, the CRTC start); needed by `RT_VIDEO_PLANAR` and `RT_FRAME_CRTC_START` | a VGA register port stops; `vga.c` compiles to nothing |
 | `RT_DEV_EGA` | the EGA's mode 0Eh for a game's EGA version (`ega.c`: the planes, the sequencer and graphics controller; `rt_ega` set by the platform; `plat_present_ega`, `plat_palette_ega`; INT 33h positions without a cell; the mode set's DAC and attribute palette, AX=1002h, the present of page 0's marked bytes; the pointer's hires pixels); excludes `RT_DEV_VGA`, *needs RT_PRESENT_PATCH* (a port links `vga.c` or `ega.c`) | no EGA; `ega.c` compiles to nothing |
@@ -235,10 +235,13 @@ writes; any other value stops. Chained video also stops on a memory mode without
 the field's start plays a driver's faster timer (a beat every 29 or 30 ticks of 145.6 Hz)
 on field boundaries: beats of 10 or 11 fields, 20 ms of onset jitter. `rt_opl_keyon_at[ch]`
 (`runtime.h`) holds `rt_irq0_runs` at channel ch's last key-on edge. For a voice with
-`restart`, a platform that knows when each guest IRQ0 tick ran in the field can start its
-DMA at the same point one field later (a copper interrupt or a CIA one-shot), so the latency
-is constant and the rhythm the timer's. A tick older than the field's (a restart for a new
-channel, not a key-on) starts at the field's start.
+`restart`, a platform keeps the timer's rhythm with a constant latency in either of two
+ways: where the guest's IRQ0 comes from the platform's own timer interrupt (a CIA timer at
+the programmed rate), it arms the restart for the tick a fixed number of ticks after the
+key-on's (comparing `rt_irq0_runs` at each tick's entry) and starts the DMA from that tick's
+interrupt; or, knowing when each tick ran in the field, it starts the DMA at the same point
+one field later (a copper interrupt or a CIA one-shot). A tick older than the field's (a
+restart for a new channel, not a key-on) starts at the field's start.
 
 ### The port's own declarations
 
@@ -300,6 +303,7 @@ Optional C hooks, defined in `port_config.h` (`port.h` gives the defaults):
 | `RT_COMMAND_TAIL_HOOK(t)` | *with RT_COMMAND_TAIL*: adjusts the port's `command_tail` `t` at start, before the PSP takes it (arguments from the platform's choices) | nothing |
 | `RT_OVERLAY_RECORD_BYTES`, `RT_OVERLAY_RESIDENT(a)` | *with RT_OVERLAYS_PLINK*: the overlay records' size, and the resident flag of the record at linear `a` | 16 bytes; `rd16(a) & 8000h` (the flags word's bit 15) |
 | `RT_OPL_STATUS_LOW` | *with RT_DEV_OPL_TIMERS*: the status port's low bits under the timer flags, as the reference's chip reads | `06h` (an OPL2); `00h` for an OPL3 |
+| `RT_CRTC_START_PLATFORM` | 1, *needs RT_DEV_VGA; excludes RT_VIDEO_PLANAR, RT_PRESENT_WINDOW, RT_PRESENT_PATCH, RT_VRAM_WINDOW*: chained mode 13h's CRTC start shown by the platform. The frame stays VGA memory from byte 0; a start change marks no row but makes a present due, which calls `plat_crtc_start(start)` (`platform.h`) before its `plat_present`, then with no rectangles if no row changed; a start set back to the presented one before a present passes nothing. The platform shows the picture from byte start × 4 (for whole rows: from row start × 4 / 320, the display that many rows shorter) and stops by name on a start it cannot show. For a scroll or shake by whole rows, which would otherwise reconvert every row at each step | 0: the frame shifted to start × 4 (`RT_VIDEO_PLANAR`'s row above) |
 
 `platform.h` includes `port.h`: with `RT_DOS_FIND_DIRS`, `plat_file_info` has an `attr`
 field; with `RT_DOS_DIR_ENTRIES`, `plat_dir_names` ends a directory's name with `/` and
