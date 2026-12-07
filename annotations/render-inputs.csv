@@ -1,0 +1,53 @@
+writer,offset,size,class,changed,evidence
+07AFA,944C,4,unseen,0 of 14,unchanged at every kept head
+07AFA,9454,3,unseen,0 of 14,unchanged at every kept head
+07AFA,BA5C,1,unseen,0 of 14,unchanged at every kept head
+07AFA/156C5,124A,4,continuous,14 of 14,steps every pass by up to 13Eh at passes 150-157 and +0Eh a pass at 400-407
+07AFA/156C5,9445,2,unseen,0 of 14,unchanged at every kept head
+07AFA/156C5,E50F,1,unseen,0 of 14,unchanged at every kept head
+07AFA/156C5,E55E,1,unseen,0 of 14,unchanged at every kept head
+07AFA/156CF,9457,4,continuous,14 of 14,the low word +0Ch a pass at 150-157 and +0Eh at 400-407; the high word 4780h
+07AFA/156CF,9A39,2,unseen,0 of 14,unchanged at every kept head
+07AFA/156CF,9CB9,2,continuous,14 of 14,+3 or +4 a pass in both windows
+07AFA/156CF,9F39,2,unseen,0 of 14,unchanged at every kept head
+07AFA/156CF,A1B9,2,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C,BA88,2,discrete,1 of 14,14h to 15h once
+07AFA/1576C/1146C,2856,80,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,34D6,80,continuous,5 of 14,40 words moving together by +74h a pass while the car moves and still once it stops
+07AFA/1576C/1146C,4156,80,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,A931,2,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,AF71,8,discrete,1 of 14,01CFh to 0 once (the record cleared)
+07AFA/1576C/1146C,AF7D,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,AF85,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,AF8D,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,AF95,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,AF9D,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,AFA5,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,AFAD,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,AFB5,14,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,AFC5,18,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B0B1,8,discrete,1 of 14,0028h to 0 once (the record cleared)
+07AFA/1576C/1146C,B0BD,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B0C5,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B0CD,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B0D5,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B0DD,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B0E5,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B0ED,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B0F5,14,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B105,18,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B331,8,discrete,1 of 14,0014h to 0 once (the record cleared)
+07AFA/1576C/1146C,B33D,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B345,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B34D,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B355,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B35D,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B365,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B36D,4,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B375,14,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,B385,18,unseen,0 of 14,unchanged at every kept head
+07AFA/1576C/1146C,BA8C,4,discrete,1 of 14,01FEh 01F7h to 01EAh 01CFh once
+07AFA/1576C/1146C,BCD7,1,unseen,0 of 14,unchanged at every kept head
+07B13,E2EA,1,unseen,0 of 14,unchanged at every kept head
+07BEB,00D2,1,discrete,14 of 14,a new byte every pass: the generator 0000:0F30 called in the wait (07BEB)
+irq0,BA65,2,unseen,0 of 14,unchanged at every kept head

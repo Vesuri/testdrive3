@@ -355,6 +355,33 @@ transfers and far transfers whose segment field is a relocated word:
   do not change the price; an earlier image, with a breakpoint set in the platform's code that
   never stopped, measured 1.86–1.96 fields there, a difference not explained (the code's
   placement or the breakpoint).
+- **The drawing's seam** (`make render-seam`, `tools/render_seam.py`: the pass map of passes
+  150–157 and 400–407 with DGROUP kept at every head; MEASURED). DGROUP is at linear 2C120h on
+  the host image (load segment 105Bh), checked by the race clock's count DGROUP:B6BC written
+  under 156B0 in every pass; at every head SS is DS and SP F81Eh, and the main level goes no
+  lower than F7D6h. The frame buffer is linear 7F570h–8546Fh (95 rows of 256, the frame copy's
+  source). Its writers and the calls whose output only they read are the drawing
+  (`annotations/render-calls.csv`): under 0E0A:33C2 the projection 0E0A:384B (11472), the
+  scenery's objects 0E0A:351B (11475), 11490 (1147F), the background 0E0A:363B (11482: 25.5 KB
+  of the frame buffer) and the cars' screen entries 12D0C (11485), then 0E0A:76D4, the
+  dashboard's four calls and the frame copy. 33C2's other calls, 0E0A:4C5F (1146C), 13E0F
+  (1146F) and 13F9D (11488, which writes DGROUP:B6C4 for the race clock's next pass), are the
+  world's. The race clock's update draws too, its digits straight to A000h on change: a world
+  call kept in the tick. No other world call writes the frame buffer or VRAM.
+
+  The drawing reads 485 bytes the world wrote (`annotations/render-inputs.csv`), most of them
+  from 0E0A:4C5F: three 40-word tables at DGROUP 2856, 34D6 and 4156 (only 34D6 changes, every
+  word by the same +74h a pass while the car moves) and records at stride 140h from A431 to B385
+  (their first words cleared as objects leave). Changing every pass: the word DGROUP:124A from
+  the steering 096F:0000, and 9457 (a dword, +0Ch to +0Eh a pass) and 9CB9 (+3 or +4) from
+  156CF; in steps: BA88 and BA8C, and the generator's byte DGROUP:00D2 (0000:0F30, called in the
+  wait), new every pass. 36 of the 52 runs did not change at any kept head, so their class is
+  not yet measured. The drawing's side effects, 18 bytes (`annotations/render-effects.csv`):
+  0E0A:397B's BA39–BA3A and BA4F and BC90–BC92 stored at 15794, read by the steering in the next
+  pass; BA4F read by the main level; 0E0A:45BF's 957E read by 156CF in the next pass; the
+  dashboard's E567 read by 078C:0414 (07D7B) in this and later passes; and 6 bytes read by the
+  timer interrupt (0E0A:351B's two words at linear 50B30h and 50B9Eh, 88E6 from under
+  0E0A:313D).
 
 ## Copy protection
 

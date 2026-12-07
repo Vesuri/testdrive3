@@ -1,0 +1,13 @@
+path,call,role,reason
+07AFA/156B0,0EA0:00BC,tick,the race clock: its digits stored to A000h directly at rows 8-13 on change (MEASURED: make pass-map); a world call, kept in the tick
+07AFA/1576C/11472,0E0A:384B,frame,projection: writes the tables the drawing reads in the same pass (2.6 KB at DGROUP 4A38-5100); its only world reader is 11485 (MEASURED: make render-seam)
+07AFA/1576C/11475,0E0A:351B,frame,projection of the scenery's objects: read by 0E0A:313D in this and later passes (MEASURED)
+07AFA/1576C/1147F,0E0A:11490,frame,12 instructions between the projections: reads 351B's word at linear 5094C (MEASURED)
+07AFA/1576C/11482,0E0A:363B,frame,the background: 25.5 KB of the frame buffer (MEASURED)
+07AFA/1576C/11485,0E0A:12D0C,frame,the cars' screen entries: reads 384B's tables and the car records at DGROUP B32F and writes the 10-byte entries at linear 4C098 that 0E0A:76D4 draws (MEASURED)
+07B09,0E0A:76D4,frame,the road and the objects into the frame buffer (MEASURED)
+07B28,078C:10B0,frame,the dashboard (MEASURED: make pass-map)
+07B2C,078C:15BC,frame,the dashboard (MEASURED)
+07B30,078C:16AC,frame,the dashboard: stores to A000h at rows 114-167 (MEASURED)
+07B34,078C:193A,frame,the dashboard (MEASURED)
+07B45,0C15:13D6,frame,frame_copy: the frame buffer to VRAM (MEASURED)

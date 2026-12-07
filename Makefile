@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -230,6 +230,22 @@ amiga:
 # ignored), each of which must fail. Each fs-uae is bounded by CPU time.
 smoke: amiga
 	@$(ENV) ulimit -t 1800; nice -n 10 python3 tests/amiga_smoke.py
+
+# The drawing's seam (tools/render_seam.py, open work 2a and 2b): the pass map of passes 150-157
+# and 400-407 with DGROUP kept at every head, then the drawing calls of
+# annotations/render-calls.csv: the screen written by drawing calls only, every input and side
+# effect listed (annotations/render-inputs.csv, render-effects.csv); the plant (the projection
+# 0E0A:384B moved to the world) must be caught.
+render-seam: host
+	@$(ENV) ulimit -t 1500; ok=0; pids=; for w in 150 400; do \
+		nice -n 10 python3 tools/pass_map.py --keys '$(HOST_PLAY_KEYS)' --quiet --dgroup 0x2c120 \
+			--start $$w --passes 8 --out "tmp/work/pass-map/map-$$w.json" > "tmp/work/pass-map-$$w.log" 2>&1 & \
+		pids="$$pids $$!"; done; for q in $$pids; do wait $$q || ok=1; done; \
+	for w in 150 400; do tail -n 1 "tmp/work/pass-map-$$w.log"; done; test $$ok -eq 0 && \
+	nice -n 10 python3 tools/render_seam.py && \
+	{ nice -n 10 python3 tools/render_seam.py --quiet --plant projection > tmp/work/render-seam-plant.log 2>&1; \
+	  grep -q 'RENDER SEAM FAIL' tmp/work/render-seam-plant.log && echo 'render seam plant projection: caught' \
+	  || { echo 'render seam plant projection: not caught'; exit 1; }; }
 
 # The driving pass priced on the Amiga (tools/amiga_price.py, amiga/price.gdb, open work 2): 6
 # passes of the drive on a1200-030 timed at their marks by the emulated time (fields and the

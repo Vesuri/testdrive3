@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Map the driving pass on the host image (open work 2a): make pass-map.
+"""Map the driving pass on the host image (open work 2): make pass-map.
 
 host-play's free run (the bypass, out of Park, up-arrow taps; --keys) to the visit START of
 the loop head 078C:008A (image 0794A), then PASSES passes with every guest instruction (the
@@ -11,7 +11,11 @@ handler, from its entry until the SP is back above the interrupt's frame (an ire
 BIOS's when the handler chains it). Each byte's last writer gives the edges writer -> reader,
 with the passes between them.
 
-Writes tmp/work/pass-map/map.json and prints the call tree (instructions, bytes written, VRAM
+At every pass head it keeps the SP, whether SS is DS (a2 and a3, translator/lower.py
+SEGBASE) and the main level's lowest SP in the pass; with --dgroup ADDR also the 64 KiB at
+linear ADDR (make render-seam's values).
+
+Writes tmp/work/pass-map/map.json (or --out) and prints the call tree (instructions, bytes written, VRAM
 bytes) and the edges read in a later pass. PASS MAP PASS needs: every pass mapped and every
 pass head reached with an empty shadow stack; the route's known calls at their sites (the race
 clock 0EA0:00BC from 156B0, the steering 096F:0000 from 156C5, the frame copy's 0C15:13D6 from
@@ -65,7 +69,8 @@ def vram_bytes(rs):
     return sum(min(b, VRAM[1]) - max(a, VRAM[0]) + 1 for a, b in rs if b >= VRAM[0] and a <= VRAM[1])
 
 
-def run(keys: str, start: int, passes: int, depth: int, plant: str | None):
+def run(keys: str, start: int, passes: int, depth: int, plant: str | None,
+        dgroup: int | None = None):
     insns = emit.Program().units[MOD].insns
     h = HP.Host(HP.ELF, HP.TREE, 40_000)
     st = h.run([tuple(k.split('=', 1)) for k in keys.split(',') if k], f'T_{HEAD:05X}#{start}',
@@ -79,7 +84,8 @@ def run(keys: str, start: int, passes: int, depth: int, plant: str | None):
     for v in byaddr.values():
         v.sort()
     mirror = 0 if plant == 'sp' else 0x7FFF
-    S = dict(irq=None, irq_sp=0, pending=False, pass_=0, unwound=0, copy=0)
+    S = dict(irq=None, irq_sp=0, pending=False, pass_=0, unwound=0, copy=0, sp_min=0xFFFF)
+    heads = []   # each pass head: the SP, SS equal to DS (a2 and a3, translator/lower.py SEGBASE)
     stack, paths = [], [()]
     lastw, edges = {}, collections.defaultdict(set)
     rec = []
@@ -110,6 +116,14 @@ def run(keys: str, start: int, passes: int, depth: int, plant: str | None):
                     S['irq'] = None
                 continue
             if o == HEAD:
+                if S['pass_'] >= 1:
+                    heads[-1]['sp_min'] = S['sp_min']
+                a3, a6 = h.e.reg_read(U.M68K['a3']), h.e.reg_read(U.M68K['a6'])
+                heads.append({'sp': sp, 'ss_is_ds': h.e.reg_read(U.M68K['a2']) == a3,
+                              'a3': a3 & 0xFFFFFFFF, 'a6': a6 & 0xFFFFFFFF})
+                if dgroup is not None:
+                    heads[-1]['dgroup'] = h.guest(dgroup, 0x10000).hex()
+                S['sp_min'] = sp
                 if stack:
                     S['unwound'] += 1
                     stack.clear()
@@ -121,6 +135,7 @@ def run(keys: str, start: int, passes: int, depth: int, plant: str | None):
                 if S['pass_'] > passes:
                     h.e.stop()
                     return
+            S['sp_min'] = min(S['sp_min'], sp)
             if stack and sp >= stack[-1][1]:
                 while stack and sp >= stack[-1][1]:
                     stack.pop()
@@ -187,6 +202,7 @@ def run(keys: str, start: int, passes: int, depth: int, plant: str | None):
     tree = [{'/'.join(k): {'n': v['n'], 'callee': v['callee'], 'r': ranges(v['r']),
                            'w': ranges(v['w'])} for k, v in pr.items()} for pr in rec]
     return {'start': start, 'passes': tree, 'unwound': S['unwound'], 'copy': S['copy'],
+            'heads': heads[:-1],
             'edges': [['/'.join(a), '/'.join(b), g, ranges(v)] for (a, b, g), v in edges.items()]}
 
 
@@ -243,15 +259,18 @@ def main():
     ap.add_argument('--depth', type=int, default=4)
     ap.add_argument('--plant', choices=PLANTS)
     ap.add_argument('--quiet', action='store_true')
+    ap.add_argument('--dgroup', type=lambda x: int(x, 0),
+                    help='also keep the 64 KiB at this linear address at every pass head')
+    ap.add_argument('--out', type=Path, help='the map file (default tmp/work/pass-map/map.json)')
     a = ap.parse_args()
     t0 = time.monotonic()
     try:
-        m = run(a.keys, a.start, a.passes, a.depth, a.plant)
+        m = run(a.keys, a.start, a.passes, a.depth, a.plant, a.dgroup)
     except Fail as e:
         print(e)
         return 1
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / (f'map-{a.plant}.json' if a.plant else 'map.json')).write_text(json.dumps(m))
+    (a.out or OUT / (f'map-{a.plant}.json' if a.plant else 'map.json')).write_text(json.dumps(m))
     if not a.quiet:
         report(m)
     bad = check(m, a.passes)
