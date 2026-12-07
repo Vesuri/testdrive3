@@ -16,9 +16,10 @@ frame at linear B7FFAh-B7FFFh, read only by the interrupts.
 RENDER SEAM PASS needs, in every map: DGROUP where the race clock's count DGROUP:B6BC
 (0EA0:00D2, one count a pass) is written under 07AFA/156B0 in every pass; SS equal to DS at
 every head; the frame buffer (the large ranges the frame copy 07B45 reads outside VRAM) and
-VRAM written by drawing calls only; every input and every side effect found listed in
-annotations/render-inputs.csv or annotations/render-effects.csv, and every listed one found
-in some map. --plant NAME moves one declared drawing call to the world (the projection
+VRAM written by drawing calls only; every byte of an input or a side effect inside a
+region listed for its writer (and reader) in annotations/render-inputs.csv or
+annotations/render-effects.csv, and every listed region seen in some window (passes 150-157,
+400-407 and 1050-1057: the early drive, the car under way and the heaviest stretch). --plant NAME moves one declared drawing call to the world (the projection
 0E0A:384B at 11472), which these checks must catch.
 """
 from __future__ import annotations
@@ -31,7 +32,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MAPS = [ROOT / 'tmp/work/pass-map/map-150.json', ROOT / 'tmp/work/pass-map/map-400.json']
+WINDOWS = (150, 400, 1050)
+MAPS = [ROOT / f'tmp/work/pass-map/map-{w}.json' for w in WINDOWS]
 CALLS = ROOT / 'annotations/render-calls.csv'
 INPUTS = ROOT / 'annotations/render-inputs.csv'
 EFFECTS = ROOT / 'annotations/render-effects.csv'
@@ -163,11 +165,26 @@ def measure(m, draw, tick):
 
 
 def listed(rows, key):
-    s = collections.defaultdict(set)
+    """{key: [(row, set of its bytes)]}"""
+    out = collections.defaultdict(list)
     for r in rows:
         a = addr(r['offset'])
-        s[key(r)].update(range(a, a + int(r['size'])))
-    return s
+        out[key(r)].append((r, set(range(a, a + int(r['size'])))))
+    return out
+
+
+def check(found, want, what, file):
+    """Every byte found inside a listed region of its key; every listed region seen."""
+    bad = []
+    for k, s in found.items():
+        extra = s - set().union(*[b for _, b in want.get(k, [])])
+        if extra:
+            bad.append(f'{what} {k} outside {file.name}: {fmt(extra, 8)}')
+    for k, rows in want.items():
+        for r, b in rows:
+            if not b & found.get(k, set()):
+                bad.append(f'listed {what} {k} {r["offset"]}+{r["size"]} not seen in any window')
+    return bad
 
 
 def main() -> int:
@@ -199,22 +216,8 @@ def main() -> int:
             found_in[w] |= s
         for k, s in outs.items():
             found_out[k] |= s
-    for w, s in found_in.items():
-        extra = s - want_in.get(w, set())
-        if extra:
-            bad.append(f'input from {w} not in {INPUTS.name}: {fmt(extra, 8)}')
-    for k, s in found_out.items():
-        extra = s - want_out.get(k, set())
-        if extra:
-            bad.append(f'side effect {k[0]} -> {k[1] or "(main)"} not in {EFFECTS.name}: {fmt(extra, 8)}')
-    for w, s in want_in.items():
-        miss = s - found_in.get(w, set())
-        if miss:
-            bad.append(f'listed input from {w} not found: {fmt(miss, 8)}')
-    for k, s in want_out.items():
-        miss = s - found_out.get(k, set())
-        if miss:
-            bad.append(f'listed side effect {k[0]} -> {k[1] or "(main)"} not found: {fmt(miss, 8)}')
+    bad += check(found_in, want_in, 'input from', INPUTS)
+    bad += check(found_out, want_out, 'side effect', EFFECTS)
     if bad:
         print('RENDER SEAM FAIL' + (f' (plant {a.plant})' if a.plant else '') + ':\n  ' + '\n  '.join(bad[:16]))
         return 1

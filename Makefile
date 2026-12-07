@@ -231,17 +231,17 @@ amiga:
 smoke: amiga
 	@$(ENV) ulimit -t 1800; nice -n 10 python3 tests/amiga_smoke.py
 
-# The drawing's seam (tools/render_seam.py, open work 2a and 2b): the pass map of passes 150-157
-# and 400-407 with DGROUP kept at every head, then the drawing calls of
+# The drawing's seam (tools/render_seam.py, open work 2a and 2b): the pass map of passes 150-157,
+# 400-407 and 1050-1057 with DGROUP kept at every head, then the drawing calls of
 # annotations/render-calls.csv: the screen written by drawing calls only, every input and side
-# effect listed (annotations/render-inputs.csv, render-effects.csv); the plant (the projection
+# effect inside a listed region (annotations/render-inputs.csv, render-effects.csv); the plant (the projection
 # 0E0A:384B moved to the world) must be caught.
 render-seam: host
-	@$(ENV) ulimit -t 1500; ok=0; pids=; for w in 150 400; do \
+	@$(ENV) ulimit -t 1500; ok=0; pids=; for w in 150 400 1050; do \
 		nice -n 10 python3 tools/pass_map.py --keys '$(HOST_PLAY_KEYS)' --quiet --dgroup 0x2c120 \
 			--start $$w --passes 8 --out "tmp/work/pass-map/map-$$w.json" > "tmp/work/pass-map-$$w.log" 2>&1 & \
 		pids="$$pids $$!"; done; for q in $$pids; do wait $$q || ok=1; done; \
-	for w in 150 400; do tail -n 1 "tmp/work/pass-map-$$w.log"; done; test $$ok -eq 0 && \
+	for w in 150 400 1050; do tail -n 1 "tmp/work/pass-map-$$w.log"; done; test $$ok -eq 0 && \
 	nice -n 10 python3 tools/render_seam.py && \
 	{ nice -n 10 python3 tools/render_seam.py --quiet --plant projection > tmp/work/render-seam-plant.log 2>&1; \
 	  grep -q 'RENDER SEAM FAIL' tmp/work/render-seam-plant.log && echo 'render seam plant projection: caught' \
