@@ -19,12 +19,16 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    colours by c2p at each present, IRQ0 asynchronous from a CIA-B timer at the rate the game
    programs, the game's own INT 09h for the keys, port 2's digital joystick as the gameport's
    stick A, the OPL re-hosted on Paula each field by the shared `fm_paula.c` through Ultima
-   Underworld's `Audio.cpp`, the LED filter off while running) boots on the shared
+   Underworld's `Audio.cpp`, a key-on's restart started from the CIA tick 5 after its
+   key-on's (the shared runtime's `rt_opl_keyon_at`, AmigaXDev 5fb1bb8) so notes keep the
+   game's 145.6 Hz grid instead of the field's (beats of 10 or 11 fields, 20 ms of onset
+   jitter before, MEASURED), the LED filter off while running) boots on the shared
    `a1200-030` preset into the drive: `make smoke` (`amiga/smoke.gdb`, `tests/amiga_smoke.py`:
    Enter on the game's state byte into the drive, then 30 visits of T_0794A with the CIA rate,
    the asynchronous ticks, the shown frames, the keys and the sound checked (Paula given an
    audible loop in at least 3 of 4 fields since the drive began, every one MEASURED, and
-   key-on restarts; muting every OPL channel caught); then the display,
+   key-on restarts, at most 1 in 20 of them after their tick: 60 of 60 on it, MEASURED;
+   muting every OPL channel caught, restarts at the field again caught); then the display,
    `amiga/display.gdb`: at a later loop head with the display settled, the shown buffer
    decoded as its copper list fetches it (bitplane pointers, BPLCON0, the moduli, the colours
    through BPLCON3's bank and LOCT) equals the guest's mode 13h frame in all 64000 pixels and

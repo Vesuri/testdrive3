@@ -9,7 +9,8 @@
 # ticks at the rate the game programmed (1193182 Hz / rt_pit_divisor per 50 Hz field, within
 # 3%), IRQ0 run asynchronously from them (amiga_ticks_async), frames shown on the AGA screen
 # (amiga_display_count) with no queued buffer unshown for more than 4 fields, the game's own INT 09h run for the keys (rt_irq1_runs) and the OPL
-# re-hosted on Paula, audible, with key-on restarts (amiga_audio_*). Phase 2
+# re-hosted on Paula, audible, with key-on restarts (amiga_audio_*) started on the game's
+# timer grid (amiga_audio_onsets). Phase 2
 # is bounded by the fs-uae CPU time limit (the Makefile's ulimit -t).
 # Phase 3, after TD3_SMOKE_OK: the display dumps (amiga/display.gdb), which
 # tests/amiga_smoke.py decodes against the guest's frame and DAC (TD3_DISPLAY_OK).
@@ -28,6 +29,8 @@ set $frames0 = amiga_frames
 set $snd0 = amiga_audio_fields
 set $audible0 = amiga_audio_audible
 set $restarts0 = amiga_audio_restarts
+set $onsets0 = amiga_audio_onsets
+set $late0 = amiga_audio_onsets_late
 # td3_probe: the last breakpoint's number and address as $td3_bp and $td3_addr.
 define td3_probe
   set $td3_bp = $bpnum
@@ -87,6 +90,15 @@ set $audible = amiga_audio_audible - $audible0
 printf "TD3_SMOKE_SOUND staged=%u audible=%u restarts=%u\n", $snd, $audible, amiga_audio_restarts - $restarts0
 if !($snd * 2 >= $fields && $audible * 4 >= $snd * 3 && amiga_audio_restarts > $restarts0)
   printf "TD3_SMOKE_FAIL at %d passes: the sound\n", $passes
+  quit 1
+end
+# The note timing: key-on restarts started from the CIA tick ONSET_TICKS after their key-on's
+# (Audio.cpp, rt_opl_keyon_at), not at the field: some on their tick, at most 1 in 20 late.
+set $onsets = amiga_audio_onsets - $onsets0
+set $late = amiga_audio_onsets_late - $late0
+printf "TD3_SMOKE_ONSETS on_tick=%u late=%u\n", $onsets, $late
+if !($onsets > 0 && $late * 20 <= $onsets)
+  printf "TD3_SMOKE_FAIL at %d passes: the note timing\n", $passes
   quit 1
 end
 # The frames: no buffer queued for display waits more than 4 fields unshown since the drive
