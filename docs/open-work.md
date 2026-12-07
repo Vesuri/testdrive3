@@ -95,8 +95,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    lockstep with the bypass validated against the right-answer run, then the speed work.
 2. Separate the simulation from the rendering and draw interpolated frames between world
    steps (design "Frame rate"; shared `playbooks/fixed-time-simulation.md` and
-   `simulation-and-presentation.md`): 50 frames a second, a new one every field, with the
-   world at true speed (owner, 2026-12-07). The world step stays the original's: one
+   `simulation-and-presentation.md`): the world at true speed, and frames as fast as the
+   machine allows, aiming at 50 a second (a new one every field) on `a1200-030`: an
+   aspiration, not a hard target (owner, 2026-12-07). The world step stays the original's: one
    driving pass, 0.2 s of race clock and physics, due every 29 CIA ticks (5.02 a second,
    B6C2 = 29, as the frame cap holds it now), so a tick is the capped port's pass and is
    checked against it; about 10 frames a tick show the world mixed between the last two
@@ -114,8 +115,8 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       the copy to VRAM and the present (c2p, the queue), in the early drive and the
       heaviest stretch (passes 1,050-1,099). A frame every field needs drawing and present
       within (200 ms - the world's) / 10 per tick: a table per preset of the frame rate
-      today's drawing allows, put to the owner with the preset 50 is set for. The gap is
-      what the speed work after this item closes.
+      today's drawing allows, put to the owner. The gap to 50 on `a1200-030` is what the
+      speed work after this item works on; any rate above the tick's is a gain.
    c. The drawing's inputs (MEASURED): what the drawing calls read that the world calls
       wrote (memwatch, the host image): the camera (the player's car on the road, lateral
       offset, heading, pitch), the other cars, the road and scenery position, the
@@ -162,7 +163,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    before ticks; `make two-minutes` on the frames build); smooth (while moving, the
    camera's distance along the road grows every frame, no step back at a tick or a
    segment crossing); the frame rate (frames shown a second on each preset over one
-   route, against 50; the display check at a frame between ticks); the owner's drive.
-   Then the speed work: the drawing and the present within a field on the chosen preset,
+   route, against 50 on `a1200-030`, reported, not a pass condition; the display check at a frame between ticks); the owner's drive.
+   Then the speed work: towards the drawing and the present within a field on `a1200-030`,
    each change under these gates (profiled, native routines through the replacement table,
    the copy to VRAM and the c2p as seams).
