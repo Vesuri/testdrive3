@@ -21,8 +21,8 @@ itself) also writing VRAM, and the frame buffer only where the pass's drawing ov
 before the copy (scratch); every byte of an input or a side effect inside a
 region listed for its writer (and reader) in annotations/render-inputs.csv or
 annotations/render-effects.csv, and every listed region seen in some window (passes 150-157,
-400-407 and 1050-1057: the early drive, the car under way and the heaviest stretch; 400-407
-after left held at passes 380-395, and 460-467 with right held from pass 380, its message box
+400-407 and 1050-1057: the early drive, the car under way and the heaviest stretch; 380-403
+with left held at passes 380-395 (its press and release), and 460-467 with right held from pass 380, its message box
 in pass 465). --plant NAME moves one declared drawing call to the world (the projection
 0E0A:384B at 11472) or a tick draw to the plain world (the message 0AA70), or leaves the
 background 0E0A:363B out of the overwrites (scratch), which these checks must catch.
@@ -37,7 +37,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WINDOWS = ('150', '400', '1050', 'left-400', 'right-460')     # the Makefile's render-seam windows
+WINDOWS = ('150', '400', '1050', 'left-380', 'right-460')     # the Makefile's render-seam windows
 MAPS = [ROOT / f'tmp/work/pass-map/map-{w}.json' for w in WINDOWS]
 CALLS = ROOT / 'annotations/render-calls.csv'
 INPUTS = ROOT / 'annotations/render-inputs.csv'

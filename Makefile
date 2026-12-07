@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -233,20 +233,20 @@ smoke: amiga
 
 # The drawing's seam (tools/render_seam.py, open work 2a and 2b): the pass map of passes 150-157,
 # 400-407 and 1050-1057 with DGROUP kept at every head, and of host-play's route with the
-# steering held (left at passes 380-395, then 400-407; right from 380, then 460-467: its message
+# steering held (left at passes 380-395, mapped over 380-403; right from 380, then 460-467: its message
 # box), then the drawing calls of annotations/render-calls.csv: the screen written by drawing
 # calls only (and the tick's own draws), every input and side effect inside a listed region
 # (annotations/render-inputs.csv, render-effects.csv); the plants (the projection 0E0A:384B
 # moved to the world, the message box 0AA70 not a tick draw, the background's overwrites not
 # counted) must be caught.
-SEAM_WINDOWS := 150:150 400:400 1050:1050 left-400:400:left right-460:460:right
+SEAM_WINDOWS := 150:150 400:400 1050:1050 left-380:380:left right-460:460:right
 SEAM_KEYS_left := ,T_0794A\#380=left+,T_0794A\#396=left-
 SEAM_KEYS_right := ,T_0794A\#380=right+
 render-seam: host
 	@$(ENV) ulimit -t 1500; ok=0; pids=; for s in $(SEAM_WINDOWS); do w=$${s%%:*}; r=$${s#*:}; \
-		case $$r in *:left) k='$(SEAM_KEYS_left)';; *:right) k='$(SEAM_KEYS_right)';; *) k=;; esac; \
+		case $$r in *:left) k='$(SEAM_KEYS_left)'; n=24;; *:right) k='$(SEAM_KEYS_right)'; n=8;; *) k=; n=8;; esac; \
 		nice -n 10 python3 tools/pass_map.py --keys '$(HOST_PLAY_KEYS)'"$$k" --quiet --dgroup 0x2c120 \
-			--start $${r%%:*} --passes 8 --out "tmp/work/pass-map/map-$$w.json" > "tmp/work/pass-map-$$w.log" 2>&1 & \
+			--start $${r%%:*} --passes $$n --out "tmp/work/pass-map/map-$$w.json" > "tmp/work/pass-map-$$w.log" 2>&1 & \
 		pids="$$pids $$!"; done; for q in $$pids; do wait $$q || ok=1; done; \
 	for s in $(SEAM_WINDOWS); do tail -n 1 "tmp/work/pass-map-$${s%%:*}.log"; done; test $$ok -eq 0 && \
 	nice -n 10 python3 tools/render_seam.py && \
@@ -254,6 +254,24 @@ render-seam: host
 	  nice -n 10 python3 tools/render_seam.py --quiet --plant $$p > "tmp/work/render-seam-plant-$$p.log" 2>&1; \
 	  grep -q 'RENDER SEAM FAIL' "tmp/work/render-seam-plant-$$p.log" && echo "render seam plant $$p: caught" \
 	  || { echo "render seam plant $$p: not caught"; exit 1; }; done
+
+# The drawing left out of every other pass (tools/skip_draw.py, open work 2b): host-play's route
+# with left held (passes 381-420) and with right held (425-464), each against a control, guest RAM
+# equal at every head but for the frame buffer, VRAM, the stack and the drawing's own state
+# (annotations/render-scratch.csv), the side effects of annotations/render-effects.csv standing in
+# for the calls stepped over; the plant (663E left out of the effects) must be caught.
+skip-draw: host
+	@$(ENV) ulimit -t 3000; ok=0; pids=; \
+	nice -n 10 python3 tools/skip_draw.py --keys '$(HOST_PLAY_KEYS)$(SEAM_KEYS_left)' --start 380 --passes 40 \
+		> tmp/work/skip-draw-left.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/skip_draw.py --keys '$(HOST_PLAY_KEYS)$(SEAM_KEYS_right)' --start 424 --passes 40 \
+		> tmp/work/skip-draw-right.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/skip_draw.py --keys '$(HOST_PLAY_KEYS)$(SEAM_KEYS_left)' --start 380 --passes 40 \
+		--plant 663E > tmp/work/skip-draw-plant.log 2>&1 & plant=$$!; \
+	for q in $$pids; do wait $$q || ok=1; done; wait $$plant && ok=1; \
+	tail -n 3 tmp/work/skip-draw-left.log tmp/work/skip-draw-right.log; \
+	grep -q 'SKIP DRAW FAIL' tmp/work/skip-draw-plant.log && echo 'skip draw plant 663E: caught' \
+		|| { echo 'skip draw plant 663E: not caught'; ok=1; }; test $$ok -eq 0
 
 # The driving pass priced on the Amiga (tools/amiga_price.py, amiga/price.gdb, open work 2): 6
 # passes of the drive on a1200-030 timed at their marks by the emulated time (fields and the

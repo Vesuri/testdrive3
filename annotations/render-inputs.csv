@@ -1,33 +1,70 @@
 writer,offset,size,class,changed,evidence
-07AFA,944C,11,discrete,35 of 35,changes in steps, on 35 of 35 heads
-07AFA,BA5C,1,unseen,0 of 35,unchanged at every kept head
-07AFA/156C5,124A,4,continuous,35 of 35,the steering 096F:0000: steps every pass (up to 13Eh at 150-157; +0Eh a pass at 400-407)
-07AFA/156C5,9445,4,discrete,8 of 35,changes in steps, on 8 of 35 heads
-07AFA/156C5,E50F,1,unseen,0 of 35,unchanged at every kept head
-07AFA/156C5,E55E,1,discrete,6 of 35,changes in steps, on 6 of 35 heads
-07AFA/156C5/0AA70,BA8A,2,discrete,3 of 35,changes in steps, on 3 of 35 heads
-07AFA/156CF,9457,4,continuous,35 of 35,a dword: the low word +0Ch to +0Eh a pass; the high word 4780h
-07AFA/156CF,9A39,2,unseen,0 of 35,unchanged at every kept head
-07AFA/156CF,9CB9,2,continuous,35 of 35,+3 or +4 a pass
-07AFA/156CF,9F39,2,discrete,8 of 35,changes in steps, on 8 of 35 heads
-07AFA/156CF,A1B9,2,discrete,6 of 35,changes in steps, on 6 of 35 heads
-07AFA/1576C,BA88,2,discrete,3 of 35,changes in steps, on 3 of 35 heads
-07AFA/1576C/1146C,27BE,232,unseen,0 of 35,the first of three tables C80h apart (27BE, 343E, 40BE): 72 words from 27BE in passes 1050-1057 and 40 from 2856 before; unchanged
-07AFA/1576C/1146C,343E,232,continuous,7 of 35,the second table: every word moving by the same step while the car moves (+74h a pass at 150-155)
-07AFA/1576C/1146C,40BE,232,unseen,0 of 35,the third table: unchanged
-07AFA/1576C/1146C,A437,2,unseen,0 of 35,unchanged at every kept head
-07AFA/1576C/1146C,A931,2,discrete,3 of 35,changes in steps, on 3 of 35 heads
-07AFA/1576C/1146C,AF71,102,discrete,1 of 35,changes in steps, on 1 of 35 heads
-07AFA/1576C/1146C,B0B1,102,discrete,1 of 35,changes in steps, on 1 of 35 heads
-07AFA/1576C/1146C,B331,102,discrete,1 of 35,changes in steps, on 1 of 35 heads
-07AFA/1576C/1146C,BA8C,4,discrete,1 of 35,changes in steps, on 1 of 35 heads
-07AFA/1576C/1146C,BCD7,1,unseen,0 of 35,unchanged at every kept head
-07B03,E2EA,1,discrete,1 of 35,changes in steps while the steering is held (on 1 of 35 heads)
-07B03/07CE7/0E12E,E2EA,1,discrete,1 of 35,changes in steps while the steering is held (on 1 of 35 heads)
-07B13,E2EA,1,discrete,1 of 35,changes in steps while the steering is held (on 1 of 35 heads)
-07B13/07CE7/0E12E,E2EA,1,discrete,1 of 35,changes in steps while the steering is held (on 1 of 35 heads)
-07B4F,E2EA,1,discrete,1 of 35,changes in steps while the steering is held (on 1 of 35 heads)
-07B4F/07D1E/0E17F,E2EA,1,discrete,1 of 35,changes in steps while the steering is held (on 1 of 35 heads)
-07B55,00D2,1,discrete,35 of 35,the generator 0000:0F30 (called at 07B55 and in the wait at 07BEB): a new byte every pass
-07BEB,00D2,1,discrete,35 of 35,the generator 0000:0F30 (called at 07B55 and in the wait at 07BEB): a new byte every pass
-irq0,BA65,2,unseen,0 of 35,unchanged at every kept head
+07AFA,944C,11,discrete,51 of 51,changes in steps, on 51 of 51 heads
+07AFA,BA5C,1,unseen,0 of 51,unchanged at every kept head
+07AFA/156C5,124A,4,continuous,51 of 51,the steering 096F:0000: steps every pass (up to 13Eh at 150-157; +0Eh a pass at 400-407)
+07AFA/156C5,9445,4,discrete,24 of 51,changes in steps, on 24 of 51 heads
+07AFA/156C5,9CA9,2,discrete,51 of 51,changes in steps, on 51 of 51 heads
+07AFA/156C5,9F29,2,discrete,19 of 51,changes in steps, on 19 of 51 heads
+07AFA/156C5,E50F,1,unseen,0 of 51,unchanged at every kept head
+07AFA/156C5,E55E,1,discrete,10 of 51,changes in steps, on 10 of 51 heads
+07AFA/156C5/0AA70,BA8A,2,discrete,4 of 51,changes in steps, on 4 of 51 heads
+07AFA/156CF,9457,4,continuous,51 of 51,a dword: the low word +0Ch to +0Eh a pass; the high word 4780h
+07AFA/156CF,9A39,2,unseen,0 of 51,unchanged at every kept head
+07AFA/156CF,9CB9,2,continuous,51 of 51,+3 or +4 a pass
+07AFA/156CF,9F39,2,discrete,19 of 51,changes in steps, on 19 of 51 heads
+07AFA/156CF,A1B9,2,discrete,6 of 51,changes in steps, on 6 of 51 heads
+07AFA/15769,BA09,1,unseen,0 of 51,unchanged at every kept head
+07AFA/15769,BCD7,1,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/15134,B32F,70,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/15134,B383,2,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/15134,B397,160,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/15217,24B8,126,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/15217,255A,342,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/15217,26E6,170,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/15217,3138,126,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/15217,31DA,342,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/15217,3366,170,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/15217,3DB8,126,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/15217,3E5A,342,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/15217,3FE6,170,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/15217,9A8B,171,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/15217,9D0B,162,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/15217,9F8B,162,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/15217,A20B,162,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/15217,BCD5,1,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/15217,L4BE4C,580,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/15217,L4C108,1770,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/15217,L4C86A,960,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/1528D,2536,36,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/1528D,26B0,54,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/1528D,31B6,36,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/1528D,3330,54,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/1528D,3E36,36,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/1528D,3FB0,54,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/1528D,B273,2,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/1528D,B28F,4,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/15769/1528D,B3B3,2,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/1528D,B3CF,4,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/1528D,L4C090,120,unseen,0 of 51,unchanged at every kept head
+07AFA/15769/1528D,L4C7F2,120,unseen,0 of 51,unchanged at every kept head
+07AFA/1576C,BA88,2,discrete,4 of 51,changes in steps, on 4 of 51 heads
+07AFA/1576C/1146C,27BE,232,unseen,0 of 51,the first of three tables C80h apart (27BE, 343E, 40BE): 72 words from 27BE in passes 1050-1057 and 40 from 2856 before; unchanged
+07AFA/1576C/1146C,343E,232,continuous,7 of 51,the second table: every word moving by the same step while the car moves (+74h a pass at 150-155)
+07AFA/1576C/1146C,40BE,232,unseen,0 of 51,the third table: unchanged
+07AFA/1576C/1146C,A437,2,unseen,0 of 51,unchanged at every kept head
+07AFA/1576C/1146C,A931,2,discrete,3 of 51,changes in steps, on 3 of 51 heads
+07AFA/1576C/1146C,AF71,102,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/1576C/1146C,B0B1,102,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/1576C/1146C,B331,102,discrete,1 of 51,changes in steps, on 1 of 51 heads
+07AFA/1576C/1146C,BA8C,4,discrete,2 of 51,changes in steps, on 2 of 51 heads
+07AFA/1576C/1146C,BCD7,1,unseen,0 of 51,unchanged at every kept head
+07B03,E2EA,1,discrete,6 of 51,changes in steps while the steering is held (on 6 of 51 heads)
+07B03/07CE7/0E12E,E2EA,1,discrete,6 of 51,changes in steps while the steering is held (on 6 of 51 heads)
+07B13,E2EA,1,discrete,6 of 51,changes in steps while the steering is held (on 6 of 51 heads)
+07B13/07CE7/0E12E,E2EA,1,discrete,6 of 51,changes in steps while the steering is held (on 6 of 51 heads)
+07B4F,E2EA,1,discrete,6 of 51,changes in steps while the steering is held (on 6 of 51 heads)
+07B4F/07D1E/0E17F,E2EA,1,discrete,6 of 51,changes in steps while the steering is held (on 6 of 51 heads)
+07B55,00D2,1,discrete,51 of 51,the generator 0000:0F30 (called at 07B55 and in the wait at 07BEB): a new byte every pass
+07BEB,00D2,1,discrete,51 of 51,the generator 0000:0F30 (called at 07B55 and in the wait at 07BEB): a new byte every pass
+irq0,88B8,2,unseen,0 of 51,unchanged at every kept head
+irq0,BA65,2,unseen,0 of 51,unchanged at every kept head

@@ -1,11 +1,13 @@
 writer,reader,offset,size,handling,evidence
-07AFA/1576C/11472,07AFA/1576C/11488,663E,2,open (2b),the projection 0E0A:384B for the world call 13F9D (11488) in the same pass
-07AFA/1576C/11475,irq0,L50B30,2,open (2b),0E0A:351B for the timer interrupt (outside DGROUP)
-07AFA/1576C/11475,irq0,L50B9E,2,open (2b),0E0A:351B for the timer interrupt (outside DGROUP)
-07B09/15787/111EB,irq0,88E6,2,open (2b),under 0E0A:313D for the timer interrupt
-07B09/15787/112DF,,BA4F,1,open (2b),0E0A:397B for the main level in the same pass
-07B09/15787/112DF,07AFA/156C5,BA39,2,open (2b),0E0A:397B for the steering in the next pass
-07B09/15787/112DF,07AFA/156C5,BA4F,1,open (2b),0E0A:397B for the steering in the next pass
-07B09/15794,07AFA/156C5,BC90,3,open (2b),stored at 15794 between the calls of 0E0A:76D4 for the steering in the next pass
-07B09/15821/12663,07AFA/156CF,957E,1,open (2b),0E0A:45BF for 156CF in the next pass
-07B09/15821/12673,irq0,BA77,2,open (2b),under 0E0A:45BF for the timer interrupt
+07AFA/1576C/11472,07AFA/1576C/11488,663E,2,the tick drawing in place; saved and restored around a frame,the projection 0E0A:384B for the world call 13F9D (11488) in the same pass
+07AFA/1576C/11475,irq0,L509C6,2,the tick drawing in place; saved and restored around a frame; a frame read by the sound driver open,0E0A:351B for the timer interrupt (outside DGROUP)
+07AFA/1576C/11475,irq0,L509EA,2,the tick drawing in place; saved and restored around a frame; a frame read by the sound driver open,0E0A:351B for the timer interrupt (outside DGROUP)
+07AFA/1576C/11475,irq0,L50B30,2,the tick drawing in place; saved and restored around a frame; a frame read by the sound driver open,0E0A:351B for the timer interrupt (outside DGROUP)
+07AFA/1576C/11475,irq0,L50B9E,2,the tick drawing in place; saved and restored around a frame; a frame read by the sound driver open,0E0A:351B for the timer interrupt (outside DGROUP)
+07B09/15787/111EB,irq0,88E6,2,the tick drawing in place; saved and restored around a frame; a frame read by the sound driver open,under 0E0A:313D for the timer interrupt
+07B09/15787/112DF,,BA4F,1,the tick drawing in place; saved and restored around a frame,0E0A:397B for the main level in the same pass
+07B09/15787/112DF,07AFA/156C5,BA39,2,the tick drawing in place; saved and restored around a frame,0E0A:397B for the steering in the next pass
+07B09/15787/112DF,07AFA/156C5,BA4F,1,the tick drawing in place; saved and restored around a frame,0E0A:397B for the steering in the next pass
+07B09/15794,07AFA/156C5,BC90,3,the tick drawing in place; saved and restored around a frame,stored at 15794 between the calls of 0E0A:76D4 for the steering in the next pass
+07B09/15821/12663,07AFA/156CF,957E,1,the tick drawing in place; saved and restored around a frame,0E0A:45BF for 156CF in the next pass
+07B09/15821/12673,irq0,BA77,2,the tick drawing in place; saved and restored around a frame; a frame read by the sound driver open,under 0E0A:45BF for the timer interrupt

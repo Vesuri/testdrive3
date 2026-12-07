@@ -119,10 +119,14 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    stretch are left until they decide something (owner, 2026-12-07: no matrix now). The
    drawing's calls, inputs and side effects are measured over passes 150–157, 400–407 and
    1050–1057 and with the steering held (`make render-seam`; source inventory, "The drawing's
-   seam"): 929 input bytes, 18 bytes of side effects. In order:
+   seam"): 7154 input bytes, 22 bytes of side effects, and the drawing left out of every
+   other pass leaves the world unchanged once they stand in (`make skip-draw`). The world reads
+   the ticks a pass took (DGROUP:B6C2: the steering at 096F:112A, the race clock at 0E0A:0C3E,
+   078C:043A), 29 under the frame cap but more after a long pass (the message box's wait), so
+   the scheduler (d) gives the tick its own elapsed ticks. In order:
    a. The drawing's inputs (MEASURED): what the drawing calls read that the world calls
-      wrote (memwatch, the host image; the regions in `annotations/render-inputs.csv`, 8 of
-      its 32 not yet seen changing, among them 0E0A:4C5F's first and third tables: their
+      wrote (memwatch, the host image; the regions in `annotations/render-inputs.csv`, 26 of
+      its 69 not yet seen changing, among them 0E0A:4C5F's first and third tables: their
       class needs routes where they do, the other cars present, a crash, and the 0E0A:4C5F
       records' fields named; `tools/host_play.py` holds a key with `key+` and releases it
       with `key-`): the camera (the player's car on the road, lateral
@@ -131,14 +135,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       distance along the road through segment crossings and wraps, an angle by the shorter
       arc), discrete (the nearer tick's: gear, clock digits, car images, lights, the CRTC
       start) or derived by the drawing, in its class column.
-   b. The drawing's side effects (MEASURED; the 18 bytes found are in
-      `annotations/render-effects.csv`, each one's handling open): each write by a drawing call that a world call
-      reads later (an off-road flag, the generator at 0000:0F30, sound triggers, a depth
-      sort, a collision test), kept in the tick or saved and restored around frames. Gate:
-      a host build that leaves the drawing out of every other pass keeps host lockstep
-      through the drive milestone, RAM equal at every pass head but for the frame buffer
-      and the declared drawing scratch; a plant leaving one such write in a skipped pass
-      is caught.
+   b. The drawing's side effects (MEASURED; `make skip-draw`; source inventory, "The drawing
+      left out"): the 22 bytes of `annotations/render-effects.csv` are computed in the
+      rasterization itself (the background starts a search at 0E0A:367A, 0E0A:397B keeps
+      its minimum while drawing, the steering reads it next pass), so each comes from the
+      tick's own drawing in its place in the pass and a frame between ticks saves and
+      restores them. Open: 8 of them are read by the timer interrupt's sound driver
+      (through its event pointer DS:C7F1 and instrument pointer DS:C920), which can read a
+      frame's value while that frame draws: what they are to the sound, and whether a
+      frame's values can be heard.
    c. The frame entry (shared): a frame drawn between ticks runs the drawing calls as
       generated code from a port hook, with the world's state put back after; ask
       AmigaXDev for that facility (a call into a guest routine at an annotated entry from

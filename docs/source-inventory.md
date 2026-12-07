@@ -357,8 +357,8 @@ transfers and far transfers whose segment field is a relocated word:
   placement or the breakpoint).
 - **The drawing's seam** (`make render-seam`, `tools/render_seam.py`: the pass map of passes
   150–157, 400–407 and 1050–1057, the early drive, the car under way and the heaviest stretch,
-  and of the same route with the steering held, left at passes 380–395 then 400–407, right from
-  380 then 460–467, with DGROUP kept at every head; MEASURED). DGROUP is at linear 2C120h on the host image (load
+  and of the same route with the steering held, left at passes 380–395 (mapped over 380–403),
+  right from 380 then 460–467, with DGROUP kept at every head; MEASURED). DGROUP is at linear 2C120h on the host image (load
   segment 105Bh), checked by the race clock's count DGROUP:B6BC written under 156B0 in every
   pass; at every head SS is DS and SP F81Eh, and the main level goes no lower than F7D6h. The
   frame buffer is linear 7F570h–8546Fh (95 rows of 256, the frame copy's source). Its writers
@@ -378,7 +378,7 @@ transfers and far transfers whose segment field is a relocated word:
   tallest (the copy's source then starts at 7EDB0h), which the background overwrites in the
   same pass before the copy reads them. No other world call writes the frame buffer or VRAM.
 
-  The drawing reads 929 bytes the world wrote, in 32 regions (`annotations/render-inputs.csv`),
+  The drawing reads 7154 bytes the world wrote, in 69 regions (`annotations/render-inputs.csv`),
   most of them from 0E0A:4C5F: three tables C80h apart at DGROUP 27BE, 343E and 40BE, of which
   the drawing reads a slice that moves with the road (40 words from 2856 early, 72 from 27BE in
   the heaviest stretch); only the second changes, every word by the same step while the car
@@ -386,15 +386,46 @@ transfers and far transfers whose segment field is a relocated word:
   first words cleared as objects leave. Changing every pass: the word DGROUP:124A from the
   steering 096F:0000, and 9457 (a dword, +0Ch to +0Eh a pass) and 9CB9 (+3 or +4) from 156CF;
   in steps: 944C–9456, A1B9, BA88, BA8C, A931 and the records; while the steering is held,
-  9445, E55E and 9F39, and E2EA from 078C:0414's other calls; the message box's BA8A; and the
-  generator's byte DGROUP:00D2 (0000:0F30, called at 07B55 and in the wait), new every pass. 8
-  regions did not change at any kept head, so their class is not yet measured. The drawing's
-  side effects, 18 bytes
+  9445, E55E and 9F39, and E2EA from 078C:0414's other calls; the message box's BA8A; once, at
+  pass 389, the world call at 15769 (under 0E0A:75EB: 15134, 15217 and 1528D) writes three
+  blocks C80h apart at 24B8, 3138 and 3DB8 and the tables at 9A8B-A2AC, read as the next
+  stretch of road (INFERRED); and the generator's byte DGROUP:00D2 (0000:0F30, called at 07B55
+  and in the wait), new every pass. 26 regions did not change at any kept head, so their class
+  is not yet measured. The drawing's side effects, 22 bytes
   (`annotations/render-effects.csv`): 0E0A:397B's BA39–BA3A and BA4F and BC90–BC92 stored at
   15794, read by the steering in the next pass; BA4F read by the main level; 0E0A:45BF's 957E
   read by 156CF in the next pass; the projection's 663E–663F read by the world call 13F9D
-  (11488) in the same pass; and 8 bytes read by the timer interrupt (0E0A:351B's two words at linear 50B30h and
-  50B9Eh, 88E6 from under 0E0A:313D, BA77 from under 0E0A:45BF).
+  (11488) in the same pass; and 12 bytes read by the timer interrupt (0E0A:351B's words at
+  linear 509C6h, 509EAh, 50B30h and 50B9Eh, 88E6 from under 0E0A:313D, BA77 from under
+  0E0A:45BF), through the sound driver's event pointer DS:C7F1 (1AA1:041B) or its instrument
+  pointer DS:C920 (1AA1:0941). The drawing's own state, written by drawing calls and read by
+  no world call in these windows, is `annotations/render-scratch.csv` (179 regions, 21,768
+  bytes outside the frame buffer and VRAM).
+- **The drawing left out** (`make skip-draw`, `tools/skip_draw.py`; MEASURED). The host image
+  run twice from the start, the control and a run that steps over every drawing call in
+  every other pass (each site a call without arguments, or `push cs` and a near call: the PC
+  moved to the next instruction, SP checked at every resume in the control), guest RAM
+  compared at every pass head. What differs without the drawing: its own state (the
+  scratch); the generator, which steps once a wait iteration and so follows the pass's
+  speed, and its discarded result at the loop's [bp-2] (F822: 078C:029A and 0330), which the
+  harness syncs or leaves out; the key byte DS:9111 when keys come by IRQ0 tick, as the
+  route's accelerator taps do, since a pass that does less work meets a given tick at
+  another point (the gate's windows press their keys by pass); and the 22 side-effect
+  bytes, which carry everything else: the background starts a search (0E0A:367A sets BA39
+  and BA4F to FFh), 0E0A:397B keeps its minimum in BA39 and the type in BA4F while it
+  draws (0E0A:3C61-3C76), 0E0A:76D4 compares it again (7705), and the steering reads it in
+  the next pass (BA4F against 10h, 12h and 14h at 096F:00C0-00D4; BC91 in its products at
+  096F:0568-05BF), so the world's physics takes what the drawing finds under the car. With
+  the control's values of those bytes written where each skipped call would return, every
+  head is equal over passes 381–420 (left pressed and released) and 425–464 (right held);
+  in the passes drawn, the drawing hands the world the same bytes whatever state the
+  skipped passes left. Without 663E's sync the heads part (the plant); without BA4F's the
+  drive does not reach its last pass. The world also reads the ticks a pass took,
+  DGROUP:B6C2 (the steering's step at 096F:112A as (B6C2 + 11h) times DS:121E, the race
+  clock at 0E0A:0C3E as B6C2 / 10, 078C:043A past 40), held at 29 by the frame cap: after the
+  message box's pass, which waits on the BIOS ticks and so runs long, the pass with and
+  without the drawing takes different ticks (11 and 247 in the byte at pass 466) and the
+  runs part by time, which the check reports as such.
 
 ## Copy protection
 
