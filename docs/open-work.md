@@ -75,7 +75,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    vertical blank: the palette load's wait at 0C15:0ADE (six reads of blank without retrace,
    05h 103,055 times on the reference's drive25k, 0Dh 34) found only horizontal blanks under
    bit 3 for the whole vertical blank, 231 fields for a fade-out, now 19 on a1200-030
-   (scratch fixture; the reference's fade not yet timed). Open: the joystick run read left
+   (380 ms, scratch fixture) against the reference's 451-461 ms for the same 16 palette
+   loads (three fade-outs at fixed 1,800 cycles, probes at 0CCA9 and 0CCD5, MEASURED): a
+   load a 50 Hz field or two on the Amiga, two 70 Hz frames on the VGA. Open: the joystick run read left
    00 with JOY1DAT FF00h held for 100 fields in 1 of 5 runs (4 reruns pass; the earlier right
    00 in 2 of 6 likely the same fault, its cause unknown). The collision shake (0E0A:0EA0:
    CRTC starts F0h, 50h, 50h, 0 from 1749:000D, nonzero on every longer reference drive) is
