@@ -9,7 +9,3 @@ writer,reader,offset,size,handling,evidence
 07B09/15794,07AFA/156C5,BC90,3,open (2b),stored at 15794 between the calls of 0E0A:76D4 for the steering in the next pass
 07B09/15821/12663,07AFA/156CF,957E,1,open (2b),0E0A:45BF for 156CF in the next pass
 07B09/15821/12673,irq0,BA77,2,open (2b),under 0E0A:45BF for the timer interrupt
-07B2C/08F65,07B4F/07D7B,E567,1,open (2b),the dashboard for 078C:0414 (07D7B) in the same pass
-07B30/09133,07B03/07D7B,E567,1,open (2b),the dashboard for 078C:0414 (07D7B) in later passes
-07B30/09133,07B13/07D7B,E567,1,open (2b),the dashboard for 078C:0414 (07D7B) in later passes
-07B30/09133,07B4F/07D7B,E567,1,open (2b),the dashboard for 078C:0414 (07D7B) in this and later passes

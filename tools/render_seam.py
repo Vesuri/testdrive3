@@ -16,11 +16,16 @@ frame at linear B7FFAh-B7FFFh, read only by the interrupts.
 RENDER SEAM PASS needs, in every map: DGROUP where the race clock's count DGROUP:B6BC
 (0EA0:00D2, one count a pass) is written under 07AFA/156B0 in every pass; SS equal to DS at
 every head; the frame buffer (the large ranges the frame copy 07B45 reads outside VRAM) and
-VRAM written by drawing calls only; every byte of an input or a side effect inside a
+VRAM written by drawing calls only, a tick draw (role tick: a world call that draws to VRAM
+itself) also writing VRAM, and the frame buffer only where the pass's drawing overwrites it
+before the copy (scratch); every byte of an input or a side effect inside a
 region listed for its writer (and reader) in annotations/render-inputs.csv or
 annotations/render-effects.csv, and every listed region seen in some window (passes 150-157,
-400-407 and 1050-1057: the early drive, the car under way and the heaviest stretch). --plant NAME moves one declared drawing call to the world (the projection
-0E0A:384B at 11472), which these checks must catch.
+400-407 and 1050-1057: the early drive, the car under way and the heaviest stretch; 400-407
+after left held at passes 380-395, and 460-467 with right held from pass 380, its message box
+in pass 465). --plant NAME moves one declared drawing call to the world (the projection
+0E0A:384B at 11472) or a tick draw to the plain world (the message 0AA70), or leaves the
+background 0E0A:363B out of the overwrites (scratch), which these checks must catch.
 """
 from __future__ import annotations
 
@@ -32,7 +37,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WINDOWS = (150, 400, 1050)
+WINDOWS = ('150', '400', '1050', 'left-400', 'right-460')     # the Makefile's render-seam windows
 MAPS = [ROOT / f'tmp/work/pass-map/map-{w}.json' for w in WINDOWS]
 CALLS = ROOT / 'annotations/render-calls.csv'
 INPUTS = ROOT / 'annotations/render-inputs.csv'
@@ -43,7 +48,9 @@ IRQ_FRAME = (0xB7FFA, 0xB7FFF)
 IRQS = ('irq0', 'irq1')
 IRQ_DEPTH = 0x100
 CLOCK = ('07AFA/156B0', 0xB6BC)
-PLANTS = {'projection': '07AFA/1576C/11472'}
+PLANTS = {'projection': '07AFA/1576C/11472', 'message': '07AFA/156C5/0AA70',
+          'scratch': '07AFA/1576C/11482'}   # scratch: the background left out of the overwrites
+UNCOUNTED = set()                     # drawing calls whose writes do not count as overwrites
 
 
 def expand(rs):
@@ -83,8 +90,10 @@ def load_calls(plant):
         rows = list(csv.DictReader(f))
     frame = [r['path'] for r in rows if r['role'] == 'frame']
     tick = [r['path'] for r in rows if r['role'] == 'tick']
-    if plant:
-        frame.remove(PLANTS[plant])
+    if plant == 'scratch':
+        UNCOUNTED.add(PLANTS[plant])
+    elif plant:
+        (frame if PLANTS[plant] in frame else tick).remove(PLANTS[plant])
     return tuple(frame), tuple(tick)
 
 
@@ -132,12 +141,17 @@ def measure(m, draw, tick):
         bad.append('no frame buffer: the frame copy read no large range')
     screen = fb | set(range(VRAM[0], VRAM[1] + 1))
     for k, p in enumerate(passes):
+        drawn = set()
+        for q, v in p.items():
+            if is_draw(q) and not q.startswith('07B45') and not under(q, UNCOUNTED):
+                drawn |= expand(v['w'])
         for q, v in p.items():
             if is_draw(q) or q in IRQS:
                 continue
             own = expand(v['w'])
             if under(q, tick):
                 own -= set(range(VRAM[0], VRAM[1] + 1))
+                own -= fb & drawn
             for c, cv in p.items():
                 if c.startswith(q + '/' if q else '') and c != q and c.count('/') == (q.count('/') + 1 if q else 0):
                     own -= expand(cv['w'])

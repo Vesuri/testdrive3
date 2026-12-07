@@ -256,9 +256,12 @@ class Host:
         self.e.write(G_IRQ, b'\1')
 
     def press(self, key):
-        make = ([0xE0] if key in GREY else []) + [SCAN[key]]
-        brk = ([0xE0] if key in GREY else []) + [SCAN[key] | 0x80]
-        self.key_queue += make + brk
+        # 'left' taps (make and break at once); 'left+' holds, 'left-' releases.
+        name = key.rstrip('+-')
+        make = ([0xE0] if name in GREY else []) + [SCAN[name]]
+        brk = ([0xE0] if name in GREY else []) + [SCAN[name] | 0x80]
+        self.key_queue += (make if key.endswith('+') else []) + (brk if key.endswith('-') else []) \
+            if key != name else make + brk
 
     def key_fill(self):
         s = self.syms
@@ -335,7 +338,7 @@ def main():
     ap.add_argument('--tree', type=Path, default=TREE)
     ap.add_argument('--tick', type=int, default=40_000, help='68020 instructions an IRQ0')
     ap.add_argument('--budget', type=int, default=400_000_000)
-    ap.add_argument('--keys', default='', help='T_XXXXX[#N]=key or @TICK=key, ...')
+    ap.add_argument('--keys', default='', help='T_XXXXX[#N]=key or @TICK=key, ...; key+ holds, key- releases')
     ap.add_argument('--until', default='', help='T_XXXXX[#N]: the pass label')
     ap.add_argument('--png', type=Path)
     a = ap.parse_args()

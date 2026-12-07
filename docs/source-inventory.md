@@ -357,34 +357,43 @@ transfers and far transfers whose segment field is a relocated word:
   placement or the breakpoint).
 - **The drawing's seam** (`make render-seam`, `tools/render_seam.py`: the pass map of passes
   150–157, 400–407 and 1050–1057, the early drive, the car under way and the heaviest stretch,
-  with DGROUP kept at every head; MEASURED). DGROUP is at linear 2C120h on the host image (load
+  and of the same route with the steering held, left at passes 380–395 then 400–407, right from
+  380 then 460–467, with DGROUP kept at every head; MEASURED). DGROUP is at linear 2C120h on the host image (load
   segment 105Bh), checked by the race clock's count DGROUP:B6BC written under 156B0 in every
   pass; at every head SS is DS and SP F81Eh, and the main level goes no lower than F7D6h. The
   frame buffer is linear 7F570h–8546Fh (95 rows of 256, the frame copy's source). Its writers
   and the calls whose output only they read are the drawing (`annotations/render-calls.csv`):
   under 0E0A:33C2 the projection 0E0A:384B (11472), the scenery's objects 0E0A:351B (11475),
   11490 (1147F), the background 0E0A:363B (11482: 25.5 KB of the frame buffer) and the cars'
-  screen entries 12D0C (11485), then 0E0A:76D4, the dashboard's four calls and the frame copy.
+  screen entries 12D0C (11485), then 0E0A:76D4, the dashboard's four calls, 078C:12F8 where
+  078C:0414 calls it (07D7B, under 07B03, 07B13 and 07B4F: a dashboard element at rows 113–118
+  stored to A000h while the steering changes, sharing 08E6C, which reads A000h back, and the
+  byte DGROUP:E567 with the dashboard's 078C:15BC) and the frame copy.
   33C2's other calls, 0E0A:4C5F (1146C), 13E0F (1146F) and 13F9D (11488, which writes
   DGROUP:B6C4 for the race clock's next pass), are the world's. The race clock's update draws
-  too, its digits straight to A000h on change: a world call kept in the tick. No other world
-  call writes the frame buffer or VRAM.
+  too, its digits straight to A000h on change: a world call kept in the tick. So does a
+  message box under the steering (0000:1774 at 0AA70; with right held, at pass 465): it saves
+  6384 bytes of A000h at linear 7DC70h, stores the box at rows 113 on, waits on the BIOS ticks
+  and restores A000h. Its save area holds the frame buffer's top 1968 bytes when the view is
+  tallest (the copy's source then starts at 7EDB0h), which the background overwrites in the
+  same pass before the copy reads them. No other world call writes the frame buffer or VRAM.
 
-  The drawing reads 921 bytes the world wrote, in 29 regions (`annotations/render-inputs.csv`),
+  The drawing reads 929 bytes the world wrote, in 32 regions (`annotations/render-inputs.csv`),
   most of them from 0E0A:4C5F: three tables C80h apart at DGROUP 27BE, 343E and 40BE, of which
   the drawing reads a slice that moves with the road (40 words from 2856 early, 72 from 27BE in
   the heaviest stretch); only the second changes, every word by the same step while the car
   moves (+74h a pass at passes 150–155). Then records at stride 140h from A431 to B385, their
   first words cleared as objects leave. Changing every pass: the word DGROUP:124A from the
   steering 096F:0000, and 9457 (a dword, +0Ch to +0Eh a pass) and 9CB9 (+3 or +4) from 156CF;
-  in steps: 944C–9456, A1B9, BA88, BA8C, A931 and the records; and the generator's byte
-  DGROUP:00D2 (0000:0F30, called in the wait), new every pass. 13 regions did not change at any
-  kept head, so their class is not yet measured. The drawing's side effects, 22 bytes
+  in steps: 944C–9456, A1B9, BA88, BA8C, A931 and the records; while the steering is held,
+  9445, E55E and 9F39, and E2EA from 078C:0414's other calls; the message box's BA8A; and the
+  generator's byte DGROUP:00D2 (0000:0F30, called at 07B55 and in the wait), new every pass. 8
+  regions did not change at any kept head, so their class is not yet measured. The drawing's
+  side effects, 18 bytes
   (`annotations/render-effects.csv`): 0E0A:397B's BA39–BA3A and BA4F and BC90–BC92 stored at
   15794, read by the steering in the next pass; BA4F read by the main level; 0E0A:45BF's 957E
   read by 156CF in the next pass; the projection's 663E–663F read by the world call 13F9D
-  (11488) in the same pass; the dashboard's E567 read by 078C:0414 (07D7B) in this and later
-  passes; and 8 bytes read by the timer interrupt (0E0A:351B's two words at linear 50B30h and
+  (11488) in the same pass; and 8 bytes read by the timer interrupt (0E0A:351B's two words at linear 50B30h and
   50B9Eh, 88E6 from under 0E0A:313D, BA77 from under 0E0A:45BF).
 
 ## Copy protection

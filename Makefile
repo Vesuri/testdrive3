@@ -232,20 +232,28 @@ smoke: amiga
 	@$(ENV) ulimit -t 1800; nice -n 10 python3 tests/amiga_smoke.py
 
 # The drawing's seam (tools/render_seam.py, open work 2a and 2b): the pass map of passes 150-157,
-# 400-407 and 1050-1057 with DGROUP kept at every head, then the drawing calls of
-# annotations/render-calls.csv: the screen written by drawing calls only, every input and side
-# effect inside a listed region (annotations/render-inputs.csv, render-effects.csv); the plant (the projection
-# 0E0A:384B moved to the world) must be caught.
+# 400-407 and 1050-1057 with DGROUP kept at every head, and of host-play's route with the
+# steering held (left at passes 380-395, then 400-407; right from 380, then 460-467: its message
+# box), then the drawing calls of annotations/render-calls.csv: the screen written by drawing
+# calls only (and the tick's own draws), every input and side effect inside a listed region
+# (annotations/render-inputs.csv, render-effects.csv); the plants (the projection 0E0A:384B
+# moved to the world, the message box 0AA70 not a tick draw, the background's overwrites not
+# counted) must be caught.
+SEAM_WINDOWS := 150:150 400:400 1050:1050 left-400:400:left right-460:460:right
+SEAM_KEYS_left := ,T_0794A\#380=left+,T_0794A\#396=left-
+SEAM_KEYS_right := ,T_0794A\#380=right+
 render-seam: host
-	@$(ENV) ulimit -t 1500; ok=0; pids=; for w in 150 400 1050; do \
-		nice -n 10 python3 tools/pass_map.py --keys '$(HOST_PLAY_KEYS)' --quiet --dgroup 0x2c120 \
-			--start $$w --passes 8 --out "tmp/work/pass-map/map-$$w.json" > "tmp/work/pass-map-$$w.log" 2>&1 & \
+	@$(ENV) ulimit -t 1500; ok=0; pids=; for s in $(SEAM_WINDOWS); do w=$${s%%:*}; r=$${s#*:}; \
+		case $$r in *:left) k='$(SEAM_KEYS_left)';; *:right) k='$(SEAM_KEYS_right)';; *) k=;; esac; \
+		nice -n 10 python3 tools/pass_map.py --keys '$(HOST_PLAY_KEYS)'"$$k" --quiet --dgroup 0x2c120 \
+			--start $${r%%:*} --passes 8 --out "tmp/work/pass-map/map-$$w.json" > "tmp/work/pass-map-$$w.log" 2>&1 & \
 		pids="$$pids $$!"; done; for q in $$pids; do wait $$q || ok=1; done; \
-	for w in 150 400 1050; do tail -n 1 "tmp/work/pass-map-$$w.log"; done; test $$ok -eq 0 && \
+	for s in $(SEAM_WINDOWS); do tail -n 1 "tmp/work/pass-map-$${s%%:*}.log"; done; test $$ok -eq 0 && \
 	nice -n 10 python3 tools/render_seam.py && \
-	{ nice -n 10 python3 tools/render_seam.py --quiet --plant projection > tmp/work/render-seam-plant.log 2>&1; \
-	  grep -q 'RENDER SEAM FAIL' tmp/work/render-seam-plant.log && echo 'render seam plant projection: caught' \
-	  || { echo 'render seam plant projection: not caught'; exit 1; }; }
+	for p in projection message scratch; do \
+	  nice -n 10 python3 tools/render_seam.py --quiet --plant $$p > "tmp/work/render-seam-plant-$$p.log" 2>&1; \
+	  grep -q 'RENDER SEAM FAIL' "tmp/work/render-seam-plant-$$p.log" && echo "render seam plant $$p: caught" \
+	  || { echo "render seam plant $$p: not caught"; exit 1; }; done
 
 # The driving pass priced on the Amiga (tools/amiga_price.py, amiga/price.gdb, open work 2): 6
 # passes of the drive on a1200-030 timed at their marks by the emulated time (fields and the

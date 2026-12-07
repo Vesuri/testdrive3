@@ -118,19 +118,20 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    about 25 a second and drawn frames alone faster; the other presets and the heaviest
    stretch are left until they decide something (owner, 2026-12-07: no matrix now). The
    drawing's calls, inputs and side effects are measured over passes 150–157, 400–407 and
-   1050–1057 (`make render-seam`; source inventory, "The drawing's seam"): 921 input bytes,
-   22 bytes of side effects. In order:
+   1050–1057 and with the steering held (`make render-seam`; source inventory, "The drawing's
+   seam"): 929 input bytes, 18 bytes of side effects. In order:
    a. The drawing's inputs (MEASURED): what the drawing calls read that the world calls
-      wrote (memwatch, the host image; the regions in `annotations/render-inputs.csv`, 13 of
-      its 29 not yet seen changing: their class needs routes where they do, the other
-      cars present, steering, a crash, and the 0E0A:4C5F records'
-      fields named): the camera (the player's car on the road, lateral
+      wrote (memwatch, the host image; the regions in `annotations/render-inputs.csv`, 8 of
+      its 32 not yet seen changing, among them 0E0A:4C5F's first and third tables: their
+      class needs routes where they do, the other cars present, a crash, and the 0E0A:4C5F
+      records' fields named; `tools/host_play.py` holds a key with `key+` and releases it
+      with `key-`): the camera (the player's car on the road, lateral
       offset, heading, pitch), the other cars, the road and scenery position, the
       dashboard's values, the shake. Each continuous (mixed: a position as one fixed-point
       distance along the road through segment crossings and wraps, an angle by the shorter
       arc), discrete (the nearer tick's: gear, clock digits, car images, lights, the CRTC
       start) or derived by the drawing, in its class column.
-   b. The drawing's side effects (MEASURED; the 22 bytes found are in
+   b. The drawing's side effects (MEASURED; the 18 bytes found are in
       `annotations/render-effects.csv`, each one's handling open): each write by a drawing call that a world call
       reads later (an off-road flag, the generator at 0000:0F30, sound triggers, a depth
       sort, a collision test), kept in the tick or saved and restored around frames. Gate:

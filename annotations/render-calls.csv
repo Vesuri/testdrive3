@@ -11,3 +11,7 @@ path,call,role,reason
 07B30,078C:16AC,frame,the dashboard: stores to A000h at rows 114-167 (MEASURED)
 07B34,078C:193A,frame,the dashboard (MEASURED)
 07B45,0C15:13D6,frame,frame_copy: the frame buffer to VRAM (MEASURED)
+07AFA/156C5/0AA70,0000:1774,tick,a message box under the steering 096F:0000 (with right held from pass 380: pass 465): VRAM saved to linear 7DC70 (6384 bytes: the frame buffer's top 1968 when the view is tallest; the background 0E0A:363B overwrites them in the same pass before the copy) and the box stored to A000h at rows 113-, a wait on the BIOS ticks (01B60) and VRAM restored (MEASURED: make render-seam); kept in the tick
+07B03/07D7B,078C:12F8,frame,called in 078C:0414: a dashboard element at rows 113-118 stored to A000h while the steering changes; it shares 08E6C (which reads back A000h) and the byte DGROUP:E567 with the dashboard 078C:15BC (MEASURED: make render-seam)
+07B13/07D7B,078C:12F8,frame,as at 07B03 (MEASURED)
+07B4F/07D7B,078C:12F8,frame,as at 07B03: reads E567 after the dashboard; no store to A000h seen (MEASURED)

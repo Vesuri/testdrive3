@@ -1,11 +1,13 @@
 module,offset,name,kind,evidence,note
 TD3.EXE,0x00206,main_select_flag_read,code,MEASURED,the main select screen leaving for a drive reads the copy-protection flag (read watch sel1/sel2)
 TD3.EXE,0x00f78,key_routine,code,MEASURED,"takes 14h (Ctrl-J) joystick on, 15h (Ctrl-K) off"
+TD3.EXE,0x01774,message_box,code,MEASURED,"called at 0AA70 under the steering 096F:0000: saves A000h at linear 7DC70h, stores a box at rows 113 on, waits on the BIOS ticks and restores A000h (make render-seam)"
 TD3.EXE,0x01b6c,joystick_calibrate,code,MEASURED,"""Move joystick all over"""
 TD3.EXE,0x01de4,drive_input,code,MEASURED,reads the stick once a pass while DS:0092 is set
 TD3.EXE,0x03da9,question_flag_read,code,MEASURED,"the code-wheel question reads the flag, once a run (make read-watch)"
 TD3.EXE,0x055b4,protection_flag_clear,code,DERIVED,"the clear of DS:0088 the bypass removes (design ""Copy protection"")"
 TD3.EXE,0x07bbd,drive_loop_flag_read,code,MEASURED,the driving loop reads the flag every pass
+TD3.EXE,0x08bb8,dashboard_element,code,MEASURED,"078C:12F8, called at 07D7B in 078C:0414: stores a dashboard element at rows 113-118 to A000h while the steering changes (make render-seam)"
 TD3.EXE,0x096f0,steering_update,code,MEASURED,"096F:0000, called at 156C5 every driving pass; the only executed reader of DGROUP:B6C2 (the name INFERRED, source inventory ""Pacing"")"
 TD3.EXE,0x0bcdd,ring_clear,code,MEASURED,"0AAD:120D, clears the 4 KiB record ring in code segment 0AAD"
 TD3.EXE,0x0bf87,ring_read,code,INFERRED,"0AAD:14B7, reads the records back (a replay; not reached on the routes)"
