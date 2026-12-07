@@ -112,6 +112,23 @@ static uint16_t beamLine() {
     return (uint16_t)((*(volatile uint32_t*)vposrPointer >> 8) & 511);
 }
 
+// The emulated time in PAL lines (fields x 313 + the beam's line), the field read again if
+// a vertical blank came between.
+static uint32_t beamTime() {
+    for (;;) {
+        uint32_t f = amiga_frames;
+        uint16_t line = beamLine();
+        if (f == amiga_frames) return f * 313 + line;
+    }
+}
+
+extern "C" {
+// The lines spent converting (finishDisplayUpdate, entry to return), wherever it runs, and
+// the rows converted:
+// make amiga-price reads it at every pass head.
+volatile uint32_t amiga_convert_lines = 0, amiga_convert_rows = 0;
+}
+
 uint8_t amiga_ntsc = 0;
 
 Td3* Td3::application = 0;
@@ -623,6 +640,7 @@ static void showStartIn(uint32_t* copper, struct BitMap* bm)
 
 void Td3::finishDisplayUpdate(uint16_t back)
 {
+    uint32_t began = beamTime();
     // Each bitmap remembers changes since its own last conversion, including
     // updates that were replaced before a VBI. Bounds originate in guest
     // painter stores; no framebuffer comparison discovers dirty pixels.
@@ -636,6 +654,7 @@ void Td3::finishDisplayUpdate(uint16_t back)
         }
         c2p(display->frame + y * SCREEN_WIDTH + r.lo, r.hi - r.lo,
             end - y, r.lo, y, &display->bm[back]);
+        amiga_convert_rows += end - y;
         for (; y < end; ++y) display->queue.clear(back, y);
     }
     showStartIn(display->copper[back] + display->scrollIndex, &display->bm[back]);
@@ -651,6 +670,7 @@ void Td3::finishDisplayUpdate(uint16_t back)
     if (!amiga_unshown_since) amiga_unshown_since = amiga_frames + 1;
     amiga_display_queued(display->queuedSerial);
     Enable();
+    amiga_convert_lines += beamTime() - began;
 }
 
 void Td3::present(const uint8_t* frame, const struct plat_rect* rects, int32_t n)

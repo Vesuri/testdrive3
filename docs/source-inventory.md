@@ -326,8 +326,35 @@ transfers and far transfers whose segment field is a relocated word:
   read by 0E0A:313D, 122 from 0E0A:4C5F read under 0E0A:75EB's call at 156CA, 6 written
   under 0E0A:76D4 (by 0E0A:397B and at 15794) read by the steering, and 117 more in 34 smaller edges;
   state a call keeps for itself does not show as an edge. `drive_input` runs under 07B4F's call, from
-  0000:0F9B (16 instructions with the joystick off). Which calls only draw is open work 2b
-  and 2c.
+  0000:0F9B (16 instructions with the joystick off). Which calls only draw is open work 2a
+  and 2b.
+- **The driving pass on the Amiga** (`make amiga-price`, `amiga/price.gdb`,
+  `tools/amiga_price.py`: `amiga/out/Td3.elf` on the shared `a1200-030` preset, cycle-exact;
+  into the drive, ten Up taps, 20 passes, then 6 passes timed at their marks by the emulated
+  time, the fields counted at each vertical blank and the beam's line; MEASURED). Fields a
+  pass (a field is 1/50 s):
+
+  | Part | Fields, 6 passes | Mean |
+  |---|---|---:|
+  | 0E0A:75EB (07AFA: the race clock, the steering, 0E0A:33C2) | 0.37–0.41 | 0.38 |
+  | 0E0A:76D4 (07B09) | 1.14–1.21 | 1.17 |
+  | 07B13 to 07B45 | 0–0.13 | 0.02 |
+  | the frame copy's call (07B45: `frame_copy`) | 0.10–0.94 | 0.37 |
+  | the rest of the pass's main level | 0 | 0 |
+  | the wait (the frame cap, 07BDD) | 7.32–8.39 | 8.05 |
+  | the pass | 9.92–10.29 | 10.00 |
+  | of it the conversion (c2p, the copper's start, the palette) | 0.01–0.12 | 0.04 |
+
+  Interrupts count where they land, and the present runs in the field task after a vertical
+  blank, so its time shows in whichever part it interrupts; `amiga_convert_lines` counts it
+  apart. It converted 4–50 rows a pass (`amiga_convert_rows`), 22.5 on average: the c2p takes
+  only the rows that changed, and the early drive changes few. The work is about 2 fields a
+  pass, so with the cap's wait gone a whole pass would take about 2 fields, some 25 a second
+  (DERIVED); a frame without the world's calls takes less, by the split open work 2a and 2b
+  find. A control with only the marks around 07B09 gave 1.15–1.23 fields there, so the marks
+  do not change the price; an earlier image, with a breakpoint set in the platform's code that
+  never stopped, measured 1.86–1.96 fields there, a difference not explained (the code's
+  placement or the breakpoint).
 
 ## Copy protection
 
