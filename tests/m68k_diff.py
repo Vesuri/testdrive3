@@ -78,13 +78,22 @@ ASM_DEFS = ("-DTD3_SYNC=1",)   # the sync build: poll checks host runs deliver a
 
 
 def assemble(src: str, out: Path) -> bytes:
-    s = out.with_suffix(".s")
-    s.write_text(src)
-    r = subprocess.run([str(VASM), "-quiet", "-m68020", *ASM_DEFS, "-Fbin", "-o", str(out), str(s)],
+    """Written under per-process names and moved into place, so runs assembling the same
+    text in parallel (plants beside a clean run) never read each other's partial files."""
+    tag = f".{os.getpid()}.tmp"
+    s, s_tmp = out.with_suffix(".s"), out.with_suffix(f".s{tag}")
+    b_tmp = out.with_name(out.name + tag)
+    s_tmp.write_text(src)
+    r = subprocess.run([str(VASM), "-quiet", "-m68020", *ASM_DEFS, "-Fbin", "-o", str(b_tmp), str(s_tmp)],
                        capture_output=True, text=True)
     if r.returncode:
+        s_tmp.unlink(missing_ok=True)
+        b_tmp.unlink(missing_ok=True)
         raise RuntimeError(f"vasm failed:\n{r.stdout}{r.stderr}"[:4000])
-    return out.read_bytes()
+    image = b_tmp.read_bytes()
+    os.replace(s_tmp, s)
+    os.replace(b_tmp, out)
+    return image
 
 
 def ccr_image(flags: dict) -> int:
