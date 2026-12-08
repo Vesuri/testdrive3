@@ -243,6 +243,29 @@ interrupt; or, knowing when each tick ran in the field, it starts the DMA at the
 one field later (a copper interrupt or a CIA one-shot). A tick older than the field's (a
 restart for a new channel, not a key-on) starts at the field's start.
 
+The fixed number of ticks must cover the lag from a key-on to the field that arms its
+restart, measured (the field's work runs late on a slow CPU): at 65 Hz on a 68030, 3 (with 2,
+one restart in 70 came late); at 145.6 Hz, 5 held. A restart started from the tick interrupt brings its DMA-off wait into that
+interrupt (Paula idles only at a period's end: a busy wait of up to some 16 lines at the
+CIA's level 6). While a restart waits, a later field may come: it updates the armed
+voice's pitch and level, and a second key-on on the voice arms it again in place of the
+first. An armed restart that no tick reaches within a few fields (a build without the
+timer, a held timer) starts at the field, so a voice is never armed forever. Ticks that
+catch up in a burst after the timer was held arrive late whatever the delay. A runtime of
+its own records its count of posted IRQ0 periods, whatever it calls it,
+at the point where it counts the edge. Check it with a count of restarts on their tick
+against late ones, and plants that restart at the field, one tick early, and never (a
+host test of the arming catches all three). The late count depends
+on where `fm_field` runs: from the vertical blank the lag is bounded and a small delay
+leaves none late; from the first poll point after it (`rt_video_refresh`), main-thread work
+gives the lag a long tail (one port: most within 7 ticks of 291.3 Hz, some past 63;
+another at 256 Hz on a 68030: 42% on their tick at 4, 76% at 6, about 90% at 8, about 95%
+at 10). A larger delay there buys little and cuts more notes short by the next key-on, so
+take the bulk and bound the check at the measured ratio. The delay must stay below the
+music's shortest gap between key-ons on one channel (measure it): a key-on inside the
+delay re-arms the voice before the armed note starts, and that note is lost. A late restart starts when the field task
+sees it, no later than without the record.
+
 ### The port's own declarations
 
 `port_config.h` also declares the port data the runtime or the platform reads, such as a
@@ -314,6 +337,46 @@ The generated program gives `dispatch_table`, `dispatch_count`, `load_segment`,
 `smc_lo`, `smc_hi`, `smc_expose`, `smc_seg_limit` (with `RT_SMC_WINDOW` also `smc_seg_lo`, from the lineage_b emitter only),
 with `RT_POINTER_SPRITE` `pointer_guest`, with `RT_DOS_LOAD_OVERLAY` `driver_name` and
 `driver_segment`, and with `RT_ASYNC_HANDLER_TABLE` `irq0_async_handler` (CS, IP; the lineage_b emitter only).
+
+### Guest calls from a port's code
+
+A port's code may run a translated guest routine and get control back (drawing extra
+frames between a game's own passes, say) through the translator's `guest-calls.csv`: each
+row's entry `gc_NAME` runs the call at its site as the site runs it. There are two ways in:
+
+- From C with `rt_r` and the state block current (an entry of `PORT_HLE_CALL_CODE`, which
+  saves the guest registers into `rt_r`): `rt_call_guest(gc_NAME)` (`runtime.h`). The
+  callee runs on the guest registers `rt_r` holds. Afterwards `rt_r` and the state block
+  (flags, segments, IF) are as they were, its memory stores stay, and `G_IRQ` is re-armed
+  from what is posted (`G_IF && rt_irq_pending`, as after a handler), so a tick posted in
+  the call is not lost. Not with `RT_EMS_GUARDS` or `RT_EMS_MERGED_ALIASES` (the
+  translator refuses the rows under `ems="es-guard"`); with another EMS model the
+  caller's segments' pages are mapped again (`rt_ems_segments`).
+- From assembly in the generated-code ABI (a `kind` `hook` service, guest registers live):
+  `jsr gc_NAME`. It clobbers d6 and d7 and returns the callee's guest registers, with
+  segment bases matching the state block's segments. The caller saves what it keeps: d0-d5
+  and a1-a5, and the state block's 16 bytes (`1(a6)`..`16(a6)`, as `rt_irq_async` does). It
+  then re-arms `G_IRQ` as `rt_call_guest` does, and saves `rt_r` if C reads it afterwards:
+  any service the callee reaches overwrites it.
+
+The rules for either way:
+
+- **The callee's inputs.** It runs on the registers it is given, not the site's: each
+  register it reads (DS, ES, BP, SI) must hold what the site gives it. Of the flags it
+  leaves, only those live at the site's return are kept.
+- **Stack.** The entry pushes the site's return (CS first for a far form) at SS:SP, so the
+  guest stack below SP must be free. The callee's native frames add to the hook's 68k
+  stack depth, one per guest call level plus the services it reaches.
+- **Interrupts.** With `rt_irq_mask` at 0 (a hook that holds no service mask), ticks run in
+  the call as in any generated code. Asynchronous IRQ0 saves and restores around it
+  (`rt_irq_interrupt`); a sync build takes ticks at the callee's poll points, on the guest
+  stack below SP. The callee is main code whose accesses the footprint proof covers as at
+  its site, and the host IRQ monitor needs nothing more. But a handler run in the call sees
+  what the hook wrote: an input the hook changed that a handler reads (an
+  `irq-footprint.csv` row) needs ticks held across the call (`rt_irq_mask`), or must not be
+  changed. A sync build that takes a tick in the call runs the handler where the reference
+  never did, so a lockstep against a reference without the calls holds ticks across them.
+- **Resume.** No resume is saved while a call runs (`rt_guest_calls`).
 
 A behaviour the tree does not model stops (`rt_stop`, `rt_unsupported`): the port's
 reference had an answer the runtime cannot give, which is a finding for this tree.

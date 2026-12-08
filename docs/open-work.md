@@ -141,10 +141,20 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    b. The frame entry (shared): a frame drawn between ticks runs the drawing calls as
       generated code from a port hook, with the world's state put back after; ask
       AmigaXDev for that facility (a call into a guest routine at an annotated entry from
-      a hook, its register contract and stack) rather than restructure the loop here
-      (asked 2026-12-08: an annotated entry the generator emits for a hook to call, the
-      rules for re-entering generated code from a hook, IRQ0 during it; awaiting the
-      answer). No
+      a hook, its register contract and stack) rather than restructure the loop here.
+      Vendored at AmigaXDev fd494b1 (`translator/ANNOTATIONS.md`, `src/runtime/PORT.md`
+      "Guest calls from a port's code"): a row of `annotations/guest-calls.csv` (name,
+      module, the call site) emits `gc_NAME`, which pushes what the site pushes, runs the
+      callee and checks its return as the site does; `rt_call_guest(gc_NAME)` from a hook's
+      C runs it on rt_r's registers and restores rt_r and the state block after. Every
+      register the callee reads (DS, ES, BP, SI) must hold the site's value, not the
+      hook's. Ticks run during the call: a handler then sees the frame's mixed inputs, so
+      none may be in the IRQ footprint's reads (`build/gen/irq-footprint.csv`; the fixed
+      rows meet none of the inputs or side effects; the sound driver's reads through
+      DS:C7F1 and DS:C91E reach the instrument block, 82 records of 9 bytes at linear
+      4BB40h-4BE21h, below the drawing's lowest input at 4BE4Ch, and the song's segment
+      8D47h, which holds the drawing's scratch at linear 95490h: its reach is being
+      measured); host lockstep holds ticks across the calls (rt_irq_mask). No
       hand-written drawing; the speed work's native routines come later, through the
       replacement table.
    c. The scheduler (`src/port/` hooks and the platform; the frame cap's hook at 07BE3
