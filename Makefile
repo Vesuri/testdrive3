@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -25,6 +25,7 @@ help:
 	@echo 'make m68k-diff      gate 4 (lowering): the 68020 code against the original on Unicorn 68020, instructions and the program blocks, then the plants'
 	@echo 'make host           the host image for Unicorn 68020: build/host/td3.elf (the runtime, src/port/, the generated program)'
 	@echo 'make host-play      a free host run (no reference) through the bypass into the drive; HOST PLAY REACHED'
+	@echo 'make frames         frames between ticks on the host image through guest calls: alpha 0 and 1 equal to the ticks, the ticks unchanged; FRAMES PASS, then the plants'
 	@echo 'make frame-cap      the frame cap on the host image: every driving pass 29 ticks or more, an uncapped control shorter; FRAME CAP PASS'
 	@echo 'make two-minutes    the copy-protection bypass on the host image: driving past 2:00 as the right answer does, a cleared flag ending at 2:00; TWO MINUTES PASS'
 	@echo 'make host-run       gate 4 (lockstep): the host image against the newest host reference to question, right and drive, then the plants'
@@ -272,6 +273,26 @@ input-survey: host
 	if nice -n 10 python3 tools/input_survey.py --keys '$(HOST_PLAY_KEYS)' --check --plant \
 		>> tmp/work/input-survey-plant.log; then echo 'input survey plant: not caught'; exit 1; \
 	else echo 'input survey plant: caught'; fi
+
+# Frames between ticks (tools/frames.py, open work 2c): at every head of host-play's route over
+# passes 150-160 and with right held over 424-434, 5 frames between the last two ticks drawn
+# through annotations/guest-calls.csv's entries, each against a control without frames: alpha 0
+# and 1 equal to the ticks' frames where they wrote, nothing but the frame buffer and VRAM left
+# changed, the heads equal; the plants (an input left out of the mix, one not put back) must fail.
+frames: host
+	@$(ENV) ulimit -t 3000; ok=0; pids=; \
+	nice -n 10 python3 tools/frames.py --keys '$(HOST_PLAY_KEYS)' --start 150 --passes 10 \
+		> tmp/work/frames-straight.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/frames.py --keys '$(HOST_PLAY_KEYS)$(SEAM_KEYS_right)' --start 424 --passes 10 \
+		> tmp/work/frames-right.log 2>&1 & pids="$$pids $$!"; \
+	for p in mix putback; do nice -n 10 python3 tools/frames.py --keys '$(HOST_PLAY_KEYS)' --start 150 \
+		--passes 4 --plant $$p > "tmp/work/frames-plant-$$p.log" 2>&1 & pids="$$pids $$!"; done; \
+	for q in $$pids; do wait $$q; done; \
+	for r in straight right; do tail -n 1 "tmp/work/frames-$$r.log"; \
+		grep -q '^FRAMES PASS' "tmp/work/frames-$$r.log" || ok=1; done; \
+	for p in mix putback; do if grep -q '^FRAMES FAIL' "tmp/work/frames-plant-$$p.log"; then \
+		echo "frames plant $$p: caught"; else echo "frames plant $$p: not caught"; ok=1; fi; done; \
+	test $$ok -eq 0
 
 # The drawing left out of every other pass (tools/skip_draw.py, open work 2b): host-play's route
 # with left held (passes 381-420) and with right held (425-464), each against a control, guest RAM

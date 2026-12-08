@@ -423,6 +423,24 @@ transfers and far transfers whose segment field is a relocated word:
   word (the first every pass at 1113-1157 on the straight route, the third at 142-147);
   A437, a word of the record at A431, steps by 1000h and 800h from pass 1114; E50F by 1
   with the steering. 9A39, B383 and BCD7 (from two writers) change on none of the routes.
+- **Frames between ticks** (`make frames`, `tools/frames.py`; MEASURED on the host image over
+  passes 150-160 straight and 424-434 with right held). At each pass head, 5 frames between
+  the last two ticks (alphas 0, 1/4, ..., 1) run the view's calls (0E0A:384B, 351B, 33F0 when
+  DS:9441 is 0, 363B, 4C6C, 76D4) and the frame copy 0C15:13D6 through guest calls, each on
+  its site's registers from the nearer tick with the inputs of
+  `annotations/render-inputs.csv` mixed (`continuous` rows word by word, the rest the nearer
+  tick's). Without more, the frame at alpha 0 differs from the tick's: the race clock's
+  digit (drawn into VRAM by the world, 0EA0:00BC), a dashboard digit at x 96-98, rows
+  161-165 (the dashboard draws into VRAM only on a change against what it keeps, so frames
+  with the nearer tick's inputs leave it as the last tick drew it), and pixels of the view
+  (the drawing reads state its run before left: 0E0A:351B reads the 10-byte entries at linear
+  4C09Ah that 0E0A:4C6C writes later in the pass, 07B09 reads 8B18h, BAE8h and L4FCCC, among
+  1,100 bytes of its scratch read before written in one frame). With the view's scratch,
+  the side effects and the frame buffer put back from the nearer tick at each frame's start,
+  every pixel the frames write at alpha 0 and 1 equals the ticks' frames, and the heads after
+  them equal a control's run without frames, once the frames' present state is put back
+  (rt_present_due raises a poll, moving the tick's instructions). The frame copy reads 3DAh
+  in every frame.
 - **The drawing left out** (`make skip-draw`, `tools/skip_draw.py`; MEASURED). The host image
   run twice from the start, the control and a run that steps over every drawing call in
   every other pass (each site a call without arguments, or `push cs` and a near call: the PC

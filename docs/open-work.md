@@ -142,33 +142,35 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       distance along the road through segment crossings and wraps, an angle by the shorter
       arc), discrete (the nearer tick's: gear, clock digits, car images, lights, the CRTC
       start) or derived by the drawing, in its class column.
-   b. The frame entry (shared): a frame drawn between ticks runs the drawing calls as
-      generated code from a port hook, with the world's state put back after; ask
-      AmigaXDev for that facility (a call into a guest routine at an annotated entry from
-      a hook, its register contract and stack) rather than restructure the loop here.
-      Vendored at AmigaXDev fd494b1 (`translator/ANNOTATIONS.md`, `src/runtime/PORT.md`
-      "Guest calls from a port's code"): a row of `annotations/guest-calls.csv` (name,
-      module, the call site) emits `gc_NAME`, which pushes what the site pushes, runs the
-      callee and checks its return as the site does; `rt_call_guest(gc_NAME)` from a hook's
-      C runs it on rt_r's registers and restores rt_r and the state block after. Every
-      register the callee reads (DS, ES, BP, SI) must hold the site's value, not the
-      hook's. Ticks run during the call: a handler then sees the frame's mixed inputs, so
-      none may be in the IRQ footprint's reads (`build/gen/irq-footprint.csv`; the fixed
-      rows meet none of the inputs or side effects; the sound driver's reads through
-      DS:C7F1 and DS:C91E reach the instrument block, 82 records of 9 bytes at linear
-      4BB40h-4BE21h, below the drawing's lowest input at 4BE4Ch, and the song in segment
-      8D47h, which also holds the drawing's scratch at linear 95490h-95B17h: the driving
-      song on host-play's route reads only 922D6h-930F3h over passes 400-699, past its loop
-      at pass 475, MEASURED; songs that play elsewhere while driving are not yet measured);
-      host lockstep holds ticks across the calls (rt_irq_mask). No
-      hand-written drawing; the speed work's native routines come later, through the
-      replacement table.
+   b. Frames between ticks (MEASURED on the host image, `make frames`, `tools/frames.py`;
+      source inventory, "Frames between ticks"): the view's drawing calls and the frame copy
+      run from the harness through AmigaXDev's guest calls (fd494b1; `src/runtime/PORT.md`
+      "Guest calls from a port's code"; the 7 rows of `annotations/guest-calls.csv`), each on
+      the registers its site had in the nearer tick, its inputs mixed; at alpha 0 and 1 every
+      pixel they write equals the ticks' frames and the heads after them equal a control's.
+      What a frame needs besides the inputs: the view's own state put back from the nearer
+      tick at its start (the scratch but the dashboard's, the side effects and the frame
+      buffer, about 28 KB: the objects' projection reads the cars' screen entries the
+      drawing before left at linear 4C09Ah, and the view leaves some frame-buffer pixels as
+      they were); the dashboard (078C:10B0-193A) and 078C:12F8 left to the ticks, since they
+      draw into VRAM only on a change against what they keep, so the screen is their state
+      (and the race clock, the world's, already is); after the frames the inputs, the view's
+      state and the free stack put back, and the runtime's present state (a present raises a
+      poll, which moves the tick). Ticks held across the calls: none of the inputs is in the
+      IRQ footprint's reads (`build/gen/irq-footprint.csv`; the sound driver reads its
+      instruments at linear 4BB40h-4BE21h and the driving song at 922D6h-930F3h over passes
+      400-699, past its loop at 475, below the drawing's lowest input at 4BE4Ch and its
+      scratch at 95490h; songs played elsewhere while driving not yet measured), but a held
+      tick keeps a sync build in step. Open: the frame copy waits for a retrace by 3DAh in
+      every frame (the harness saw reads at every head), a wait the scheduler must not pay
+      per frame.
    c. The scheduler (`src/port/` hooks and the platform; the frame cap's hook at 07BE3
       becomes it): the tick, the pass's world calls with the input read at its start, when
       29 CIA ticks have passed since the last; between ticks, frames at alpha = (the field
       a frame will be shown in - the tick's) / the tick's fields, clamped to [0, 1]: the
-      inputs mixed from tick k-1's toward tick k's written over the guest's, the drawing
-      and the copy run, the inputs put back, then presented. Paced from the last present
+      inputs mixed from tick k-1's toward tick k's written over the guest's and the view's
+      state put back from the nearer tick, the view's calls and the copy run (b), the inputs
+      and that state put back, then presented. Paced from the last present
       (the next frame starts once the last is queued); the tick runs first when due; a
       frame at alpha 1 forced after 3 ticks without one; interpolation off (each pass
       drawing as now) when frames fall below one a tick over 8 ticks, retried after 64
