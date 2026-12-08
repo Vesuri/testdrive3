@@ -467,6 +467,19 @@ transfers and far transfers whose segment field is a relocated word:
   fit, judged by the pass's own ticks at the copy, 311-314. The wait loop at 078C:031D-0333
   calls the generator 0000:0F30 on every spin, so frames there change the random sequence
   as a slower machine would.
+- **The world in fifths of a pass** (`make substep-probe`, `tools/substep_probe.py`; MEASURED).
+  The host image's whole machine (its .data and .bss, guest RAM and the state block, the C
+  stack, the heap, the registers and the harness's files, keys and ticks) put back at a pass
+  head and the pass run again gives the same heads over 300 passes (IRQ0 counted from each
+  head). The pass run 5 times from each head, the speed, heading, target heading, position,
+  filter, distance and the objects' positions advanced a fifth of each run's change, the
+  rest the fifth run's, against the 5 Hz run from pass 400 (the generator synced): straight,
+  equal for 6 passes, then x 2.3 a pass ahead (0.5% of the travel) and the record ring parted
+  at pass 623; with right held, x and z 29 and 17 off after a pass, as forward Euler along
+  the curve gives ((1 - 1/k)/2: 18 and 11 at k = 2), the heading 1 to 2 passes of steering
+  off, and a stretch load in another pass from 465 (the race clock counts that pass's ticks,
+  244 more at 00A0). The game's tick count DGROUP:00A0 and the generator 00D2 follow each
+  pass's length, so a load that falls in another pass moves the clock as well.
 - **The drawing left out** (`make skip-draw`, `tools/skip_draw.py`; MEASURED). The host image
   run twice from the start, the control and a run that steps over every drawing call in
   every other pass (each site a call without arguments, or `push cs` and a near call: the PC

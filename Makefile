@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -26,6 +26,7 @@ help:
 	@echo 'make host           the host image for Unicorn 68020: build/host/td3.elf (the runtime, src/port/, the generated program)'
 	@echo 'make host-play      a free host run (no reference) through the bypass into the drive; HOST PLAY REACHED'
 	@echo 'make frames         frames between ticks on the host image through guest calls: alpha 0 and 1 equal to the ticks, the ticks unchanged; FRAMES PASS, then the plants'
+	@echo 'make substep-probe  the world in fifths of a pass against the original (open work 2e), a measurement; its restore check and plant'
 	@echo 'make sched-check    the frame scheduler itself (port_frames.c) on the host image: every frame leaves only the frame buffer, VRAM, the stack and IRQ0 changed; then the plant'
 	@echo 'make frame-cap      the frame cap on the host image: every driving pass 29 ticks or more, an uncapped control shorter; FRAME CAP PASS'
 	@echo 'make two-minutes    the copy-protection bypass on the host image: driving past 2:00 as the right answer does, a cleared flag ending at 2:00; TWO MINUTES PASS'
@@ -297,6 +298,27 @@ sched-check: host
 		> tmp/work/sched-check-plant.log 2>&1 & plant=$$!; \
 	wait $$good || ok=1; wait $$plant || ok=1; \
 	cat tmp/work/sched-check.log tmp/work/sched-check-plant.log; test $$ok -eq 0
+
+# The world in fifths of a pass (tools/substep_probe.py, open work 2e), a measurement and not a
+# gate: from pass 400 of host-play's route, straight and with right held (from 380), 300 passes
+# each run 5 times from the head with the continuous fields advanced a fifth of each run's
+# change, against the control, the generator synced; its own checks (the exit status): each
+# pass run, put back and run again equal to the control (the restore), and a field left
+# unscaled (x) caught.
+SUBSTEP_RIGHT := $(HOST_PLAY_KEYS)$(SEAM_KEYS_right)
+substep-probe: host
+	@$(ENV) ulimit -t 20000; ok=0; pids=; \
+	nice -n 10 python3 tools/substep_probe.py --keys '$(HOST_PLAY_KEYS)' --start 400 --passes 300 \
+		--sync-generator > tmp/work/substep-straight.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/substep_probe.py --keys '$(SUBSTEP_RIGHT)' --start 400 --passes 300 \
+		--sync-generator > tmp/work/substep-right.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/substep_probe.py --keys '$(HOST_PLAY_KEYS)' --start 400 --passes 20 \
+		--k 1 --rerun > tmp/work/substep-restore.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/substep_probe.py --keys '$(SUBSTEP_RIGHT)' --start 400 --passes 20 \
+		--sync-generator --plant x > tmp/work/substep-plant.log 2>&1 & pids="$$pids $$!"; \
+	for q in $$pids; do wait $$q || ok=1; done; \
+	for r in straight right restore plant; do grep -v '^log:' "tmp/work/substep-$$r.log" | tail -n 4; done; \
+	test $$ok -eq 0
 
 # Frames between ticks (tools/frames.py, open work 2c): at every head of host-play's route over
 # passes 150-160, 118-128 (the red car close ahead) and with right held over 424-434, 5 frames between the last two ticks drawn

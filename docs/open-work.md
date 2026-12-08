@@ -232,8 +232,30 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       pass) still unread; the same behaviour can only be approximate, checked port against
       port from one generator state with keys by pass (counters equal at every pass, the
       positions within stated tolerances, loads and crashes in the same pass, distance and
-      race time over 4,000 passes), with plants for each kind. Next: a host probe running 5
-      scaled sub-steps against the 5 Hz run.
+      race time over 4,000 passes), with plants for each kind. Probed (`make substep-probe`,
+      `tools/substep_probe.py`, a measurement): the game's own pass run 5 times from each
+      head of the host image, the continuous fields (speed, heading, target heading, the
+      position, the filter, the distance 12A0, the objects' positions) advanced a fifth of
+      each run's change and the rest of the state the fifth run's, against the 5 Hz run with
+      the generator synced, from pass 400 for 300 passes (MEASURED): straight, the first 6
+      passes equal, then x drifting about 2.3 a pass (0.5% of the 445 a pass travelled, 1.5
+      passes of travel by pass 690; the speed's error cycling -33, +87, +27 at top speed),
+      the counters equal until the record ring parts at pass 623; with right held, x and z
+      29 and 17 off after one pass (Euler along the curve: k = 2 gives 18 and 11, the
+      (1 - 1/k)/2 of the pass's change in the velocity), the heading 1 to 2 passes of
+      steering off, the speed a gear change apart for a few passes, and from pass 465 a
+      stretch load in another pass (the race clock counts that pass's longer ticks, 244 more
+      at 00A0). So sub-stepping by the game's own update keeps the drive's character but not
+      its course: positions drift by passes of travel within a minute or two and the events
+      tied to position move with them; k = 2 drifts about as far as k = 5, so the error is the
+      scheme's, not the step's. Its restore check (each pass run, put back and run again,
+      equal over 300 passes) and plant (x left unscaled: 5,793 against 93 a pass) pass. Open:
+      whether that change of behaviour is acceptable (an owner decision, design "Frame rate");
+      the alternative it suggests, the original's pass kept at 5 a second as the authority
+      and sub-steps from its last state with the newest input only for the frames between
+      (a prediction, put right at each pass: no drift and no events moved, the steering seen
+      within a sub-step, a correction of up to the one-pass error above when the input
+      changed mid-pass), to be measured the same way.
    The gates, each with a plant: ticks unchanged (host lockstep with n frames drawn a tick
    at fixed alphas 0, 1/n, ..., RAM equal at every pass head; plant: a mixed input not put
    back); the inputs complete (on every tick of the route the frame at alpha 0 is tick
