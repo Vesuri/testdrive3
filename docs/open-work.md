@@ -104,6 +104,12 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    is to the reference's OPL is the shared re-hoster's own check (AmigaXDev), not yet heard
    against the reference by the owner. Next, after P5 (`docs/phases.md`): whole-game
    lockstep with the bypass validated against the right-answer run, then the speed work.
+   Open: the shake's `still` plant run ends after `TD3_SHAKE start` without a verdict in
+   about half the runs (3 of 6 on 2026-12-08, alone as with other gates running), so the
+   plant counts as missed: amiga/display.gdb stops only at visits of T_0794A, and with the
+   start left unshown no display settles there, so (INFERRED) the game leaves the driving
+   loop after the collision and gdb waits for a visit that never comes until the CPU limit
+   ends the run. The display check needs a stop that does not depend on the loop.
 2. Separate the simulation from the rendering and draw interpolated frames between world
    steps (design "Frame rate"; shared `playbooks/fixed-time-simulation.md` and
    `simulation-and-presentation.md`): the world at true speed, and frames as fast as the
@@ -262,14 +268,33 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       k, the heading from pass k+1, in the authority as in the prediction), so the predicted
       frames turn 1.8 passes after the press and the interpolated ones 2.8, the original's
       own frame at about 2.6: the prediction gains a pass, not more. The authority equals a
-      control at every head; the plant (the machine not put back) is caught. Next: the world
-      at 25 a second on `a1200-030` for the owner to try: the pass's work is about 2 fields
-      (`make amiga-price`), so five sub-steps with a frame each fill the 10 fields of a pass;
-      the state put back at each sub-step must be the world's own (about 9 KB in 485 regions,
-      a 1 MB copy being about 3 fields on the 030, DERIVED), checked on the host against the whole
-      machine's restore first; the frame of each sub-step must show the sub-step's state, not
-      the full step the run computed (the camera and the near car's data are derived from the
-      positions before the drawing).
+      control at every head; the plant (the machine not put back) is caught. Built: the
+      sub-stepped world (`src/port/port_substep.c`, the `substep_*` hooks of
+      `annotations/hle.csv`, `annotations/substep-state.csv`, `tools/world_trace.py`; on only
+      in `make amiga-25`'s image, to try with `TD3_EXE=../build/amiga-25/out/Td3.exe
+      amiga/run.sh`). Each run of the driving loop advances the world by f = its ticks
+      (B6C2) / 29, the cap's wait held to 6 ticks: the drawn motion takes f of its step at the
+      source (the position at 096F:0386, the target heading at 11EB/11F5 with its step read for
+      29 ticks at 112A, the heading at 127B/1285, the objects' steps at 0E0A:50BA, remainders
+      carried); the rest carried from pass to pass (168 bytes found read before written over
+      40 passes straight and with right held, less IRQ0's footprint: the speed, the engine,
+      the objects' other state, the counters, the race clock, called once a pass at
+      0E0A:7610) is put back at the loop's head unless the runs since the last whole pass
+      make up 29 ticks, and the rest is derived every run (the velocity, the camera, the
+      objects' drawing data), so each frame shows its own run; the stretch loaded (BCE8,
+      BCEA) is kept as written (put back, the next run loaded it again). `make
+      substep-check` (`tools/substep_check.py`): over 2,900 game ticks from pass 400 the
+      host's 134 (straight) and 172 (right held) runs keep the original's passes (+99 and +92
+      against +100 and +92), clock (19.8 and 18.4 s against 20.0 and 19.2), position (311 and
+      635 off, under three passes of travel) and heading (325 off with right held, about a
+      pass of turn) (MEASURED); the plant (the clock out of the table: +26.8 s) is caught. On
+      `a1200-030` the image drives through the smoke's route, 30 runs in 111 fields, 13.5
+      frames a second (MEASURED, the early drive). Open: the owner's drive; the faster frame
+      (towards 2 fields a run); state the traces did not reach (other routes, the crash, the
+      police, the finish, the menus' loops); steering input read each run (the target's step
+      is taken f, but the game turns a pass after it reads the key); the fixed 1/50 s step
+      with as many steps a frame as fields it took (the owner's question), against one step
+      a frame of f.
    The gates, each with a plant: ticks unchanged (host lockstep with n frames drawn a tick
    at fixed alphas 0, 1/n, ..., RAM equal at every pass head; plant: a mixed input not put
    back); the inputs complete (on every tick of the route the frame at alpha 0 is tick

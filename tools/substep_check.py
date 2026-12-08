@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""The sub-stepped world against the original (open work 2e): make substep-check.
+
+The host image (build/host/td3.elf) driven to the driving loop's head T_0794A#--start as
+tools/substep_probe.py drives it, twice: the original (port_substep 0) and the sub-stepped
+world (port_substep set there, src/port/port_substep.c), each run on for --ticks of the game's
+own ticks (DGROUP:00A0). The host's slow drawing makes a run 13-23 ticks, so the sub-stepped
+world takes 1.3-2 runs a pass here; the check is that it keeps the original's course and
+pace over the same time:
+
+- the pass counter DGROUP:BCED (once a pass) within 1 of the original's;
+- the race clock (B6C0 minutes, B6BF seconds, B6BC fifths) within 1 s;
+- the position's x and z within three passes of the original's travel (the original's mean
+  change a pass over the run; make substep-probe measured 1 to 2 passes of drift with the
+  steering held);
+- the heading within two passes of the original's mean turn a pass, plus 64.
+
+--plant clock takes the race clock out of the once-a-pass table in the image
+(src/port/port_substep.c's ps_once, the span at B6BC: its length zeroed), so it is counted every
+run: the check must fail.
+"""
+from __future__ import annotations
+
+import argparse
+import struct
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'tools'))
+import substep_probe as S  # noqa: E402
+
+DGROUP = S.DGROUP
+
+
+def clock(m):
+    return m.get(0xB6C0, 1) * 60 + m.get(0xB6BF, 1) + m.get(0xB6BC, 1) / 5
+
+
+def run(keys, start, ticks, on, plant):
+    m = S.Machine(keys, start, 40_000)
+    h = m.h
+    if on:
+        h.e.write(h.syms['port_substep'], b'\1')
+    if plant:
+        t = h.syms['ps_once']
+        for k in range(512):
+            lin, n = struct.unpack('>IH', h.mem(t + 6 * k, 6))   # 6 bytes an entry: the 68k aligns to 2
+            if lin == DGROUP + 0xB6BC:
+                h.e.write(t + 6 * k + 4, b'\0\0')
+                break
+        else:
+            raise SystemExit('substep check: no once-a-pass span at B6BC to plant')
+    a0, b0, c0 = m.get(0xA0, 2), m.get(0xBCED, 1), clock(m)
+    x0, z0, hd0 = m.get(0x125A, 4), m.get(0x125E, 4), m.get(0x1246, 2)
+    runs = moved = turned = 0
+    last = (x0, z0, hd0)
+    while (m.get(0xA0, 2) - a0) & 0xFFFF < ticks:
+        m.run_pass()
+        runs += 1
+        x, z, hd = m.get(0x125A, 4), m.get(0x125E, 4), m.get(0x1246, 2)
+        moved += abs(x - last[0]) + abs(z - last[1])
+        turned += abs(S.signed(hd - last[2], 1 << 16))
+        last = (x, z, hd)
+    return dict(runs=runs, ticks=(m.get(0xA0, 2) - a0) & 0xFFFF, passes=(m.get(0xBCED, 1) - b0) & 0xFF,
+                clock=clock(m) - c0, x=last[0], z=last[1], heading=last[2], moved=moved, turned=turned)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--keys', required=True)
+    ap.add_argument('--start', type=int, default=400)
+    ap.add_argument('--ticks', type=int, default=2900)
+    ap.add_argument('--plant', choices=['clock'])
+    a = ap.parse_args()
+    keys = [tuple(x.split('=', 1)) for x in a.keys.split(',') if x]
+    o = run(keys, a.start, a.ticks, False, False)
+    s = run(keys, a.start, a.ticks, True, a.plant == 'clock')
+    per_pass = o['moved'] / max(o['passes'], 1)
+    turn = o['turned'] / max(o['passes'], 1)
+    bad = []
+    if abs(s['passes'] - o['passes']) > 1:
+        bad.append(f"the pass counter +{s['passes']} against the original's +{o['passes']}")
+    if abs(s['clock'] - o['clock']) > 1:
+        bad.append(f"the race clock +{s['clock']:.1f} s against the original's +{o['clock']:.1f} s")
+    dist = abs(s['x'] - o['x']) + abs(s['z'] - o['z'])
+    if dist > 3 * per_pass:
+        bad.append(f'the position {dist} off, more than three passes of travel ({3 * per_pass:.0f})')
+    dh = abs(S.signed(s['heading'] - o['heading'], 1 << 16))
+    if dh > 2 * turn + 64:
+        bad.append(f'the heading {dh} off, more than two passes of turn ({2 * turn:.0f}) + 64')
+    print(f"original: {o['runs']} runs in {o['ticks']} ticks, passes +{o['passes']}, clock +{o['clock']:.1f} s")
+    print(f"sub-stepped: {s['runs']} runs in {s['ticks']} ticks, passes +{s['passes']}, clock +{s['clock']:.1f} s, "
+          f"position {dist} off (a pass {per_pass:.0f}), heading {dh} off (a pass {turn:.0f})")
+    tag = f' (plant {a.plant})' if a.plant else ''
+    if bad:
+        print('SUBSTEP CHECK FAIL' + tag + ':\n  ' + '\n  '.join(bad))
+        return 1
+    print('SUBSTEP CHECK PASS' + tag)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

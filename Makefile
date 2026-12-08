@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check frame-cap host-run amiga amiga-25 smoke amiga-price amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -27,12 +27,14 @@ help:
 	@echo 'make host-play      a free host run (no reference) through the bypass into the drive; HOST PLAY REACHED'
 	@echo 'make frames         frames between ticks on the host image through guest calls: alpha 0 and 1 equal to the ticks, the ticks unchanged; FRAMES PASS, then the plants'
 	@echo 'make substep-probe  the world in fifths of a pass against the original (open work 2e), a measurement; its restore check and plant'
+	@echo 'make substep-check  the sub-stepped world (port_substep.c) on the host image against the original over the same time: passes, clock, position, heading; then the plant'
 	@echo 'make predict-probe  frames predicted by sub-steps from the original pass (open work 2e), a measurement; the authority checked against a control, its plant'
 	@echo 'make sched-check    the frame scheduler itself (port_frames.c) on the host image: every frame leaves only the frame buffer, VRAM, the stack and IRQ0 changed; then the plant'
 	@echo 'make frame-cap      the frame cap on the host image: every driving pass 29 ticks or more, an uncapped control shorter; FRAME CAP PASS'
 	@echo 'make two-minutes    the copy-protection bypass on the host image: driving past 2:00 as the right answer does, a cleared flag ending at 2:00; TWO MINUTES PASS'
 	@echo 'make host-run       gate 4 (lockstep): the host image against the newest host reference to question, right and drive, then the plants'
 	@echo 'make amiga          the Amiga image amiga/out/Td3.exe (production: IRQ0 from a CIA timer, AGA 256 colours, silent)'
+	@echo 'make amiga-25       the Amiga image with the sub-stepped world (open work 2e), build/amiga-25/out/Td3.exe, to try with TD3_EXE=../build/amiga-25/out/Td3.exe amiga/run.sh'
 	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), the joystick (TD3_JOY_OK), the quit to the Shell (TD3_QUIT_OK), then the plants'
 	@echo 'make package        the pre-alpha archive build/package/TestDrive3-<VERSION>.lha: the image without symbols, release/ReadMe, extracted and compared, a planted original refused (never committed: it holds translated game code)'
 	@echo 'make amiga-play     play the Amiga image in an FS-UAE window (a1200-030; AMIGA_CPU=68040 or 68060 for another preset)'
@@ -149,7 +151,7 @@ RT_CFLAGS = -m68020 -O2 -ffreestanding -nostdlib -fomit-frame-pointer \
 	-ffunction-sections -fdata-sections
 RUNTIME_C = $(filter-out src/runtime/snapshot.c,$(wildcard src/runtime/*.c))
 HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o \
-	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/port_frames.o build/host/program.o
+	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/port_frames.o build/host/port_substep.o build/host/program.o
 
 # The frame scheduler's tables (tools/frame_tables.py, open work 2c): from the annotations the
 # host gate make frames reads too.
@@ -157,6 +159,13 @@ build/gen/port_frames.h: tools/frame_tables.py tools/frames.py annotations/guest
 		annotations/render-inputs.csv annotations/render-scratch.csv annotations/render-effects.csv
 	@python3 tools/frame_tables.py $@
 build/host/port_frames.o: src/port/port_frames.c build/gen/port_frames.h src/runtime/runtime.h Makefile
+	@mkdir -p $(dir $@)
+	$(CROSS)gcc $(RT_CFLAGS) -Ibuild/gen -c -o $@ $<
+
+# The sub-stepped world's table (tools/substep_tables.py, open work 2e).
+build/gen/port_substep.h: tools/substep_tables.py annotations/substep-state.csv
+	@python3 tools/substep_tables.py $@
+build/host/port_substep.o: src/port/port_substep.c build/gen/port_substep.h src/runtime/runtime.h Makefile
 	@mkdir -p $(dir $@)
 	$(CROSS)gcc $(RT_CFLAGS) -Ibuild/gen -c -o $@ $<
 
@@ -233,9 +242,17 @@ host-run: host
 
 # The Amiga image (P5, docs/phases.md): the generated program (production: no TD3_SYNC), the
 # runtime and src/platform/amiga/, built by amiga/Makefile (after Ultima Underworld's).
-amiga: build/gen/port_frames.h
+amiga: build/gen/port_frames.h build/gen/port_substep.h
 	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
 	@$(ENV) nice -n 10 $(MAKE) -s -C amiga -j"$$AMIGA_JOBS"
+
+# The sub-stepped world to try (open work 2e): the Amiga image built with TD3_SUBSTEP in its own
+# directory, build/amiga-25/out/Td3.exe; play it with TD3_EXE=../build/amiga-25/out/Td3.exe
+# amiga/run.sh.
+amiga-25: build/gen/port_frames.h build/gen/port_substep.h
+	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
+	@mkdir -p build/amiga-25; test -e build/amiga-25/Makefile || ln -s ../../amiga/Makefile build/amiga-25/Makefile
+	@$(ENV) nice -n 10 $(MAKE) -s -C build/amiga-25 -j"$$AMIGA_JOBS" REPO=../.. PLANT_CFLAGS=-DTD3_SUBSTEP
 
 # Gate 5's smoke (tests/amiga_smoke.py, amiga/smoke.gdb): headless on the shared a1200-030
 # preset through the introduction and the select screen into the drive, the driving loop's
@@ -299,6 +316,23 @@ sched-check: host
 		> tmp/work/sched-check-plant.log 2>&1 & plant=$$!; \
 	wait $$good || ok=1; wait $$plant || ok=1; \
 	cat tmp/work/sched-check.log tmp/work/sched-check-plant.log; test $$ok -eq 0
+
+# The sub-stepped world (src/port/port_substep.c, open work 2e) on the host image against the
+# original over 2,900 of the game's ticks from pass 400, straight and with right held: the pass
+# counter within 1, the race clock within 1 s, the position within three passes of travel, the heading
+# within two passes of turn; the plant (the race clock out of the once-a-pass table) must fail.
+substep-check: host
+	@$(ENV) ulimit -t 6000; ok=0; pids=; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' \
+		> tmp/work/substep-check-straight.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_RIGHT)' \
+		> tmp/work/substep-check-right.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --plant clock \
+		> tmp/work/substep-check-plant.log 2>&1 & plant=$$!; \
+	for q in $$pids; do wait $$q || ok=1; done; wait $$plant && ok=1; \
+	for r in straight right plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
+	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-plant.log && echo 'substep check plant: caught' \
+		|| { echo 'substep check plant: not caught'; ok=1; }; test $$ok -eq 0
 
 # The world in fifths of a pass (tools/substep_probe.py, open work 2e), a measurement and not a
 # gate: from pass 400 of host-play's route, straight and with right held (from 380), 300 passes

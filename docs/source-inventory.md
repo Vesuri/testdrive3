@@ -480,6 +480,19 @@ transfers and far transfers whose segment field is a relocated word:
   off, and a stretch load in another pass from 465 (the race clock counts that pass's ticks,
   244 more at 00A0). The game's tick count DGROUP:00A0 and the generator 00D2 follow each
   pass's length, so a load that falls in another pass moves the clock as well.
+- **The world's state** (`tools/world_trace.py`; MEASURED). Every guest RAM access of a pass
+  on the host image but the drawing calls', over passes 401-440 straight and with right held:
+  of the bytes the pass writes, about 300 are read before they are written (carried from pass
+  to pass) and 8,700-9,600 written first (derived every pass). The carried ones: the heading
+  1246 and target 1248, the speed 124A, the position 125A-1265 and its history rings
+  1266-127D, 1298, 129A, 12A0, the record ring's offset 16D0, the objects' positions
+  (A56F-A92E) and other state arrays (A92F-AE88), the race clock B6BC-B6C0 (0E0A:0A1C, a fifth
+  of a second each pass, called from 0E0A:7610), B6C3-B6C6, the history B96F-B97E, the
+  ground under the car BA39 and BA4F (the drawing writes them), the stretch loaded BCE8 and
+  BCEA, the pass counter BCED; and IRQ0's (9113, C59A, C7EF-C8A6, CABD, CAC9: the sound
+  driver), the generator 00D2 and the tick count 00A0. The velocity 124E-1259 is derived
+  from the speed and heading every pass, as the camera's inputs and the objects' drawing
+  data are from the positions.
 - **The drawing left out** (`make skip-draw`, `tools/skip_draw.py`; MEASURED). The host image
   run twice from the start, the control and a run that steps over every drawing call in
   every other pass (each site a call without arguments, or `push cs` and a near call: the PC

@@ -45,6 +45,7 @@ PORT_HLE_XDEF	macro
 	endm
 PORT_HLE_XREF	macro
 	xref	port_frames_draw
+	xref	port_substep
 	endm
 PORT_HLE_CODE	macro
 ; The code-wheel question's far call skipped, with its right-answer return: AX = 0.
@@ -63,6 +64,7 @@ rt_hle_keep_right:
 ; (its random step at 0000:0F30 included); at or above it the compare runs unchanged.
 ; Always EQ: the guest compare runs.
 PORT_FRAME_CAP_TICKS	equ	29		; 145.65 Hz / 29 = 5.02 passes a second (owner, 2026-12-04)
+PORT_SUBSTEP_TICKS	equ	6		; with port_substep (open work 2e): runs of 6 ticks, 24.3 a second
 ; With port_frames (open work 2c) each visit below the cap first draws a frame between the
 ; last two ticks at alpha AX / 29 (port_frames.c; a no-op without both ticks recorded), and
 ; the visit at or above it draws the pass's last at alpha 1 if none was drawn, then marks the
@@ -70,7 +72,11 @@ PORT_FRAME_CAP_TICKS	equ	29		; 145.65 Hz / 29 = 5.02 passes a second (owner, 202
 rt_hle_frame_cap:
 	tst.b	port_frame_cap
 	beq.s	.eq
-	cmp.w	#PORT_FRAME_CAP_TICKS,d0
+	moveq	#PORT_FRAME_CAP_TICKS,d7
+	tst.b	port_substep
+	beq.s	.cap
+	moveq	#PORT_SUBSTEP_TICKS,d7
+.cap:	cmp.w	d7,d0
 	bhs.s	.done
 	tst.b	port_frames
 	beq.s	.hold
@@ -124,6 +130,15 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_frame_site_road
 	xdef	rt_hle_frame_site_copy
 	xref	port_frame_site
+	xdef	rt_hle_substep_head
+	xdef	rt_hle_substep_position
+	xdef	rt_hle_substep_steer_ticks
+	xdef	rt_hle_substep_target_add
+	xdef	rt_hle_substep_target_sub
+	xdef	rt_hle_substep_heading_sub
+	xdef	rt_hle_substep_heading_add
+	xdef	rt_hle_substep_objects
+	xref	port_substep_hook
 	endm
 PORT_HLE_CALL_CODE	macro
 rt_hle_frame_site_project:
@@ -156,6 +171,49 @@ frame_site:
 	addq.l	#4,a7
 	move.l	d0,d7
 	movem.l	(a7)+,d0-d6/a0-a5
+	tst.l	d7
+	rts
+.run:	cmp.w	d7,d7
+	rts
+
+; The sub-stepped world's hooks (annotations/hle.csv substep_*, src/port/port_substep.c): the
+; guest registers saved into rt_r, port_substep_hook(id) may change rt_r's AX, CX, DX and
+; guest memory; AX, CX, DX and BX are loaded back from rt_r (sign-extended, as load_regs
+; does); NE (it returned nonzero) skips the guest instruction(s). Without port_substep: EQ.
+rt_hle_substep_head:
+	moveq	#0,d7
+	bra.s	substep
+rt_hle_substep_position:
+	moveq	#1,d7
+	bra.s	substep
+rt_hle_substep_steer_ticks:
+	moveq	#2,d7
+	bra.s	substep
+rt_hle_substep_target_add:
+	moveq	#3,d7
+	bra.s	substep
+rt_hle_substep_target_sub:
+	moveq	#4,d7
+	bra.s	substep
+rt_hle_substep_heading_sub:
+	moveq	#5,d7
+	bra.s	substep
+rt_hle_substep_heading_add:
+	moveq	#6,d7
+	bra.s	substep
+rt_hle_substep_objects:
+	moveq	#7,d7
+substep:
+	tst.b	port_substep
+	beq.s	.run
+	movem.l	d0-d6/a0-a5,-(a7)
+	bsr	save_regs
+	move.l	d7,-(a7)
+	jsr	port_substep_hook
+	addq.l	#4,a7
+	move.l	d0,d7
+	movem.l	(a7)+,d0-d6/a0-a5
+	movem.w	rt_r,d0-d3
 	tst.l	d7
 	rts
 .run:	cmp.w	d7,d7
