@@ -156,9 +156,11 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       none may be in the IRQ footprint's reads (`build/gen/irq-footprint.csv`; the fixed
       rows meet none of the inputs or side effects; the sound driver's reads through
       DS:C7F1 and DS:C91E reach the instrument block, 82 records of 9 bytes at linear
-      4BB40h-4BE21h, below the drawing's lowest input at 4BE4Ch, and the song's segment
-      8D47h, which holds the drawing's scratch at linear 95490h: its reach is being
-      measured); host lockstep holds ticks across the calls (rt_irq_mask). No
+      4BB40h-4BE21h, below the drawing's lowest input at 4BE4Ch, and the song in segment
+      8D47h, which also holds the drawing's scratch at linear 95490h-95B17h: the driving
+      song on host-play's route reads only 922D6h-930F3h over passes 400-699, past its loop
+      at pass 475, MEASURED; songs that play elsewhere while driving are not yet measured);
+      host lockstep holds ticks across the calls (rt_irq_mask). No
       hand-written drawing; the speed work's native routines come later, through the
       replacement table.
    c. The scheduler (`src/port/` hooks and the platform; the frame cap's hook at 07BE3

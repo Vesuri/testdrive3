@@ -403,7 +403,10 @@ transfers and far transfers whose segment field is a relocated word:
   (11488) in the same pass. No interrupt reads a byte the drawing writes: the sound driver
   reads its song through the event pointer DS:C7F1 (1AA1:041B) and its instruments through
   DS:C91E (1AA1:0934, a block it allocates at 1AA1:0393), and neither reaches the drawing's
-  bytes. The drawing's own state, written by drawing calls and read by no world call in these
+  bytes. Taken from ES:DI at the nine read sites over passes 400-699 of host-play's route,
+  the driving song's reads stay in linear 922D6h-930F3h (it loops at pass 475 and stays
+  there for the 225 passes after), below the drawing's scratch at 95490h-95B17h in the
+  same segment 8D47h, and the instrument reads in 4BBBEh-4BBC6h. The drawing's own state, written by drawing calls and read by no world call in these
   windows, is `annotations/render-scratch.csv` (172 regions, 21,782 bytes outside the frame
   buffer and VRAM).
 - **The drawing's inputs over long routes** (`make input-survey`, `tools/input_survey.py`;
