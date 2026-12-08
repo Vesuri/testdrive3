@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -27,6 +27,7 @@ help:
 	@echo 'make host-play      a free host run (no reference) through the bypass into the drive; HOST PLAY REACHED'
 	@echo 'make frames         frames between ticks on the host image through guest calls: alpha 0 and 1 equal to the ticks, the ticks unchanged; FRAMES PASS, then the plants'
 	@echo 'make substep-probe  the world in fifths of a pass against the original (open work 2e), a measurement; its restore check and plant'
+	@echo 'make predict-probe  frames predicted by sub-steps from the original pass (open work 2e), a measurement; the authority checked against a control, its plant'
 	@echo 'make sched-check    the frame scheduler itself (port_frames.c) on the host image: every frame leaves only the frame buffer, VRAM, the stack and IRQ0 changed; then the plant'
 	@echo 'make frame-cap      the frame cap on the host image: every driving pass 29 ticks or more, an uncapped control shorter; FRAME CAP PASS'
 	@echo 'make two-minutes    the copy-protection bypass on the host image: driving past 2:00 as the right answer does, a cleared flag ending at 2:00; TWO MINUTES PASS'
@@ -319,6 +320,27 @@ substep-probe: host
 	for q in $$pids; do wait $$q || ok=1; done; \
 	for r in straight right restore plant; do grep -v '^log:' "tmp/work/substep-$$r.log" | tail -n 4; done; \
 	test $$ok -eq 0
+
+# Frames predicted from the original's pass (tools/predict_probe.py, open work 2e), a
+# measurement: from pass 400, straight and with right held, 100 passes, the correction at each
+# head of a 5-sub-step prediction against the authority, and right pressed partway through pass
+# 400 on the straight (when the frames turn, predicted and interpolated); the authority equal to
+# a control at every head (the exit status), the plant (the machine not put back) caught.
+predict-probe: host
+	@$(ENV) ulimit -t 20000; ok=0; pids=; \
+	nice -n 10 python3 tools/predict_probe.py --keys '$(HOST_PLAY_KEYS)' --start 400 --passes 100 \
+		> tmp/work/predict-straight.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/predict_probe.py --keys '$(SUBSTEP_RIGHT)' --start 400 --passes 100 \
+		> tmp/work/predict-right.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/predict_probe.py --keys '$(HOST_PLAY_KEYS)' --start 395 --passes 10 \
+		--press 400 --press-at 3 > tmp/work/predict-press.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/predict_probe.py --keys '$(HOST_PLAY_KEYS)' --start 400 --passes 5 \
+		--plant > tmp/work/predict-plant.log 2>&1 & plant=$$!; \
+	for q in $$pids; do wait $$q || ok=1; done; wait $$plant && ok=1; \
+	for r in straight right; do grep -v '^log:' "tmp/work/predict-$$r.log" | tail -n 7; done; \
+	grep -v '^log:' tmp/work/predict-press.log | tail -n 4; \
+	grep -q 'PREDICT PROBE FAIL' tmp/work/predict-plant.log && echo 'predict probe plant: caught' \
+		|| { echo 'predict probe plant: not caught'; ok=1; }; test $$ok -eq 0
 
 # Frames between ticks (tools/frames.py, open work 2c): at every head of host-play's route over
 # passes 150-160, 118-128 (the red car close ahead) and with right held over 424-434, 5 frames between the last two ticks drawn

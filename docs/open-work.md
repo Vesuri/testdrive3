@@ -249,13 +249,27 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       its course: positions drift by passes of travel within a minute or two and the events
       tied to position move with them; k = 2 drifts about as far as k = 5, so the error is the
       scheme's, not the step's. Its restore check (each pass run, put back and run again,
-      equal over 300 passes) and plant (x left unscaled: 5,793 against 93 a pass) pass. Open:
-      whether that change of behaviour is acceptable (an owner decision, design "Frame rate");
-      the alternative it suggests, the original's pass kept at 5 a second as the authority
-      and sub-steps from its last state with the newest input only for the frames between
-      (a prediction, put right at each pass: no drift and no events moved, the steering seen
-      within a sub-step, a correction of up to the one-pass error above when the input
-      changed mid-pass), to be measured the same way.
+      equal over 300 passes) and plant (x left unscaled: 5,793 against 93 a pass) pass. The
+      drift is acceptable (owner, 2026-12-08: what matters is that the game feels like the
+      original and does not break, not the course after two minutes). The prediction
+      (`make predict-probe`, `tools/predict_probe.py`, a measurement): the original's pass
+      kept as the authority, the frames between from 5 sub-steps run from its last head and
+      thrown away at the next; over 100 passes from pass 400 (MEASURED) the correction at a
+      head is small: straight, x 0.6 on average (0.01 of a sub-step's travel), the speed 1.7
+      sub-steps' change; with right held the heading 0.3 of a sub-step's turn (82 at most), x
+      and z 0.1 (29 and 17 at most). With right pressed partway through pass 400 on the
+      straight, the game turns the car only a pass after it reads the key (the key in pass
+      k, the heading from pass k+1, in the authority as in the prediction), so the predicted
+      frames turn 1.8 passes after the press and the interpolated ones 2.8, the original's
+      own frame at about 2.6: the prediction gains a pass, not more. The authority equals a
+      control at every head; the plant (the machine not put back) is caught. Next: the world
+      at 25 a second on `a1200-030` for the owner to try: the pass's work is about 2 fields
+      (`make amiga-price`), so five sub-steps with a frame each fill the 10 fields of a pass;
+      the state put back at each sub-step must be the world's own (about 9 KB in 485 regions,
+      a 1 MB copy being about 3 fields on the 030, DERIVED), checked on the host against the whole
+      machine's restore first; the frame of each sub-step must show the sub-step's state, not
+      the full step the run computed (the camera and the near car's data are derived from the
+      positions before the drawing).
    The gates, each with a plant: ticks unchanged (host lockstep with n frames drawn a tick
    at fixed alphas 0, 1/n, ..., RAM equal at every pass head; plant: a mixed input not put
    back); the inputs complete (on every tick of the route the frame at alpha 0 is tick
