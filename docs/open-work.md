@@ -141,7 +141,10 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    b. The frame entry (shared): a frame drawn between ticks runs the drawing calls as
       generated code from a port hook, with the world's state put back after; ask
       AmigaXDev for that facility (a call into a guest routine at an annotated entry from
-      a hook, its register contract and stack) rather than restructure the loop here. No
+      a hook, its register contract and stack) rather than restructure the loop here
+      (asked 2026-12-08: an annotated entry the generator emits for a hook to call, the
+      rules for re-entering generated code from a hook, IRQ0 during it; awaiting the
+      answer). No
       hand-written drawing; the speed work's native routines come later, through the
       replacement table.
    c. The scheduler (`src/port/` hooks and the platform; the frame cap's hook at 07BE3
