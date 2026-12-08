@@ -406,6 +406,20 @@ transfers and far transfers whose segment field is a relocated word:
   bytes. The drawing's own state, written by drawing calls and read by no world call in these
   windows, is `annotations/render-scratch.csv` (172 regions, 21,782 bytes outside the frame
   buffer and VRAM).
+- **The drawing's inputs over long routes** (`make input-survey`, `tools/input_survey.py`;
+  MEASURED). Every region of `annotations/render-inputs.csv` read at each pass head from pass
+  100, on host-play's route straight to pass 4000, with right held from pass 380 to 4000 and
+  with left held from 380 until the car crashes at pass 609 (the crash box with the lives
+  left, waiting for a key; BA5C and BA09 change there and nowhere else); each region's
+  changes on each route are the list's `survey` column. The stretch load 0E0A:6FCC (called
+  at 15769 every pass, its writes under 15134, 15217 and 1528D) replaces its regions in
+  steps: on the straight route at passes 425, 719, 1014, 1330 and 1647, far more often with
+  the steering held (L4C108, L4C7F2 and L4C86A 194 times to pass 4000 with right held).
+  0E0A:4C5F's second table (343E) moves every changing word by one step (+74h, +34h, -34h
+  a pass), its first and third (27BE, 40BE) change at the loads and between them word by
+  word (the first every pass at 1113-1157 on the straight route, the third at 142-147);
+  A437, a word of the record at A431, steps by 1000h and 800h from pass 1114; E50F by 1
+  with the steering. 9A39, B383 and BCD7 (from two writers) change on none of the routes.
 - **The drawing left out** (`make skip-draw`, `tools/skip_draw.py`; MEASURED). The host image
   run twice from the start, the control and a run that steps over every drawing call in
   every other pass (each site a call without arguments, or `push cs` and a near call: the PC

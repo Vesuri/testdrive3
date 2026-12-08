@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -255,6 +255,23 @@ render-seam: host
 	  nice -n 10 python3 tools/render_seam.py --quiet --plant $$p > "tmp/work/render-seam-plant-$$p.log" 2>&1; \
 	  grep -q 'RENDER SEAM FAIL' "tmp/work/render-seam-plant-$$p.log" && echo "render seam plant $$p: caught" \
 	  || { echo "render seam plant $$p: not caught"; exit 1; }; done
+
+# The drawing's inputs over long routes (tools/input_survey.py, open work 2a): host-play's route
+# straight to pass 4000, with right held from pass 380 to 4000 and with left held from 380 to the
+# crash at 609, every region of annotations/render-inputs.csv read at each pass head; its survey
+# column must give each region's changes on every route; the plant (a region read 100h on) must fail.
+input-survey: host
+	@$(ENV) ulimit -t 3000; ok=0; pids=; for r in straight right left; do \
+		nice -n 10 python3 tools/input_survey.py --keys '$(HOST_PLAY_KEYS)' --route $$r \
+			> "tmp/work/input-survey-$$r.log" 2>&1 & pids="$$pids $$!"; done; \
+	nice -n 10 python3 tools/input_survey.py --keys '$(HOST_PLAY_KEYS)' --route left --plant \
+		> tmp/work/input-survey-plant.log 2>&1 & plant=$$!; \
+	for q in $$pids; do wait $$q || ok=1; done; wait $$plant || ok=1; \
+	for r in straight right left; do tail -n 1 "tmp/work/input-survey-$$r.log"; done; test $$ok -eq 0 && \
+	nice -n 10 python3 tools/input_survey.py --keys '$(HOST_PLAY_KEYS)' --check && \
+	if nice -n 10 python3 tools/input_survey.py --keys '$(HOST_PLAY_KEYS)' --check --plant \
+		>> tmp/work/input-survey-plant.log; then echo 'input survey plant: not caught'; exit 1; \
+	else echo 'input survey plant: caught'; fi
 
 # The drawing left out of every other pass (tools/skip_draw.py, open work 2b): host-play's route
 # with left held (passes 381-420) and with right held (425-464), each against a control, guest RAM

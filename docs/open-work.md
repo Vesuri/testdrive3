@@ -128,11 +128,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    078C:043A), 29 under the frame cap but more after a long pass (the message box's wait), so
    the scheduler (c) gives the tick its own elapsed ticks. In order:
    a. The drawing's inputs (MEASURED): what the drawing calls read that the world calls
-      wrote (memwatch, the host image; the regions in `annotations/render-inputs.csv`, 24 of
-      its 67 not yet seen changing, among them 0E0A:4C5F's first and third tables: their
-      class needs routes where they do, the other cars present, a crash, and the 0E0A:4C5F
-      records' fields named; `tools/host_play.py` holds a key with `key+` and releases it
-      with `key-`): the camera (the player's car on the road, lateral
+      wrote (memwatch, the host image; the regions in `annotations/render-inputs.csv`, their
+      changes over three long routes in its `survey` column, `make input-survey`; source
+      inventory, "The drawing's inputs over long routes"). Open: 4 of the 67 regions not
+      seen changing on any route (9A39, B383 and BCD7 from two writers: the other cars
+      close by, a police stop); the stretch load's regions and 0E0A:4C5F's first and third
+      tables classed discrete, the nearer tick's, until their fields are named (the tables
+      change between the stretch loads, word by word, not by the second table's one step,
+      and stepping them may show); `tools/host_play.py` holds a key with `key+` and
+      releases it with `key-`. The classes: the camera (the player's car on the road, lateral
       offset, heading, pitch), the other cars, the road and scenery position, the
       dashboard's values, the shake. Each continuous (mixed: a position as one fixed-point
       distance along the road through segment crossings and wraps, an angle by the shorter
