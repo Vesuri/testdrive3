@@ -77,12 +77,14 @@ def table(path):
 
 
 def inputs():
-    """[(linear, size, continuous)], one per region (rows from several writers merged)."""
+    """[(linear, size, continuous)], one per region (rows from several writers merged), the
+    discrete first and the continuous last: a frame writes them in this order, so where a
+    discrete span (a stretch load's) overlaps a continuous region, the mixed value stands."""
     out = {}
     for r in table(INPUTS):
         k = (linear(r['offset']), int(r['size']))
         out[k] = out.get(k, False) or r['class'] == 'continuous'
-    return [(a, n, c) for (a, n), c in sorted(out.items())]
+    return [(a, n, c) for (a, n), c in sorted(out.items(), key=lambda kv: (kv[1], kv[0]))]
 
 
 def ranges(path):
@@ -105,10 +107,12 @@ def mix(a: bytes, b: bytes, alpha: float, continuous: bool) -> bytes:
     if not continuous:
         return a if alpha < 0.5 else b
     out = bytearray()
-    for k in range(0, len(a), 2):
+    for k in range(0, len(a) - 1, 2):
         x, y = int.from_bytes(a[k:k + 2], 'little'), int.from_bytes(b[k:k + 2], 'little')
         d = (y - x + 0x8000) % 0x10000 - 0x8000
         out += ((x + round(alpha * d)) & 0xFFFF).to_bytes(2, 'little')
+    if len(a) & 1:  # an odd last byte: the nearer tick's
+        out += (a if alpha < 0.5 else b)[-1:]
     return bytes(out)
 
 

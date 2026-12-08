@@ -55,7 +55,7 @@ OBJECTS = obj/start.o obj/main.o obj/Td3.o obj/Input.o obj/Audio.o obj/GCCRuntim
 	obj/framework_copper_list.o obj/framework_palette24.o \
 	obj/gcc8_c_support.o obj/gcc8_a_support.o obj/memory.o obj/version.o \
 	obj/amiga_platform.o obj/file_buffer.o obj/fm_paula.o obj/amiga_run.o obj/c2p1x1_8_c5_bm.o obj/rt_entry.o \
-	$(patsubst $(RUNTIME)/%.c,obj/rt_%.o,$(RUNTIME_C)) obj/program.o
+	$(patsubst $(RUNTIME)/%.c,obj/rt_%.o,$(RUNTIME_C)) obj/port_frames.o obj/program.o
 
 # A plant (tests/amiga_smoke.py): extra C defines for a planted image, built in its own
 # directory (build/amiga-plant-*).
@@ -134,6 +134,11 @@ obj/c2p1x1_8_c5_bm.o: $(AMIGA_SRC)/c2p1x1_8_c5_bm.s | obj
 
 obj/rt_%.o: $(RUNTIME)/%.c | obj
 	$(CC) $(CCFLAGS) $(RTFLAGS) -c -o $@ "$<"
+
+# The frame scheduler (open work 2c): its tables are tools/frame_tables.py's (make gen's
+# directory; the top-level `make amiga` writes them first).
+obj/port_frames.o: $(PORT)/port_frames.c $(GEN)/port_frames.h | obj
+	$(CC) $(CCFLAGS) $(RTFLAGS) -I"$(GEN)" -c -o $@ "$<"
 
 obj/rt_entry.o: $(RUNTIME)/rt_entry.s $(PORT)/port_entry.i | obj
 	$(VASM) $(VASMFLAGS) -I"$(PORT)" -I"$(RUNTIME)" -I"$(GEN)" -o $@ "$<"

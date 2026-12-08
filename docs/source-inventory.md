@@ -424,7 +424,7 @@ transfers and far transfers whose segment field is a relocated word:
   A437, a word of the record at A431, steps by 1000h and 800h from pass 1114; E50F by 1
   with the steering. 9A39, B383 and BCD7 (from two writers) change on none of the routes.
 - **Frames between ticks** (`make frames`, `tools/frames.py`; MEASURED on the host image over
-  passes 150-160 straight and 424-434 with right held). At each pass head, 5 frames between
+  passes 150-160 straight, 118-128 with the red car close ahead and 424-434 with right held). At each pass head, 5 frames between
   the last two ticks (alphas 0, 1/4, ..., 1) run the view's calls (0E0A:384B, 351B, 33F0 when
   DS:9441 is 0, 363B, 4C6C, 76D4) and the frame copy 0C15:13D6 through guest calls, each on
   its site's registers from the nearer tick with the inputs of
@@ -440,7 +440,33 @@ transfers and far transfers whose segment field is a relocated word:
   every pixel the frames write at alpha 0 and 1 equals the ticks' frames, and the heads after
   them equal a control's run without frames, once the frames' present state is put back
   (rt_present_due raises a poll, moving the tick's instructions). The frame copy reads 3DAh
-  in every frame.
+  in every frame. Near the red car (passes 118-129) the drawing reaches past the lists
+  measured without it: wider slices of 0E0A:4C5F's tables (28A6, 3526, 41A6, 516 bytes each),
+  more record words, 1,250 bytes 4C5F writes at linear 4D170h-4D651h (the near car's
+  drawing data, INFERRED: structured, mixed word by word they draw garbage, so the nearer
+  tick's), about 3,000 bytes of scratch, and seven side effects the cars' drawing 0E0A:4C6C
+  leaves for 4C5F's next pass (BC75, CE74, CFA0, D0CC, D75C, D884, D9AC); without them the
+  frames at alpha 0 differ from the tick in 200-380 pixels of the car and leave 327 bytes
+  changed. A stretch load's data and the tables' used extent change with the scene (the
+  four tables 07B09 keeps about 130h apart from 88B8 are written further at pass 420 of
+  `make sched-check`'s route than in any window), so those writers and the view's scratch
+  are listed as spans merged over the windows, gaps up to 100h filled, the scratch never
+  over a listed input. The
+  frame copy's own state is DS:BA8A (BA88 copied at 0C15:1436, unless BA36 is set: the rows
+  it last copied), read by no world call; else it writes only VRAM (with IRQ0's own writes
+  during it).
+- **The frame scheduler** (`src/port/port_frames.c`; `make sched-check`, `tools/sched_check.py`;
+  MEASURED). On the host image with the scheduler on, over host-play's route with its Up taps
+  at pass heads and right held from pass 380 to 460, at 160,000 instructions a host tick (at
+  host-play's 40,000 a frame costs nearly the whole wait and the scheduler, which draws
+  only frames that finish a field before the cap, draws almost none): every frame leaves
+  guest memory but the frame buffer, VRAM, the free stack and IRQ0's written footprint as
+  it found it. Frames that overran the cap lengthened the pass (46 host ticks a pass for
+  30; on `a1200-030` 366 fields for the smoke's 30 passes against 309), which also changes
+  the steering (its step grows with B6C2); with the copy skipped only when a frame should
+  fit, judged by the pass's own ticks at the copy, 311-314. The wait loop at 078C:031D-0333
+  calls the generator 0000:0F30 on every spin, so frames there change the random sequence
+  as a slower machine would.
 - **The drawing left out** (`make skip-draw`, `tools/skip_draw.py`; MEASURED). The host image
   run twice from the start, the control and a run that steps over every drawing call in
   every other pass (each site a call without arguments, or `push cs` and a near call: the PC
@@ -459,7 +485,7 @@ transfers and far transfers whose segment field is a relocated word:
   the control's values of those bytes written where each skipped call would return, every
   head is equal over passes 381–420 (left pressed and released) and 425–464 (right held);
   in the passes drawn, the drawing hands the world the same bytes whatever state the
-  skipped passes left. Without 663E's sync the heads part (the plant); without BA4F's the
+  skipped passes left. Without the sync of 663E (in the span from 6610) the heads part (the plant); without BA4F's the
   drive does not reach its last pass. The world also reads the ticks a pass took,
   DGROUP:B6C2 (the steering's step at 096F:112A as (B6C2 + 11h) times DS:121E, the race
   clock at 0E0A:0C3E as B6C2 / 10, 078C:043A past 40), held at 29 by the frame cap: after the

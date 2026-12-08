@@ -117,9 +117,10 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    Amiga"): about 2 fields of work in the pass's 9.94, so whole passes uncapped would run
    about 25 a second and drawn frames alone faster; the other presets and the heaviest
    stretch are left until they decide something (owner, 2026-12-07: no matrix now). The
-   drawing's calls, inputs and side effects are measured over passes 150–157, 400–407 and
-   1050–1057 and with the steering held (`make render-seam`; source inventory, "The drawing's
-   seam"): 7150 input bytes and 10 bytes of side effects, which the world alone reads, each
+   drawing's calls, inputs and side effects are measured over passes 150–157, 118–129 (the
+   red car close ahead), 420–431 (a stretch load), 400–407 and 1050–1057 and with the
+   steering held (`make render-seam`; source inventory, "The drawing's seam"): 14,082 input
+   bytes and 49 bytes of side effects, which the world alone reads, each
    computed in the rasterization itself, so each comes from the tick's own drawing in its
    place in the pass and a frame between ticks saves and restores them; the drawing left out
    of every other pass leaves the world unchanged once they stand in (`make skip-draw`;
@@ -130,9 +131,10 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    a. The drawing's inputs (MEASURED): what the drawing calls read that the world calls
       wrote (memwatch, the host image; the regions in `annotations/render-inputs.csv`, their
       changes over three long routes in its `survey` column, `make input-survey`; source
-      inventory, "The drawing's inputs over long routes"). Open: 4 of the 67 regions not
-      seen changing on any route (9A39, B383 and BCD7 from two writers: the other cars
-      close by, a police stop); the stretch load's regions and 0E0A:4C5F's first and third
+      inventory, "The drawing's inputs over long routes"; the structures' writers as merged
+      spans, scheduler c). Open: 2 of the 61 regions not seen changing on any route (9A39
+      and BCD7: the other cars close by, a police stop); the stretch load's regions and
+      0E0A:4C5F's first and third
       tables classed discrete, the nearer tick's, until their fields are named (the tables
       change between the stretch loads, word by word, not by the second table's one step,
       and stepping them may show); `tools/host_play.py` holds a key with `key+` and
@@ -150,7 +152,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       pixel they write equals the ticks' frames and the heads after them equal a control's.
       What a frame needs besides the inputs: the view's own state put back from the nearer
       tick at its start (the scratch but the dashboard's, the side effects and the frame
-      buffer, about 28 KB: the objects' projection reads the cars' screen entries the
+      buffer, about 46 KB: the objects' projection reads the cars' screen entries the
       drawing before left at linear 4C09Ah, and the view leaves some frame-buffer pixels as
       they were); the dashboard (078C:10B0-193A) and 078C:12F8 left to the ticks, since they
       draw into VRAM only on a change against what they keep, so the screen is their state
@@ -164,9 +166,39 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       tick keeps a sync build in step. Open: the frame copy waits for a retrace by 3DAh in
       every frame (the harness saw reads at every head), a wait the scheduler must not pay
       per frame.
-   c. The scheduler (`src/port/` hooks and the platform; the frame cap's hook at 07BE3
-      becomes it): the tick, the pass's world calls with the input read at its start, when
-      29 CIA ticks have passed since the last; between ticks, frames at alpha = (the field
+   c. The scheduler (`src/port/port_frames.c`; its hooks in `src/port/port_entry.i`, the 7
+      `frame_site_*` rows of `annotations/hle.csv` at the guest calls' sites and the frame
+      cap's hook at 07BE3; its tables `build/gen/port_frames.h` from `tools/frame_tables.py`,
+      the lists `make frames` reads; on in the Amiga build, off in the host image unless
+      `port_frames` is set; its gate `make sched-check`, `tools/sched_check.py`). Now: each
+      pass records at every site the registers, the state block and the inputs, and at the
+      first the view's carried state; its own frame copy is skipped when a frame should fit
+      in the wait (this pass's ticks by DGROUP:00A0 at the copy, plus the last pass's ticks
+      before its first site and the last frame's, plus a field, within the cap's 29), and the
+      wait then draws frames at alpha = the pass's ticks / 29 while one finishes a field
+      before the cap, each ended as the
+      game's poll ends a frame (`rt_video_frame`), so frames never lengthen the pass (the
+      ticks a pass, B6C2, steer the car): on `a1200-030` 311-314 fields for the smoke's 30 passes,
+      309 without the scheduler and 366 when frames could overrun the cap (MEASURED). On the
+      host image (`make sched-check`, a host tick of 160,000 instructions so that the cap
+      binds as on the Amiga): every frame leaves guest memory but the frame buffer, VRAM, the
+      free stack and IRQ0's written footprint as it found it. The lists measured in a few
+      windows missed what a scene reaches next (the drawing near the red car at passes
+      118-129: wider table slices, 0E0A:4C5F's data at linear 4D170h-4D651h, its effects back
+      to 4C5F; a stretch load's layout; tables used further as the scene fills), so the
+      structures' writers are listed as spans merged over the windows with gaps up to 100h
+      filled, the view's scratch too but never over a listed input or side effect
+      (over-including is safe: a byte carried or put back that the view does not need keeps
+      its value; every input is written before the view's first call), and the continuous
+      regions mixed last. Open: a near car's drawing data are prepared by the world (0E0A:4C5F, structured: mixed word by word they draw garbage),
+      so a near car takes the nearer tick's and switches at alpha 1/2 instead of moving; the
+      generator's draws in the wait follow the time the wait spins (fewer with frames: another
+      random sequence, as on a machine of another speed); the display one tick behind (the
+      steering's lag, owner 2026-12-08); about 17 KB of inputs recorded at up to 12 site
+      visits a pass (about 400 KB kept for two ticks), 47 KB carried and 33 KB put back a
+      frame; the frame copy's wait for a
+      retrace by 3DAh in every frame; longer routes for the gate. The plan for the rest:
+      between ticks, frames at alpha = (the field
       a frame will be shown in - the tick's) / the tick's fields, clamped to [0, 1]: the
       inputs mixed from tick k-1's toward tick k's written over the guest's and the view's
       state put back from the nearer tick, the view's calls and the copy run (b), the inputs
@@ -181,6 +213,27 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       the original's frame comes at the end of a pass that takes the whole 0.2 s on the
       reference machine (24-50 ticks a pass at 1,800 cycles, MEASURED), so no later than
       it. Measured by paired runs from one state with and without a key.
+   e. Sub-stepping (design "Frame rate", owner 2026-12-08): the world's update run 5 times a
+      pass, each a fifth of it, so frames come from world states 25 a second and are
+      interpolated between those. Investigated, nothing built (host image; static reads of
+      the generated IR): the world writes about 700 bytes every pass of 8,870 in 485 regions,
+      about 15,400 of the pass's 270,000 instructions (MEASURED); the per-pass terms are the
+      player's speed 124A:124C (+= 128A, clamped at 0, 096F:1036-10A6), the four 32-bit
+      positions 125A-1282 (+= the velocity recomputed from the speed and the heading 1246,
+      096F:0364-038E), the steering's (B6C2 + 11h) x 121E x 7, the filter 128C (its error
+      halved a pass), the other cars' positions (parallel word arrays 140h apart, A56F/A6AF/
+      A7EF, a signed byte added a pass at 0E0A:50BA-50E7, then their proximity and collision
+      test at 50EB-5176), the counters and timers counted once a pass (the race clock, the
+      record ring at 0AAD:121E, BCED, BC5C, BA5B, the steering's self-centring E2EA), and 17
+      world sites reading the generator's state 00D2 without stepping it (DERIVED). So: a
+      fifth needs remainders where integer steps do not divide, the counters and random
+      decisions gated to one sub-step in five, the collision test on finer steps (it may
+      find hits the whole step passes over), the AI block 0E0A:59D3 (6,575 instructions a
+      pass) still unread; the same behaviour can only be approximate, checked port against
+      port from one generator state with keys by pass (counters equal at every pass, the
+      positions within stated tolerances, loads and crashes in the same pass, distance and
+      race time over 4,000 passes), with plants for each kind. Next: a host probe running 5
+      scaled sub-steps against the 5 Hz run.
    The gates, each with a plant: ticks unchanged (host lockstep with n frames drawn a tick
    at fixed alphas 0, 1/n, ..., RAM equal at every pass head; plant: a mixed input not put
    back); the inputs complete (on every tick of the route the frame at alpha 0 is tick

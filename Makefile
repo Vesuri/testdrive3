@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check frame-cap host-run amiga smoke amiga-price amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -26,6 +26,7 @@ help:
 	@echo 'make host           the host image for Unicorn 68020: build/host/td3.elf (the runtime, src/port/, the generated program)'
 	@echo 'make host-play      a free host run (no reference) through the bypass into the drive; HOST PLAY REACHED'
 	@echo 'make frames         frames between ticks on the host image through guest calls: alpha 0 and 1 equal to the ticks, the ticks unchanged; FRAMES PASS, then the plants'
+	@echo 'make sched-check    the frame scheduler itself (port_frames.c) on the host image: every frame leaves only the frame buffer, VRAM, the stack and IRQ0 changed; then the plant'
 	@echo 'make frame-cap      the frame cap on the host image: every driving pass 29 ticks or more, an uncapped control shorter; FRAME CAP PASS'
 	@echo 'make two-minutes    the copy-protection bypass on the host image: driving past 2:00 as the right answer does, a cleared flag ending at 2:00; TWO MINUTES PASS'
 	@echo 'make host-run       gate 4 (lockstep): the host image against the newest host reference to question, right and drive, then the plants'
@@ -146,7 +147,16 @@ RT_CFLAGS = -m68020 -O2 -ffreestanding -nostdlib -fomit-frame-pointer \
 	-ffunction-sections -fdata-sections
 RUNTIME_C = $(filter-out src/runtime/snapshot.c,$(wildcard src/runtime/*.c))
 HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o \
-	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/program.o
+	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/port_frames.o build/host/program.o
+
+# The frame scheduler's tables (tools/frame_tables.py, open work 2c): from the annotations the
+# host gate make frames reads too.
+build/gen/port_frames.h: tools/frame_tables.py tools/frames.py annotations/guest-calls.csv \
+		annotations/render-inputs.csv annotations/render-scratch.csv annotations/render-effects.csv
+	@python3 tools/frame_tables.py $@
+build/host/port_frames.o: src/port/port_frames.c build/gen/port_frames.h src/runtime/runtime.h Makefile
+	@mkdir -p $(dir $@)
+	$(CROSS)gcc $(RT_CFLAGS) -Ibuild/gen -c -o $@ $<
 
 build/host/program.o: build/gen/program.s $(wildcard build/gen/*.s)
 	@mkdir -p $(dir $@)
@@ -221,7 +231,7 @@ host-run: host
 
 # The Amiga image (P5, docs/phases.md): the generated program (production: no TD3_SYNC), the
 # runtime and src/platform/amiga/, built by amiga/Makefile (after Ultima Underworld's).
-amiga:
+amiga: build/gen/port_frames.h
 	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
 	@$(ENV) nice -n 10 $(MAKE) -s -C amiga -j"$$AMIGA_JOBS"
 
@@ -241,12 +251,12 @@ smoke: amiga
 # (annotations/render-inputs.csv, render-effects.csv); the plants (the projection 0E0A:384B
 # moved to the world, the message box 0AA70 not a tick draw, the background's overwrites not
 # counted) must be caught.
-SEAM_WINDOWS := 150:150 400:400 1050:1050 left-380:380:left right-460:460:right
+SEAM_WINDOWS := 150:150 near-118:118:long load-420:420:long 400:400 1050:1050 left-380:380:left right-460:460:right right-940:940:right
 SEAM_KEYS_left := ,T_0794A\#380=left+,T_0794A\#396=left-
 SEAM_KEYS_right := ,T_0794A\#380=right+
 render-seam: host
 	@$(ENV) ulimit -t 1500; ok=0; pids=; for s in $(SEAM_WINDOWS); do w=$${s%%:*}; r=$${s#*:}; \
-		case $$r in *:left) k='$(SEAM_KEYS_left)'; n=24;; *:right) k='$(SEAM_KEYS_right)'; n=8;; *) k=; n=8;; esac; \
+		case $$r in *:left) k='$(SEAM_KEYS_left)'; n=24;; *:right) k='$(SEAM_KEYS_right)'; n=8;; *:long) k=; n=12;; *) k=; n=8;; esac; \
 		nice -n 10 python3 tools/pass_map.py --keys '$(HOST_PLAY_KEYS)'"$$k" --quiet --dgroup 0x2c120 \
 			--start $${r%%:*} --passes $$n --out "tmp/work/pass-map/map-$$w.json" > "tmp/work/pass-map-$$w.log" 2>&1 & \
 		pids="$$pids $$!"; done; for q in $$pids; do wait $$q || ok=1; done; \
@@ -274,8 +284,22 @@ input-survey: host
 		>> tmp/work/input-survey-plant.log; then echo 'input survey plant: not caught'; exit 1; \
 	else echo 'input survey plant: caught'; fi
 
+# The frame scheduler itself, src/port/port_frames.c in the host image with port_frames set,
+# over host-play's route with the Up taps at pass heads and right held from pass 380 to 460, at
+# four times host-play's instructions a tick (a faster machine: the cap binds and frames fit,
+# as on the Amiga): every frame (its entry to its return) leaves all of guest memory but the
+# frame buffer, VRAM, the free stack and IRQ0's written footprint as it found it; the plant
+# (a put-back span's length zeroed in the image's table) must fail it.
+sched-check: host
+	@$(ENV) ulimit -t 3000; ok=0; \
+	nice -n 10 python3 tools/sched_check.py --keys '$(HOST_PLAY_KEYS)' > tmp/work/sched-check.log 2>&1 & good=$$!; \
+	nice -n 10 python3 tools/sched_check.py --keys '$(HOST_PLAY_KEYS)' --plant putback \
+		> tmp/work/sched-check-plant.log 2>&1 & plant=$$!; \
+	wait $$good || ok=1; wait $$plant || ok=1; \
+	cat tmp/work/sched-check.log tmp/work/sched-check-plant.log; test $$ok -eq 0
+
 # Frames between ticks (tools/frames.py, open work 2c): at every head of host-play's route over
-# passes 150-160 and with right held over 424-434, 5 frames between the last two ticks drawn
+# passes 150-160, 118-128 (the red car close ahead) and with right held over 424-434, 5 frames between the last two ticks drawn
 # through annotations/guest-calls.csv's entries, each against a control without frames: alpha 0
 # and 1 equal to the ticks' frames where they wrote, nothing but the frame buffer and VRAM left
 # changed, the heads equal; the plants (an input left out of the mix, one not put back) must fail.
@@ -285,10 +309,12 @@ frames: host
 		> tmp/work/frames-straight.log 2>&1 & pids="$$pids $$!"; \
 	nice -n 10 python3 tools/frames.py --keys '$(HOST_PLAY_KEYS)$(SEAM_KEYS_right)' --start 424 --passes 10 \
 		> tmp/work/frames-right.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/frames.py --keys '$(HOST_PLAY_KEYS)' --start 118 --passes 10 \
+		> tmp/work/frames-near.log 2>&1 & pids="$$pids $$!"; \
 	for p in mix putback; do nice -n 10 python3 tools/frames.py --keys '$(HOST_PLAY_KEYS)' --start 150 \
 		--passes 4 --plant $$p > "tmp/work/frames-plant-$$p.log" 2>&1 & pids="$$pids $$!"; done; \
 	for q in $$pids; do wait $$q; done; \
-	for r in straight right; do tail -n 1 "tmp/work/frames-$$r.log"; \
+	for r in straight right near; do tail -n 1 "tmp/work/frames-$$r.log"; \
 		grep -q '^FRAMES PASS' "tmp/work/frames-$$r.log" || ok=1; done; \
 	for p in mix putback; do if grep -q '^FRAMES FAIL' "tmp/work/frames-plant-$$p.log"; then \
 		echo "frames plant $$p: caught"; else echo "frames plant $$p: not caught"; ok=1; fi; done; \
@@ -298,7 +324,8 @@ frames: host
 # with left held (passes 381-420) and with right held (425-464), each against a control, guest RAM
 # equal at every head but for the frame buffer, VRAM, the stack and the drawing's own state
 # (annotations/render-scratch.csv), the side effects of annotations/render-effects.csv standing in
-# for the calls stepped over; the plant (663E left out of the effects) must be caught.
+# for the calls stepped over; the plant (the span from 6610 holding the projection's 663E left
+# out of the effects) must be caught.
 skip-draw: host
 	@$(ENV) ulimit -t 3000; ok=0; pids=; \
 	nice -n 10 python3 tools/skip_draw.py --keys '$(HOST_PLAY_KEYS)$(SEAM_KEYS_left)' --start 380 --passes 40 \
@@ -306,11 +333,11 @@ skip-draw: host
 	nice -n 10 python3 tools/skip_draw.py --keys '$(HOST_PLAY_KEYS)$(SEAM_KEYS_right)' --start 424 --passes 40 \
 		> tmp/work/skip-draw-right.log 2>&1 & pids="$$pids $$!"; \
 	nice -n 10 python3 tools/skip_draw.py --keys '$(HOST_PLAY_KEYS)$(SEAM_KEYS_left)' --start 380 --passes 40 \
-		--plant 663E > tmp/work/skip-draw-plant.log 2>&1 & plant=$$!; \
+		--plant 6610 > tmp/work/skip-draw-plant.log 2>&1 & plant=$$!; \
 	for q in $$pids; do wait $$q || ok=1; done; wait $$plant && ok=1; \
 	tail -n 3 tmp/work/skip-draw-left.log tmp/work/skip-draw-right.log; \
-	grep -q 'SKIP DRAW FAIL' tmp/work/skip-draw-plant.log && echo 'skip draw plant 663E: caught' \
-		|| { echo 'skip draw plant 663E: not caught'; ok=1; }; test $$ok -eq 0
+	grep -q 'SKIP DRAW FAIL' tmp/work/skip-draw-plant.log && echo 'skip draw plant 6610: caught' \
+		|| { echo 'skip draw plant 6610: not caught'; ok=1; }; test $$ok -eq 0
 
 # The driving pass priced on the Amiga (tools/amiga_price.py, amiga/price.gdb, open work 2): 6
 # passes of the drive on a1200-030 timed at their marks by the emulated time (fields and the

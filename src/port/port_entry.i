@@ -40,8 +40,11 @@ PORT_HLE_XDEF	macro
 	xdef	port_copy_bypass
 	xdef	rt_hle_frame_cap
 	xdef	port_frame_cap
+	xdef	port_frames
+	xdef	port_frames_waited
 	endm
 PORT_HLE_XREF	macro
+	xref	port_frames_draw
 	endm
 PORT_HLE_CODE	macro
 ; The code-wheel question's far call skipped, with its right-answer return: AX = 0.
@@ -60,19 +63,101 @@ rt_hle_keep_right:
 ; (its random step at 0000:0F30 included); at or above it the compare runs unchanged.
 ; Always EQ: the guest compare runs.
 PORT_FRAME_CAP_TICKS	equ	29		; 145.65 Hz / 29 = 5.02 passes a second (owner, 2026-12-04)
+; With port_frames (open work 2c) each visit below the cap first draws a frame between the
+; last two ticks at alpha AX / 29 (port_frames.c; a no-op without both ticks recorded), and
+; the visit at or above it draws the pass's last at alpha 1 if none was drawn, then marks the
+; pass's wait ended (port_frames_waited) for the next pass's first site.
 rt_hle_frame_cap:
 	tst.b	port_frame_cap
 	beq.s	.eq
 	cmp.w	#PORT_FRAME_CAP_TICKS,d0
-	bhs.s	.eq
-	clr.w	d0
+	bhs.s	.done
+	tst.b	port_frames
+	beq.s	.hold
+	bsr.s	.draw
+.hold:	clr.w	d0
 .eq:	ori.b	#4,ccr
+	rts
+.done:	tst.b	port_frames
+	beq.s	.eq
+	bsr.s	.draw
+	st	port_frames_waited
+	bra.s	.eq
+.draw:	movem.l	d0-d6/a0-a5,-(a7)
+	bsr	save_regs
+	moveq	#0,d7
+	move.w	d0,d7
+	move.l	d7,-(a7)
+	jsr	port_frames_draw
+	addq.l	#4,a7
+	movem.l	(a7)+,d0-d6/a0-a5
 	rts
 	section	.data,data
 port_copy_bypass:
 	dc.b	1
 port_frame_cap:
 	dc.b	1
+; The frame scheduler: on in the Amiga image, off in the host image (a sync build; its gates
+; measure the original's passes, and make frames draws its own) unless a harness sets it.
+port_frames:
+	ifd	TD3_SYNC
+	dc.b	0
+	else
+	dc.b	1
+	endif
+port_frames_waited:
+	dc.b	0
 	even
 	section	.text,code
+	endm
+
+; The frame scheduler's recording hooks (annotations/hle.csv frame_site_*, the order of
+; annotations/guest-calls.csv): the guest registers saved into rt_r, port_frame_site(id)
+; records the site; NE (it returned nonzero) skips the guest call: only the frame copy, when
+; the pass's frames copy instead. Every register kept; d7 is scratch at a hook.
+PORT_HLE_CALL_XDEF	macro
+	xdef	rt_hle_frame_site_project
+	xdef	rt_hle_frame_site_objects
+	xdef	rt_hle_frame_site_between
+	xdef	rt_hle_frame_site_background
+	xdef	rt_hle_frame_site_cars
+	xdef	rt_hle_frame_site_road
+	xdef	rt_hle_frame_site_copy
+	xref	port_frame_site
+	endm
+PORT_HLE_CALL_CODE	macro
+rt_hle_frame_site_project:
+	moveq	#0,d7
+	bra.s	frame_site
+rt_hle_frame_site_objects:
+	moveq	#1,d7
+	bra.s	frame_site
+rt_hle_frame_site_between:
+	moveq	#2,d7
+	bra.s	frame_site
+rt_hle_frame_site_background:
+	moveq	#3,d7
+	bra.s	frame_site
+rt_hle_frame_site_cars:
+	moveq	#4,d7
+	bra.s	frame_site
+rt_hle_frame_site_road:
+	moveq	#5,d7
+	bra.s	frame_site
+rt_hle_frame_site_copy:
+	moveq	#6,d7
+frame_site:
+	tst.b	port_frames
+	beq.s	.run
+	movem.l	d0-d6/a0-a5,-(a7)
+	bsr	save_regs
+	move.l	d7,-(a7)
+	jsr	port_frame_site
+	addq.l	#4,a7
+	move.l	d0,d7
+	movem.l	(a7)+,d0-d6/a0-a5
+	tst.l	d7
+	rts
+.run:	cmp.w	d7,d7
+	rts
 	endm

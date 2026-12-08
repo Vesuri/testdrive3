@@ -88,9 +88,9 @@ def vram_bytes(rs):
 
 
 def run(keys: str, start: int, passes: int, depth: int, plant: str | None,
-        dgroup: int | None = None):
+        dgroup: int | None = None, tick: int = 40_000):
     insns = emit.Program().units[MOD].insns
-    h = HP.Host(HP.ELF, HP.TREE, 40_000)
+    h = HP.Host(HP.ELF, HP.TREE, tick)
     st = h.run([tuple(k.split('=', 1)) for k in keys.split(',') if k], f'T_{HEAD:05X}#{start}',
                3_000_000_000)
     if not h.reached:
@@ -320,11 +320,13 @@ def main():
     ap.add_argument('--quiet', action='store_true')
     ap.add_argument('--dgroup', type=lambda x: int(x, 0),
                     help='also keep the 64 KiB at this linear address at every pass head')
+    ap.add_argument('--tick', type=int, default=40_000,
+                    help="instructions a host tick (make sched-check's route: 160000)")
     ap.add_argument('--out', type=Path, help='the map file (default tmp/work/pass-map/map.json)')
     a = ap.parse_args()
     t0 = time.monotonic()
     try:
-        m = run(a.keys, a.start, a.passes, a.depth, a.plant, a.dgroup)
+        m = run(a.keys, a.start, a.passes, a.depth, a.plant, a.dgroup, a.tick)
     except Fail as e:
         print(e)
         return 1
