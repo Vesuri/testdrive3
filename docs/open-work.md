@@ -294,13 +294,34 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       same route, 6 ticks gives 16.6 runs a second, uneven (2 to 5 fields a run: 45, 90, 40,
       4), 10 ticks 14.6 (3 or 4 fields: 101, 75, 3) and 12 ticks 12.1, nearly even (4 fields
       158, 5 fields 21) (MEASURED); a run takes about 3.4 fields of work, so a cap below that
-      only makes the runs uneven. Open: the owner's drive at 12 and 10 ticks; a wait on fields
-      instead of ticks (4 fields exactly is 11.65 ticks); the owner's drive; the faster frame
-      (towards 2 fields a run); state the traces did not reach (other routes, the crash, the
-      police, the finish, the menus' loops); steering input read each run (the target's step
-      is taken f, but the game turns a pass after it reads the key); the fixed 1/50 s step
-      with as many steps a frame as fields it took (the owner's question), against one step
-      a frame of f.
+      only makes the runs uneven. The owner's drive (2026-12-09): 10 ticks is the best so
+      far. Open: a wait on fields instead of ticks (4 fields exactly is 11.65 ticks); the
+      faster frame (towards 2 fields a run); state the traces did not reach (other routes,
+      the crash, the police, the finish, the menus' loops); steering input read each run (the
+      target's step is taken f, but the game turns a pass after it reads the key).
+   f. The fixed step (the owner's question, 2026-12-09): the world alone stepped a tenth of a
+      pass, as many steps a frame as fields the last frame took, and the frame drawn once. In
+      order: (1) the world without the drawing, (2) the generated world's calls run N times a
+      frame at f = 1/10 through the substep hooks, the keys read each step, (3) native code
+      only where a profile shows the cost. (1), measured on the host (`make world-alone`,
+      `tools/world_alone.py`; source inventory, "The world alone"): the world's calls cost
+      12,700-19,600 guest instructions a pass of the 121,000-465,000 at the main level
+      (pass maps of 150, 400, 1050, 118 near the red car, 420 a stretch load, 380 left and
+      460 right; 63,000 in a stretch load's pass, 427,000 in the message box's, which waits;
+      DERIVED from `make pass-map`'s counts), 5-8%. The drawing left out of 2 passes in 3
+      leaves every head equal with its effects synced (left, right; the plant caught); left
+      unsynced, as between frames, the player's state stays equal straight (60 passes, and
+      225 with 9 in 10 left out) and with left pressed and released (60), but where the
+      surface under the car changes (BA4F 0Fh to 10h, BC90, from the background's search
+      0E0A:367A and 397B) the world takes the last drawn value: with left held the speed
+      runs 960 ahead the next pass (2 in 3 left out) and the runs part from pass 423; with 9
+      in 10 left out the error grows each pass to the next drawn one (MEASURED). So the world
+      runs alone, and what lies under the car comes up to a frame late (INFERRED: a frame is
+      up to a third of a pass at 10 ticks). Open: the surface search taken out of the
+      background (a world call finding what 397B finds, or the lag accepted after a drive);
+      the projection's span from 6610, read by 0E0A:13F9D in the same pass, unsynced it
+      differs at every head but reached nothing measured; the message box's pass (its wait
+      on the BIOS ticks) parts the runs by time, as in `make skip-draw`.
    The gates, each with a plant: ticks unchanged (host lockstep with n frames drawn a tick
    at fixed alphas 0, 1/n, ..., RAM equal at every pass head; plant: a mixed input not put
    back); the inputs complete (on every tick of the route the frame at alpha 0 is tick

@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check frame-cap host-run amiga amiga-25 smoke amiga-price amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-25 smoke amiga-price amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -34,6 +34,7 @@ help:
 	@echo 'make two-minutes    the copy-protection bypass on the host image: driving past 2:00 as the right answer does, a cleared flag ending at 2:00; TWO MINUTES PASS'
 	@echo 'make host-run       gate 4 (lockstep): the host image against the newest host reference to question, right and drive, then the plants'
 	@echo 'make amiga          the Amiga image amiga/out/Td3.exe (production: IRQ0 from a CIA timer, AGA 256 colours, silent)'
+	@echo 'make world-alone    the world run without the drawing in 2 passes of 3, against a control with the drawing effects synced (WORLD ALONE PASS, its plant caught), then measured without them into the crash'
 	@echo 'make amiga-25       the Amiga image with the sub-stepped world (open work 2e), build/amiga-25/out/Td3.exe, to try with TD3_EXE=../build/amiga-25/out/Td3.exe amiga/run.sh'
 	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), the joystick (TD3_JOY_OK), the quit to the Shell (TD3_QUIT_OK), then the plants'
 	@echo 'make package        the pre-alpha archive build/package/TestDrive3-<VERSION>.lha: the image without symbols, release/ReadMe, extracted and compared, a planted original refused (never committed: it holds translated game code)'
@@ -419,6 +420,26 @@ skip-draw: host
 	tail -n 3 tmp/work/skip-draw-left.log tmp/work/skip-draw-right.log; \
 	grep -q 'SKIP DRAW FAIL' tmp/work/skip-draw-plant.log && echo 'skip draw plant 6610: caught' \
 		|| { echo 'skip draw plant 6610: not caught'; ok=1; }; test $$ok -eq 0
+
+# The world run without the drawing (tools/world_alone.py, open work 2e): the drawing left out of
+# 2 passes in 3, with left held (passes 381-420) and right held (425-464), every head equal to a
+# control's with the drawing's effects on the world (annotations/render-effects.csv) synced; the
+# plant (the span from 6610 unsynced) must be caught; then measured without the sync, left held
+# into the crash (381-605), the player's state against the control's.
+world-alone: host
+	@$(ENV) ulimit -t 3000; ok=0; pids=; \
+	nice -n 10 python3 tools/world_alone.py --keys '$(HOST_PLAY_KEYS)$(SEAM_KEYS_left)' --start 380 --passes 40 \
+		--sync-effects > tmp/work/world-alone-left.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/world_alone.py --keys '$(HOST_PLAY_KEYS)$(SEAM_KEYS_right)' --start 424 --passes 40 \
+		--sync-effects > tmp/work/world-alone-right.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/world_alone.py --keys '$(HOST_PLAY_KEYS)$(SEAM_KEYS_right)' --start 424 --passes 40 \
+		--sync-effects --plant 6610 > tmp/work/world-alone-plant.log 2>&1 & plant=$$!; \
+	nice -n 10 python3 tools/world_alone.py --keys '$(HOST_PLAY_KEYS),T_0794A#380=left+' --start 380 --passes 225 \
+		> tmp/work/world-alone-crash.log 2>&1 & pids="$$pids $$!"; \
+	for q in $$pids; do wait $$q || ok=1; done; wait $$plant && ok=1; \
+	tail -n 1 tmp/work/world-alone-left.log tmp/work/world-alone-right.log tmp/work/world-alone-crash.log; \
+	grep -q 'WORLD ALONE FAIL' tmp/work/world-alone-plant.log && echo 'world alone plant 6610: caught' \
+		|| { echo 'world alone plant 6610: not caught'; ok=1; }; test $$ok -eq 0
 
 # The driving pass priced on the Amiga (tools/amiga_price.py, amiga/price.gdb, open work 2): 6
 # passes of the drive on a1200-030 timed at their marks by the emulated time (fields and the

@@ -108,7 +108,7 @@ def excluded():
     return out
 
 
-def run(keys, start, passes, budget, skip: bool, eff, sync=None, vals=None):
+def run(keys, start, passes, budget, skip: bool, eff, sync=None, vals=None, every=2, on_head=None):
     h = host_play.Host(host_play.ELF, host_play.TREE, 40_000)
     S = dict(n=0, sp={}, bad=[], seen=set(), occ={})
     vals = {} if vals is None else vals
@@ -119,7 +119,7 @@ def run(keys, start, passes, budget, skip: bool, eff, sync=None, vals=None):
 
     def skipping():
         k = S['n'] - start
-        return skip and 0 < k <= passes and k % 2 == 1
+        return skip and 0 < k <= passes and k % every != 0
 
     @U.CODE_CB
     def head(uc, addr, size, user):
@@ -131,7 +131,7 @@ def run(keys, start, passes, budget, skip: bool, eff, sync=None, vals=None):
             g = DGROUP + GENERATOR[0]
             h.e.write(host_play.TOP - (g + GENERATOR[1] - 1), sync[k - 1][g:g + GENERATOR[1]][::-1])
         if 0 < k <= passes + 1:
-            heads.append(h.guest(0, host_play.GUEST_BYTES))
+            heads.append(h.guest(0, host_play.GUEST_BYTES) if on_head is None else on_head(h))
         S['occ'] = {}
         if skipping():
             S['seen'].add(S['n'])

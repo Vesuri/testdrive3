@@ -518,6 +518,21 @@ transfers and far transfers whose segment field is a relocated word:
   message box's pass, which waits on the BIOS ticks and so runs long, the pass with and
   without the drawing takes different ticks (11 and 247 in the byte at pass 466) and the
   runs part by time, which the check reports as such.
+- **The world alone** (`make world-alone`, `tools/world_alone.py`; MEASURED). As `make
+  skip-draw`, with the drawing left out of all but one pass in every N (3, or 10) and the keys
+  queued at once at the head (queued at the next IRQ0 tick, a key reaches the input poll
+  0E0A:070B of a pass without the drawing before the tick and of a drawn pass after it: B6B8
+  a pass later with left released at 396). With the effects synced every head equals the
+  control's (left 381-420, right 425-464; the plant, 6610 unsynced, parts at 426). Unsynced:
+  straight (401-460, and 401-625 with 9 in 10 left out) and with left pressed at 380 and
+  released at 396 (381-440) the player's speed, heading and
+  position equal the control's at every head, only the effects themselves differing (the
+  span from 6610 first); with left held into the crash (381-605) the surface under the car
+  changes at pass 422 (BA4F 10h alone, 0Fh in the control; BC90 000000h against 00FFFFh), the
+  speed is 960 ahead at 423 and the runs part (at 605 the speed +1858, the heading -1368); with
+  right held (381-460, 9 in 10 left out) BA4F at 403 and BA39 at 409, the error growing each
+  pass left out. The world's calls, the pass less the drawing's (annotations/render-calls.csv)
+  and the cap's wait, are 12,700-19,600 guest instructions a pass in the pass maps (DERIVED).
 
 ## Copy protection
 
