@@ -159,6 +159,7 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_spring
 	xdef	rt_hle_substep_dash
 	xdef	rt_hle_substep_keys
+	xdef	rt_hle_substep_wheel
 	xref	port_substep_hook
 	endm
 PORT_HLE_CALL_CODE	macro
@@ -249,6 +250,9 @@ rt_hle_substep_dash:
 	bra.s	substep
 rt_hle_substep_keys:
 	moveq	#13,d7
+	bra.s	substep
+rt_hle_substep_wheel:
+	moveq	#14,d7
 substep:
 	tst.b	port_substep
 	beq.s	.run

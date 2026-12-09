@@ -349,6 +349,11 @@ sched-check: host
 # (the key taken every run, so runs put back lose it) must fail. The fixed step's climb bounds
 # every step (a frame on the host can span more than a pass).
 SUBSTEP_QUIT := $(HOST_PLAY_KEYS),@28000=esc,@28700=y
+# The throttle held from the start, straight (the speed past 16 bits at about tick 20,400; with
+# the steering at speed the position parts, the open gap of open work 2f): the start check's
+# window ends at about 22,340, before the pass at about 22,800 that waits past the harness's
+# budget; its plant (the speed's span 2 bytes) must fail.
+SUBSTEP_HOLD := @15000=enter,@16500=enter,@19000=a,@19300=a,@19600=a,@20000=up+
 substep-check: host
 	@$(ENV) ulimit -t 6000; ok=0; pids=; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' \
@@ -381,7 +386,12 @@ substep-check: host
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --start-race --tick 160000 --ticks 6000 --plant keys \
 		> tmp/work/substep-check-start-plant.log 2>&1 & splant=$$!; \
 	wait $$preview || ok=1; wait $$start || ok=1; wait $$dplant && ok=1; wait $$pplant && ok=1; wait $$splant && ok=1; \
-	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant dash-plant preview preview-plant start start-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_HOLD)' --start-race --tick 160000 --ticks 7000 \
+		> tmp/work/substep-check-hold.log 2>&1 & hold=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_HOLD)' --start-race --tick 160000 --ticks 7000 --plant speed \
+		> tmp/work/substep-check-speed-plant.log 2>&1 & vplant=$$!; \
+	wait $$hold || ok=1; wait $$vplant && ok=1; \
+	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant dash-plant preview preview-plant start start-plant hold speed-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
 	echo 'the fixed step with right held (measured, open work 2f):'; grep -v '^log:' tmp/work/substep-check-fixed-right.log | tail -n 4; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-plant.log && echo 'substep check plant: caught' \
 		|| { echo 'substep check plant: not caught'; ok=1; }; \
@@ -394,7 +404,9 @@ substep-check: host
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-preview-plant.log && echo 'substep check omit plant: caught' \
 		|| { echo 'substep check omit plant: not caught'; ok=1; }; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-start-plant.log && echo 'substep check keys plant: caught' \
-		|| { echo 'substep check keys plant: not caught'; ok=1; }; test $$ok -eq 0
+		|| { echo 'substep check keys plant: not caught'; ok=1; }; \
+	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-speed-plant.log && grep -q "^  the speed's top" tmp/work/substep-check-speed-plant.log \
+		&& echo 'substep check speed plant: caught' || { echo 'substep check speed plant: not caught'; ok=1; }; test $$ok -eq 0
 
 # The world in fifths of a pass (tools/substep_probe.py, open work 2e), a measurement and not a
 # gate: from pass 400 of host-play's route, straight and with right held (from 380), 300 passes

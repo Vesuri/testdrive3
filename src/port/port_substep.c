@@ -58,6 +58,7 @@ static int32_t debt;            /* tenths of a tick of game time not yet stepped
 static uint16_t last_now, frame_t0;
 static uint8_t steps;           /* steps since the last whole pass */
 static uint8_t dashed, dash_owed; /* the dashboard ran in this run; owed by a long run */
+static int8_t dash_run = -1;    /* this run draws the dashboard and the wheel (dash_now) */
 static int32_t rem_pos[3], rem_target, rem_heading, rem_pitch, rem_filter, rem_fall, rem_spring;
 static int16_t rem_obj[160][3];
 
@@ -119,6 +120,7 @@ static void put_back_once(void)
 static void head_fixed(void);
 static void head(void)
 {
+    dash_run = -1;
     if (port_substep == 2) {
         head_fixed();
         return;
@@ -197,7 +199,11 @@ static void head_fixed(void)
  * original draws them once a pass. The key's poll (0000:0F58, the key the keyboard's handler
  * left in DS:9111) and its dispatch (0E0A:0092: the shift, B68A-B68B, the race's start B6BB)
  * likewise: a key taken in a run whose changes are put back was lost (the race never started),
- * so it waits for the run that keeps them, as the original takes a key once a pass. */
+ * so it waits for the run that keeps them, as the original takes a key once a pass. The
+ * steering wheel's drawing (078C:12F8, after each of the pass's three input calls: the wheel's
+ * image and its mark drawn straight to the screen at the wheel's position DS:E2EA against the
+ * position they keep, E567) runs with the dashboard: E2EA is put back at the other steps, so
+ * the mark went there and back every step. */
 static int whole_pass(void)
 {
     if (port_substep == 2)
@@ -206,12 +212,16 @@ static int whole_pass(void)
     return t >= PS_TICKS || acc + t >= PS_TICKS;
 }
 
+/* Whether this run makes the dashboard's and the wheel's drawing, decided at the first of
+ * them in the run (B6C2 is written after the head) and kept for the rest. */
 static int dash_now(void)
 {
-    int w = whole_pass() || (port_substep == 2 && dash_owed);
-    if (w)
-        dash_owed = 0, dashed = 1;
-    return w;
+    if (dash_run < 0) {
+        dash_run = whole_pass() || (port_substep == 2 && dash_owed);
+        if (dash_run)
+            dash_owed = 0, dashed = 1;
+    }
+    return dash_run;
 }
 
 /* d7 at the hook: which (port_entry.i). Nonzero skips the guest instruction(s). */
@@ -272,6 +282,8 @@ int port_substep_hook(uint32_t id)
         return !dash_now();
     case 13:                    /* 078C:0452-045E, the key's poll and dispatch: once a pass */
         return !whole_pass();
+    case 14:                    /* 078C:04BA-04BB, the wheel's drawing: with the dashboard */
+        return !dash_now();
     }
     return 0;
 }

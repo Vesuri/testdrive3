@@ -39,7 +39,13 @@ as the loop is left: it must fail.
 
 --start-race runs from the drive's first heads, the car standing, through the start and the
 shifts (start_race()), the fixed step against the original; --plant keys takes the key every run.
-
+The gear is DS:B68B (0E0A:0110 steps it). The check also takes the speed (DS:124A, a dword): its
+top within three passes of the original's largest gain a pass; --plant speed gives the speed's
+once-a-pass span its old 2 bytes, so its high word gains the low word's carry every step: it
+must fail (2026-12-09, the owner's third drive: the speed 50 to 100 MPH in a frame). The steering
+wheel's mark as the screen has it (078C:12F8 keeps its position in DS:E567) is reported, its
+travel against the original's: not a check, as drawing the wheel every step (the hook untaken)
+travels as the original's with the keys (MEASURED), so nothing here would catch it.
 --plant clock takes the race clock out of the once-a-pass table in the image
 (src/port/port_substep.c's ps_once, the span at B6BC: its length zeroed), so it is counted every
 run: the check must fail.
@@ -149,7 +155,7 @@ def climb(keys, a):
 def start_race(keys, a):
     """From the drive's first heads (the car standing, the race not started) over --ticks of
     game time, the keys after the start pressed by the host's ticks: the original and the
-    fixed step, the race clock within 1 s, the gear DS:1292 equal and the position within three
+    fixed step, the race clock within 1 s, the gear DS:B68B equal and the position within three
     passes of travel. --tick 160000 gives runs as short as a1200-030's (9-12 ticks); at the
     default the host's runs are a pass long and every run is kept. --plant keys takes the key's
     poll every run (port_substep_scaled bit 13), so a key is taken by runs put back and lost:
@@ -163,22 +169,39 @@ def start_race(keys, a):
         h.e.write(h.syms['port_substep'], bytes([mode]))
         if mode and a.plant == 'keys':
             h.e.write(h.syms['port_substep_scaled'], struct.pack('>H', 0xFFFF & ~(1 << 13)))
+        if mode and a.plant == 'speed':
+            once_span(h, 0x124A, 2)
         todo, a0, moved, last = list(later), m.get(0xA0, 2), 0, m.get(0x125A, 4)
+        mark, travel, top, gain, pass0, speed0 = m.get(0xE567, 1), 0, 0, 0, m.get(0xBCED, 1), m.get(0x124A, 4)
+        mark0, mgain, stalled = mark, 0, None
         while (m.get(0xA0, 2) - a0) & 0xFFFF < a.ticks:
             while todo and todo[0][0] <= m.ticks:
                 h.press(todo.pop(0)[1])
-            m.run_pass()
+            try:
+                m.run_pass()
+            except SystemExit as e:             # a pass over the harness's budget: a stall
+                stalled = f'{e} at tick {m.ticks}'
+                break
             x = m.get(0x125A, 4)
             moved, last = moved + abs(x - last), x
-        out[name] = dict(clock=clock(m), gear=m.get(0x1292, 2), x=last, z=m.get(0x125E, 4),
-                         passes=m.get(0xBCED, 1), moved=moved)
+            # the wheel's mark as the screen has it (078C:12F8 keeps its position in E567)
+            k = m.get(0xE567, 1)
+            travel, mark = travel + abs(k - mark), k
+            v = S.signed(m.get(0x124A, 4), 1 << 32)
+            top = max(top, abs(v))
+            if m.get(0xBCED, 1) != pass0:       # the largest changes of the speed and the mark a pass
+                gain, pass0, speed0 = max(gain, abs(v - speed0)), m.get(0xBCED, 1), v
+                mgain, mark0 = max(mgain, abs(k - mark0)), k
+        out[name] = dict(clock=clock(m), gear=m.get(0xB68B, 1), x=last, z=m.get(0x125E, 4),
+                         passes=m.get(0xBCED, 1), moved=moved, travel=travel, top=top, gain=gain, mgain=mgain,
+                         stalled=stalled)
     o, f = out['original'], out['fixed']
     tag = ' (fixed step) (start)' + (f' (plant {a.plant})' if a.plant else '')
     per_pass = o['moved'] / max(a.ticks / 29, 1)
     dist = abs(f['x'] - o['x']) + abs(f['z'] - o['z'])
     print(f"from the drive's start over {a.ticks} ticks: the original clock {o['clock']:.1f} s, gear {o['gear']}; "
           f"the fixed step clock {f['clock']:.1f} s, gear {f['gear']}, position {dist} off (a pass {per_pass:.0f})")
-    bad = []
+    bad = [f"the {n} run stalled: {r['stalled']}" for n, r in (('original', o), ('fixed', f)) if r['stalled']]
     if o['clock'] < 1:
         bad.append("the original's race never started: no start in the window")
     if abs(f['clock'] - o['clock']) > 1:
@@ -187,11 +210,26 @@ def start_race(keys, a):
         bad.append(f"the gear {f['gear']} against the original's {o['gear']}")
     if dist > 3 * per_pass:
         bad.append(f'the position {dist} off, more than three passes of travel ({3 * per_pass:.0f})')
+    print(f"the wheel's mark on the screen: travelled {f['travel']} against the original's {o['travel']}; "
+          f"(at most {o['mgain']} a pass); the speed's top {f['top']} against the original's {o['top']} (at most {o['gain']} a pass)")
+    if abs(f['top'] - o['top']) > 3 * o['gain']:
+        bad.append(f"the speed's top {f['top']} against the original's {o['top']}, more than three passes of its gain ({3 * o['gain']})")
     if bad:
         print('SUBSTEP CHECK FAIL' + tag + ':\n  ' + '\n  '.join(bad))
         return 1
     print('SUBSTEP CHECK PASS' + tag)
     return 0
+
+
+def once_span(h, off, n):
+    """A plant: the image's once-a-pass span at DGROUP:off given n bytes."""
+    t = h.syms['ps_once']
+    for k in range(512):
+        lin, _ = struct.unpack('>IH', h.mem(t + 6 * k, 6))   # 6 bytes an entry: the 68k aligns to 2
+        if lin == DGROUP + off:
+            h.e.write(t + 6 * k + 4, struct.pack('>H', n))
+            return
+    raise SystemExit(f'substep check: no once-a-pass span at {off:04X} to plant')
 
 
 SITES = ('T_11472', 'T_11475', 'T_1147F', 'T_11482', 'T_11485', 'T_07B09', 'T_07B45')
@@ -244,7 +282,7 @@ def main() -> int:
     ap.add_argument('--keys', required=True)
     ap.add_argument('--start', type=int, default=400)
     ap.add_argument('--ticks', type=int, default=2900)
-    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys'])
+    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview, host instructions')

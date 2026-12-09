@@ -376,9 +376,39 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       846, caught; over 12,000 ticks the passes equal and the position within 2 of 1,466 (its
       high word) (MEASURED). The fixed step's climb is now bounded a step (at most 1 against the
       original's 7 a pass; the plant 18), as a host frame spans 22-35 ticks, more than a pass
-      (one of 30 ticks changed the pitch 8, reported). Open: the owner's drive again (the
-      lurch at the shift, the opponent and the shaking are not reproduced on the host, only
-      their causes' kind); the 3D drawing's own counters a drawn frame (BC82-BC83, a blink, and
+      (one of 30 ticks changed the pitch 8, reported). The owner's third drive (2026-12-09, a
+      recording): the speed 50 to 100 MPH and the engine to its top in a frame, and the
+      steering wheel's mark jumping while steering. The speed DS:124A is a dword (096F:103E-10A6
+      adc/sbb its high word, 078C:0471 tests both) but its once-a-pass span was 2 bytes, as
+      the traces saw only bytes that changed: past 16 bits every step added the low word's
+      carry. With the throttle held from the start on the host, the original's speed crosses
+      16 bits smoothly (62,594, 67,636, 74,706 a pass), the old fixed step's goes 65,230,
+      136,416, 190,630, 319,742 in three passes, the gear 5 to 7 (MEASURED). Every span is now
+      widened to the code's access widths (the generated IR's direct accesses: the speed 4,
+      the engine words DS:1298 and 129A, 1244, A1A9, A431-A434, the history B96F-B97E), and the
+      steering input's carried state DS:B6B8-B6BA (the steering's step, 1 to 3 while held; the
+      last call's keys) added. `make substep-check` adds the throttle held from the start
+      (SUBSTEP_HOLD, --start-race over 7,000 ticks): the speed's top equal to the original's
+      (284,010), the clock 21.8 s against 21.6, the position 1,731 off (a pass 1,688), the gear
+      as the original's; its plant (the speed's span 2 bytes) 319,780, the run stalled at tick
+      22,620 (a stall in the window now fails the check), caught; steered both ways at speed
+      the top 197,196 against 187,416 (at most 8,488 a pass) (MEASURED). The start check's gear is now the gear,
+      DS:B68B (it read DS:1292, a speed magnitude from 096F:02C1-02FF). The wheel's drawing
+      (078C:12F8, the image and the mark straight to the screen at DS:E2EA, after each of the
+      pass's three input calls) now comes with the dashboard, once a pass (substep_wheel), as
+      E2EA is put back at the other steps. Not reproduced on the host: with the keys the mark
+      moves along the rim without a reversal in the original and in the old fixed step alike
+      (504 frames), and drawing it every step travels as the original's (96), so no check
+      covers it; the recording's mark hops between the centre and one place left, as the
+      joystick's path sets E2EA from the axis outright (0E0A:09CB) (INFERRED: the joystick, its
+      timed gameport read now made every step, and the host has no gameport). With the steering
+      at speed the position parts from the original's (13,872 off, a pass 886: the known gap
+      with the steering, below). `make substep-check` fails on the sub-stepped run with right
+      held (port_substep 1, make amiga-25's): passes +83 against the original's +92, the clock
+      16.6 s against 19.2, at 8bc404d as now and with this change's spans, hooks and B6B8 all
+      undone in the image (MEASURED); the cause not yet found (not B6C2, not in the table). Open: the owner's drive again (the
+      opponent and the shaking are not reproduced on the host, only their causes' kind; the
+      wheel's mark with the joystick); the 3D drawing's own counters a drawn frame (BC82-BC83, a blink, and
       BC85, 0E0A:4C7D-4C99) run at the frame rate, not the pass rate; the generator DS:00D2
       (the cap's wait advances it by the time, as in the original) left out of the table; the
       surface search in the world step; state carried only on routes not traced (a jump, the
