@@ -57,6 +57,12 @@ OBJECTS = obj/start.o obj/main.o obj/Td3.o obj/Input.o obj/Audio.o obj/GCCRuntim
 	obj/amiga_platform.o obj/file_buffer.o obj/fm_paula.o obj/amiga_run.o obj/c2p1x1_8_c5_bm.o obj/rt_entry.o \
 	$(patsubst $(RUNTIME)/%.c,obj/rt_%.o,$(RUNTIME_C)) obj/port_frames.o obj/port_substep.o obj/program.o
 
+# The world's pacing (docs/design.md, "Frame rate"): the fixed step, a tenth of a pass a run with
+# the frame's least ticks 10, by default (owner, 2026-12-09); make amiga-pass, amiga-25 and
+# amiga-fixed set their own.
+PACE_CFLAGS ?= -DTD3_SUBSTEP_FIXED -DTD3_SUBSTEP_TICKS=10
+CCFLAGS += $(PACE_CFLAGS)
+
 # A plant (tests/amiga_smoke.py): extra C defines for a planted image, built in its own
 # directory (build/amiga-plant-*).
 CCFLAGS += $(PLANT_CFLAGS)
@@ -140,7 +146,7 @@ obj/rt_%.o: $(RUNTIME)/%.c | obj
 obj/port_frames.o: $(PORT)/port_frames.c $(GEN)/port_frames.h | obj
 	$(CC) $(CCFLAGS) $(RTFLAGS) -I"$(GEN)" -c -o $@ "$<"
 
-# The sub-stepped world (open work 2e): on with TD3_SUBSTEP (make amiga-25's PLANT_CFLAGS).
+# The world's pacing: PACE_CFLAGS (the fixed step by default, TD3_SUBSTEP for make amiga-25).
 obj/port_substep.o: $(PORT)/port_substep.c $(GEN)/port_substep.h | obj
 	$(CC) $(CCFLAGS) $(RTFLAGS) -I"$(GEN)" -c -o $@ "$<"
 

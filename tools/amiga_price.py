@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Price the driving pass on the Amiga (open work 2): make amiga-price.
 
-amiga/out/Td3.elf on the shared a1200-030 preset through amiga/price.gdb: into the drive, the
+build/amiga-pass/out/Td3.elf (the original's pacing, a whole pass a frame: make amiga-pass; the
+default image's fixed step leaves the drawing out of most runs) on the shared a1200-030 preset through amiga/price.gdb: into the drive, the
 car moving, 20 passes, then 6 passes with the emulated time at every mark (the fields since
 the takeover and the beam's line, a field being 313 PAL lines; breakpoints stop the
 emulation, not its time). For each whole pass it prints the fields from the head 078C:008A to
@@ -38,9 +39,9 @@ PARTS = [('head to 07AFA', 'T_0794A', 'T_07AFA'), ('0E0A:75EB (07AFA)', 'T_07AFA
 
 
 def launch() -> str:
-    env = dict(os.environ, TD3_ELF=str(ROOT / 'amiga/out/Td3.elf'), WINDOW='none')
+    env = dict(os.environ, TD3_ELF=str(ROOT / 'build/amiga-pass/out/Td3.elf'), WINDOW='none')
     r = subprocess.run(['/bin/bash', '-c', '. amiga/env.sh && python3 tools/gate_launch.py '
-                        f'amiga/debug.sh "{FIXTURE}" out/Td3.exe'],
+                        f'amiga/debug.sh "{FIXTURE}" ../build/amiga-pass/out/Td3.exe'],
                        cwd=ROOT, env=env, text=True, capture_output=True)
     out = r.stdout + r.stderr
     LOG.write_text(out)

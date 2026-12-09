@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-25 amiga-fixed smoke amiga-price amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -33,10 +33,11 @@ help:
 	@echo 'make frame-cap      the frame cap on the host image: every driving pass 29 ticks or more, an uncapped control shorter; FRAME CAP PASS'
 	@echo 'make two-minutes    the copy-protection bypass on the host image: driving past 2:00 as the right answer does, a cleared flag ending at 2:00; TWO MINUTES PASS'
 	@echo 'make host-run       gate 4 (lockstep): the host image against the newest host reference to question, right and drive, then the plants'
-	@echo 'make amiga          the Amiga image amiga/out/Td3.exe (production: IRQ0 from a CIA timer, AGA 256 colours, silent)'
+	@echo 'make amiga          the Amiga image amiga/out/Td3.exe (production: IRQ0 from a CIA timer, AGA 256 colours, silent, the fixed step: the world a tenth of a pass a run)'
 	@echo 'make world-alone    the world run without the drawing in 2 passes of 3, against a control with the drawing effects synced (WORLD ALONE PASS, its plant caught), then measured without them into the crash'
 	@echo 'make amiga-25       the Amiga image with the sub-stepped world (open work 2e), build/amiga-25/out/Td3.exe, to try with TD3_EXE=../build/amiga-25/out/Td3.exe amiga/run.sh'
-	@echo 'make amiga-fixed    the Amiga image with the fixed step (open work 2f), build/amiga-fixed/out/Td3.exe (FIXED_TICKS=<n> the least ticks a frame, 10)'
+	@echo 'make amiga-fixed    the Amiga image with the fixed step at another FIXED_TICKS=<n> (the least ticks a frame; 10, the default image'"'"'s), build/amiga-fixed-<n>/out/Td3.exe'
+	@echo 'make amiga-pass     the Amiga image with the original'"'"'s pacing, a whole pass a frame, build/amiga-pass/out/Td3.exe'
 	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), the joystick (TD3_JOY_OK), the quit to the Shell (TD3_QUIT_OK), then the plants'
 	@echo 'make package        the pre-alpha archive build/package/TestDrive3-<VERSION>.lha: the image without symbols, release/ReadMe, extracted and compared, a planted original refused (never committed: it holds translated game code)'
 	@echo 'make amiga-play     play the Amiga image in an FS-UAE window (a1200-030; AMIGA_CPU=68040 or 68060 for another preset)'
@@ -243,10 +244,18 @@ host-run: host
 	nice -n 10 python3 tests/host_run.py --milestone drive --sabotage --plants irq-dead-read,irq-load,irq-align --jobs "$$AMIGA_JOBS"
 
 # The Amiga image (P5, docs/phases.md): the generated program (production: no TD3_SYNC), the
-# runtime and src/platform/amiga/, built by amiga/Makefile (after Ultima Underworld's).
+# runtime and src/platform/amiga/, built by amiga/Makefile (after Ultima Underworld's), with the
+# fixed step (amiga/Makefile's PACE_CFLAGS; owner, 2026-12-09).
 amiga: build/gen/port_frames.h build/gen/port_substep.h
 	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
 	@$(ENV) nice -n 10 $(MAKE) -s -C amiga -j"$$AMIGA_JOBS"
+
+# The original's pacing, a whole pass a frame (port_substep 0), for the pass's price and to
+# compare: build/amiga-pass/out/Td3.exe.
+amiga-pass: build/gen/port_frames.h build/gen/port_substep.h
+	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
+	@mkdir -p build/amiga-pass; test -e build/amiga-pass/Makefile || ln -s ../../amiga/Makefile build/amiga-pass/Makefile
+	@$(ENV) nice -n 10 $(MAKE) -s -C build/amiga-pass -j"$$AMIGA_JOBS" REPO=../.. PACE_CFLAGS=
 
 # The sub-stepped world to try (open work 2e): the Amiga image built with TD3_SUBSTEP in its own
 # directory, build/amiga-25/out/Td3.exe; play it with TD3_EXE=../build/amiga-25/out/Td3.exe
@@ -257,7 +266,7 @@ SUBSTEP_DIR = build/amiga-25$(if $(filter 6,$(SUBSTEP_TICKS)),,-$(SUBSTEP_TICKS)
 amiga-25: build/gen/port_frames.h build/gen/port_substep.h
 	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
 	@mkdir -p "$(SUBSTEP_DIR)"; test -e "$(SUBSTEP_DIR)/Makefile" || ln -s ../../amiga/Makefile "$(SUBSTEP_DIR)/Makefile"
-	@$(ENV) nice -n 10 $(MAKE) -s -C "$(SUBSTEP_DIR)" -j"$$AMIGA_JOBS" REPO=../.. PLANT_CFLAGS="-DTD3_SUBSTEP -DTD3_SUBSTEP_TICKS=$(SUBSTEP_TICKS)"
+	@$(ENV) nice -n 10 $(MAKE) -s -C "$(SUBSTEP_DIR)" -j"$$AMIGA_JOBS" REPO=../.. PACE_CFLAGS="-DTD3_SUBSTEP -DTD3_SUBSTEP_TICKS=$(SUBSTEP_TICKS)"
 
 # The fixed step to try (open work 2f): the world a tenth of a pass a run, as many runs a frame
 # as the game time owes, the drawing left out of all but the last; FIXED_TICKS the frame's
@@ -267,7 +276,7 @@ FIXED_DIR = build/amiga-fixed$(if $(filter 10,$(FIXED_TICKS)),,-$(FIXED_TICKS))
 amiga-fixed: build/gen/port_frames.h build/gen/port_substep.h
 	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
 	@mkdir -p "$(FIXED_DIR)"; test -e "$(FIXED_DIR)/Makefile" || ln -s ../../amiga/Makefile "$(FIXED_DIR)/Makefile"
-	@$(ENV) nice -n 10 $(MAKE) -s -C "$(FIXED_DIR)" -j"$$AMIGA_JOBS" REPO=../.. PLANT_CFLAGS="-DTD3_SUBSTEP_FIXED -DTD3_SUBSTEP_TICKS=$(FIXED_TICKS)"
+	@$(ENV) nice -n 10 $(MAKE) -s -C "$(FIXED_DIR)" -j"$$AMIGA_JOBS" REPO=../.. PACE_CFLAGS="-DTD3_SUBSTEP_FIXED -DTD3_SUBSTEP_TICKS=$(FIXED_TICKS)"
 
 # Gate 5's smoke (tests/amiga_smoke.py, amiga/smoke.gdb): headless on the shared a1200-030
 # preset through the introduction and the select screen into the drive, the driving loop's
@@ -514,7 +523,7 @@ world-alone: host
 # The driving pass priced on the Amiga (tools/amiga_price.py, amiga/price.gdb, open work 2): 6
 # passes of the drive on a1200-030 timed at their marks by the emulated time (fields and the
 # beam), the pass's parts and the conversion in fields; the plant (two marks swapped) must be caught.
-amiga-price: amiga
+amiga-price: amiga-pass
 	@$(ENV) ulimit -t 1800; nice -n 10 python3 tools/amiga_price.py --plant
 
 # The pre-alpha archive for owners of the DOS game (tools/package_release.py, release/ReadMe):

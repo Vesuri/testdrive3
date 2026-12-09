@@ -70,3 +70,5 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `src/platform/host/host.s` | Ultima Underworld `src/platform/host/host.s` at be7b027 | the `plat_crtc_start` stub |
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the real video in the display check (a one-field profile's screenshot from `amiga/display.gdb`, every pixel in its DAC colour at the origin measured on a1200-030) and its plant (`bplcon4`) |
 | `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the real video's plant (`TD3_PLANT_BPLCON4`) |
+| `amiga/Makefile` | Ultima Underworld `amiga/Makefile` at be7b027 | `PACE_CFLAGS`, the world's pacing, the fixed step by default |
+| `tools/package_preinstalled.py` | Ultima Underworld `tools/package_preinstalled.py` at 6df60a9 | the configured TD3 tree checked against its pins, the Amiga program and ReadMe beside it, the DOS README left out (one name with the ReadMe on AmigaDOS); an earlier archive moved to `.replaced/` |

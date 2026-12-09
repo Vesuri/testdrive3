@@ -122,7 +122,11 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    priced on `a1200-030` (`make amiga-price`; source inventory, "The driving pass on the
    Amiga"): about 2 fields of work in the pass's 9.94, so whole passes uncapped would run
    about 25 a second and drawn frames alone faster; the other presets and the heaviest
-   stretch are left until they decide something (owner, 2026-12-07: no matrix now). The
+   stretch are left until they decide something (owner, 2026-12-07: no matrix now). `make
+   amiga-price` now prices the original's pacing (`make amiga-pass`, the default image is the
+   fixed step) and fails there (the same code as 251586f's default image, port_substep 0): a pass with no rows converted
+   (rows 106, 6, 0, 5, 5, 11 and 102, 11, 0, 0, 12, 3 over two runs, MEASURED), the passes'
+   fields as before (9.93–9.95); when it began is not found (last passed at ecb8634). The
    drawing's calls, inputs and side effects are measured over passes 150–157, 118–129 (the
    red car close ahead), 420–431 (a stretch load), 400–407 and 1050–1057 and with the
    steering held (`make render-seam`; source inventory, "The drawing's seam"): 14,082 input
@@ -322,8 +326,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       the projection's span from 6610, read by 0E0A:13F9D in the same pass, unsynced it
       differs at every head but reached nothing measured; the message box's pass (its wait
       on the BIOS ticks) parts the runs by time, as in `make skip-draw`.
-      (2), the fixed step (`src/port/port_substep.c`, port_substep 2; `make amiga-fixed`,
-      `build/amiga-fixed/out/Td3.exe`, FIXED_TICKS the frame's least ticks, 10): each run of
+      (2), the fixed step (`src/port/port_substep.c`, port_substep 2; the default image since the
+      owner's decision of 2026-12-09, `make amiga`, `amiga/out/Td3.exe`; `make amiga-fixed
+      FIXED_TICKS=<n>` another frame's least ticks, 10 by default): each run of
       the loop a tenth of a pass (the substep hooks at f = 1/10, the once-a-pass changes kept
       every tenth step, or after a run of 29 ticks or more, whose time is not owed: kept
       every step, the message box's trigger came back and every run waited 248 ticks), the
