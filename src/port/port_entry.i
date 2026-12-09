@@ -46,6 +46,7 @@ PORT_HLE_XDEF	macro
 PORT_HLE_XREF	macro
 	xref	port_frames_draw
 	xref	port_substep
+	xref	port_substep_ticks
 	endm
 PORT_HLE_CODE	macro
 ; The code-wheel question's far call skipped, with its right-answer return: AX = 0.
@@ -64,7 +65,8 @@ rt_hle_keep_right:
 ; (its random step at 0000:0F30 included); at or above it the compare runs unchanged.
 ; Always EQ: the guest compare runs.
 PORT_FRAME_CAP_TICKS	equ	29		; 145.65 Hz / 29 = 5.02 passes a second (owner, 2026-12-04)
-PORT_SUBSTEP_TICKS	equ	6		; with port_substep (open work 2e): runs of 6 ticks, 24.3 a second
+; With port_substep (open work 2e) the cap is port_substep_ticks (port_substep.c, 6 unless
+; built with TD3_SUBSTEP_TICKS: 6 ticks 24.3 runs a second, 12 ticks 12.1).
 ; With port_frames (open work 2c) each visit below the cap first draws a frame between the
 ; last two ticks at alpha AX / 29 (port_frames.c; a no-op without both ticks recorded), and
 ; the visit at or above it draws the pass's last at alpha 1 if none was drawn, then marks the
@@ -75,7 +77,8 @@ rt_hle_frame_cap:
 	moveq	#PORT_FRAME_CAP_TICKS,d7
 	tst.b	port_substep
 	beq.s	.cap
-	moveq	#PORT_SUBSTEP_TICKS,d7
+	moveq	#0,d7
+	move.b	port_substep_ticks,d7
 .cap:	cmp.w	d7,d0
 	bhs.s	.done
 	tst.b	port_frames

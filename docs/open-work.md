@@ -289,7 +289,13 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       635 off, under three passes of travel) and heading (325 off with right held, about a
       pass of turn) (MEASURED); the plant (the clock out of the table: +26.8 s) is caught. On
       `a1200-030` the image drives through the smoke's route, 30 runs in 111 fields, 13.5
-      frames a second (MEASURED, the early drive). Open: the owner's drive; the faster frame
+      frames a second (MEASURED, the early drive). The cap's wait is `make amiga-25
+      SUBSTEP_TICKS=<n>` (6 by default; others in `build/amiga-25-<n>`): over 180 runs of the
+      same route, 6 ticks gives 16.6 runs a second, uneven (2 to 5 fields a run: 45, 90, 40,
+      4), 10 ticks 14.6 (3 or 4 fields: 101, 75, 3) and 12 ticks 12.1, nearly even (4 fields
+      158, 5 fields 21) (MEASURED); a run takes about 3.4 fields of work, so a cap below that
+      only makes the runs uneven. Open: the owner's drive at 12 and 10 ticks; a wait on fields
+      instead of ticks (4 fields exactly is 11.65 ticks); the owner's drive; the faster frame
       (towards 2 fields a run); state the traces did not reach (other routes, the crash, the
       police, the finish, the menus' loops); steering input read each run (the target's step
       is taken f, but the game turns a pass after it reads the key); the fixed 1/50 s step

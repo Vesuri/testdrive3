@@ -26,6 +26,12 @@ uint8_t port_substep = 1;
 #else
 uint8_t port_substep = 0;
 #endif
+/* The frame cap's wait in ticks with port_substep (port_entry.i rt_hle_frame_cap): a run
+ * shorter than this waits for it, so runs come at most 145.65 / ticks a second. */
+#ifndef TD3_SUBSTEP_TICKS
+#define TD3_SUBSTEP_TICKS 6
+#endif
+uint8_t port_substep_ticks = TD3_SUBSTEP_TICKS;
 extern uint8_t port_frames;
 
 static uint8_t once_saved[PS_ONCE_BYTES];

@@ -248,11 +248,14 @@ amiga: build/gen/port_frames.h build/gen/port_substep.h
 
 # The sub-stepped world to try (open work 2e): the Amiga image built with TD3_SUBSTEP in its own
 # directory, build/amiga-25/out/Td3.exe; play it with TD3_EXE=../build/amiga-25/out/Td3.exe
-# amiga/run.sh.
+# amiga/run.sh. SUBSTEP_TICKS sets the frame cap's wait (6 ticks, 24.3 runs a second at most;
+# 12 is 12.1, 10 is 14.6); another value builds into build/amiga-25-<ticks>.
+SUBSTEP_TICKS ?= 6
+SUBSTEP_DIR = build/amiga-25$(if $(filter 6,$(SUBSTEP_TICKS)),,-$(SUBSTEP_TICKS))
 amiga-25: build/gen/port_frames.h build/gen/port_substep.h
 	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
-	@mkdir -p build/amiga-25; test -e build/amiga-25/Makefile || ln -s ../../amiga/Makefile build/amiga-25/Makefile
-	@$(ENV) nice -n 10 $(MAKE) -s -C build/amiga-25 -j"$$AMIGA_JOBS" REPO=../.. PLANT_CFLAGS=-DTD3_SUBSTEP
+	@mkdir -p "$(SUBSTEP_DIR)"; test -e "$(SUBSTEP_DIR)/Makefile" || ln -s ../../amiga/Makefile "$(SUBSTEP_DIR)/Makefile"
+	@$(ENV) nice -n 10 $(MAKE) -s -C "$(SUBSTEP_DIR)" -j"$$AMIGA_JOBS" REPO=../.. PLANT_CFLAGS="-DTD3_SUBSTEP -DTD3_SUBSTEP_TICKS=$(SUBSTEP_TICKS)"
 
 # Gate 5's smoke (tests/amiga_smoke.py, amiga/smoke.gdb): headless on the shared a1200-030
 # preset through the introduction and the select screen into the drive, the driving loop's
