@@ -48,6 +48,7 @@ PORT_HLE_XREF	macro
 	xref	port_substep
 	xref	port_substep_cap
 	xref	port_substep_skip
+	xref	port_substep_omit
 	endm
 PORT_HLE_CODE	macro
 ; The code-wheel question's far call skipped, with its right-answer return: AX = 0.
@@ -156,6 +157,8 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_pitch_filter
 	xdef	rt_hle_substep_fall
 	xdef	rt_hle_substep_spring
+	xdef	rt_hle_substep_dash
+	xdef	rt_hle_substep_keys
 	xref	port_substep_hook
 	endm
 PORT_HLE_CALL_CODE	macro
@@ -191,7 +194,14 @@ frame_site:
 	movem.l	(a7)+,d0-d6/a0-a5
 	tst.l	d7
 	rts
-.sub:	tst.b	port_substep_skip	; the fixed step's world alone: NE skips the call
+.sub:	cmp.b	#6,d7			; the fixed step's world alone: NE skips the call
+	beq.s	.copy
+	tst.b	port_substep_omit
+	rts
+.copy:	tst.b	port_substep_omit	; the run's last drawing: the sites' flag cleared after it,
+	sne	d7			; so a drawing reached outside the loop (the menu's car
+	clr.b	port_substep_omit	; preview after the race is left) is never left out
+	tst.b	d7
 	rts
 
 ; The sub-stepped world's hooks (annotations/hle.csv substep_*, src/port/port_substep.c): the
@@ -233,6 +243,12 @@ rt_hle_substep_fall:
 	bra.s	substep
 rt_hle_substep_spring:
 	moveq	#11,d7
+	bra.s	substep
+rt_hle_substep_dash:
+	moveq	#12,d7
+	bra.s	substep
+rt_hle_substep_keys:
+	moveq	#13,d7
 substep:
 	tst.b	port_substep
 	beq.s	.run

@@ -20,10 +20,25 @@ pass, the drawing left out while steps are owed), the same checks, and reports t
 
 --climb checks the pitch instead, over the climb from pass 1008 of the straight route (the
 pitch DS:9445 0 to 9 at pass 1014, 15 at 1046, MEASURED): the original's largest change of the
-pitch in a pass bounds its change between any two drawn runs (a frame) of the sub-stepped or
-fixed world. --plant pitch leaves the pitch's and the vertical speed's hooks untaken
+pitch in a pass bounds its change between any two drawn runs (a frame) of the sub-stepped world,
+and between any two steps (a tenth of a pass) of the fixed one, whose frames on the host can span
+more than a pass (reported). --plant pitch leaves the pitch's and the vertical speed's hooks untaken
 (port_substep_scaled), so each run adds a whole pass's change: it must fail (2026-12-09, the
 owner's drive: the pitch flipping every frame).
+
+Every run also checks the trip (the odometer, 078C:193A, in the dashboard's calls, which the
+original makes once a pass): its distance within three passes of the original's. --plant dash
+leaves the dashboard hook untaken (port_substep_scaled bit 12), so the dashboard runs every run
+and the trip gains a whole pass's distance each time: it must fail (2026-12-09, the owner's
+drive: the odometer about ten times too fast).
+
+--preview leaves the race (the keys given end with Esc and Y) and checks the main select
+screen's car preview: the 3D drawing's frame sites it reaches outside the driving loop are never
+left out (port_substep_omit, cleared by the run's frame copy); --plant omit leaves it set
+as the loop is left: it must fail.
+
+--start-race runs from the drive's first heads, the car standing, through the start and the
+shifts (start_race()), the fixed step against the original; --plant keys takes the key every run.
 
 --plant clock takes the race clock out of the once-a-pass table in the image
 (src/port/port_substep.c's ps_once, the span at B6BC: its length zeroed), so it is counted every
@@ -47,6 +62,12 @@ def clock(m):
     return m.get(0xB6C0, 1) * 60 + m.get(0xB6BF, 1) + m.get(0xB6BC, 1) / 5
 
 
+def trip(m):
+    """The trip in tenths (078C:193A: DS:1182 gains |DS:124A| a call, a tenth DS:CE58 for each
+    DS:946F of it, 60 tenths a unit DS:E50E), its fraction from the remainder."""
+    return m.get(0xE50E, 1) * 60 + m.get(0xCE58, 1) + m.get(0x1182, 4) / max(m.get(0x946F, 4), 1)
+
+
 def run(keys, start, ticks, on, plant, mode=1, alone=True, tick=40_000):
     m = S.Machine(keys, start, tick)
     h = m.h
@@ -54,6 +75,9 @@ def run(keys, start, ticks, on, plant, mode=1, alone=True, tick=40_000):
         h.e.write(h.syms['port_substep'], bytes([mode]))
         if not alone:
             h.e.write(h.syms['port_substep_alone'], b'\0')
+        if plant == 'dash':
+            h.e.write(h.syms['port_substep_scaled'], struct.pack('>H', 0xFFFF & ~(1 << 12)))
+            plant = False
     if plant:
         t = h.syms['ps_once']
         for k in range(512):
@@ -63,7 +87,7 @@ def run(keys, start, ticks, on, plant, mode=1, alone=True, tick=40_000):
                 break
         else:
             raise SystemExit('substep check: no once-a-pass span at B6BC to plant')
-    a0, b0, c0 = m.get(0xA0, 2), m.get(0xBCED, 1), clock(m)
+    a0, b0, c0, t0 = m.get(0xA0, 2), m.get(0xBCED, 1), clock(m), trip(m)
     x0, z0, hd0 = m.get(0x125A, 4), m.get(0x125E, 4), m.get(0x1246, 2)
     runs = moved = turned = drawn = 0
     last = (x0, z0, hd0)
@@ -76,7 +100,8 @@ def run(keys, start, ticks, on, plant, mode=1, alone=True, tick=40_000):
         turned += abs(S.signed(hd - last[2], 1 << 16))
         last = (x, z, hd)
     return dict(runs=runs, drawn=drawn, ticks=(m.get(0xA0, 2) - a0) & 0xFFFF, passes=(m.get(0xBCED, 1) - b0) & 0xFF,
-                clock=clock(m) - c0, x=last[0], z=last[1], heading=last[2], moved=moved, turned=turned)
+                clock=clock(m) - c0, x=last[0], z=last[1], heading=last[2], moved=moved, turned=turned,
+                trip=trip(m) - t0, pass_trip=abs(S.signed(m.get(0x124A, 2), 1 << 16)) / max(m.get(0x946F, 4), 1))
 
 
 def pitch(m):
@@ -94,25 +119,123 @@ def climb(keys, a):
             if a.plant == 'pitch':
                 h.e.write(h.syms['port_substep_scaled'], struct.pack('>H', 0xF0FF))
         t0, last, worst, frames, top = m.get(0xA0, 2), pitch(m), 0, 0, 0
+        step_last, step_worst = last, 0
         while (m.get(0xA0, 2) - t0) & 0xFFFF < 1200:
             m.run_pass()
+            p = pitch(m)
+            step_worst, step_last = max(step_worst, abs(p - step_last)), p
             if mode and h.mem(h.syms['port_substep_skip'], 1)[0]:
                 continue
-            p = pitch(m)
             worst, frames, top, last = max(worst, abs(p - last)), frames + 1, max(top, abs(p)), p
-        seen[name] = (worst, frames, top)
-    (ow, of, ot), (ww, wf, wt) = seen['original'], seen['world']
+        # the fixed step: every step (a tenth of a pass) bounded, as a frame can span more
+        # than a pass of game time on the host (22-35 ticks here; 9-12 on a1200-030)
+        seen[name] = (step_worst if mode == 2 else worst, frames, top, worst)
+    (ow, of, ot, _), (ww, wf, wt, wframe) = seen['original'], seen['world']
     tag = (' (fixed step)' if a.mode == 'fixed' else '') + (f' (plant {a.plant})' if a.plant else '')
     print(f'climb from pass {start}: the original {of} passes, the pitch to {ot}, at most {ow} a pass; '
-          f'the world {wf} frames, the pitch to {wt}, at most {ww} a frame')
+          f'the world {wf} frames, the pitch to {wt}, at most {ww} a ' + ('step' if a.mode == 'fixed' else 'frame')
+          + (f' ({wframe} a frame)' if a.mode == 'fixed' else ''))
     if ot == 0:
         print('SUBSTEP CHECK FAIL' + tag + ': the original\'s pitch never moved: no climb in the window')
         return 1
     if ww > ow:
-        print('SUBSTEP CHECK FAIL' + tag + f': the pitch changes {ww} between frames, more than the '
+        print('SUBSTEP CHECK FAIL' + tag + f': the pitch changes {ww} between ' + ('steps' if a.mode == 'fixed' else 'frames') + ', more than the '
               f'original\'s {ow} in a pass')
         return 1
     print('SUBSTEP CHECK PASS' + tag + ' (climb)')
+    return 0
+
+
+def start_race(keys, a):
+    """From the drive's first heads (the car standing, the race not started) over --ticks of
+    game time, the keys after the start pressed by the host's ticks: the original and the
+    fixed step, the race clock within 1 s, the gear DS:1292 equal and the position within three
+    passes of travel. --tick 160000 gives runs as short as a1200-030's (9-12 ticks); at the
+    default the host's runs are a pass long and every run is kept. --plant keys takes the key's
+    poll every run (port_substep_scaled bit 13), so a key is taken by runs put back and lost:
+    it must fail (2026-12-09, with the carried state's table completed: the race never started)."""
+    pre = [k for k in keys if not k[0].startswith('@') or int(k[0][1:]) <= 15340]
+    later = sorted((int(t[1:]), k) for t, k in keys if t.startswith('@') and int(t[1:]) > 15340)
+    out = {}
+    for name, mode in (('original', 0), ('fixed', 2)):
+        m = S.Machine(pre, 2, a.tick)
+        h = m.h
+        h.e.write(h.syms['port_substep'], bytes([mode]))
+        if mode and a.plant == 'keys':
+            h.e.write(h.syms['port_substep_scaled'], struct.pack('>H', 0xFFFF & ~(1 << 13)))
+        todo, a0, moved, last = list(later), m.get(0xA0, 2), 0, m.get(0x125A, 4)
+        while (m.get(0xA0, 2) - a0) & 0xFFFF < a.ticks:
+            while todo and todo[0][0] <= m.ticks:
+                h.press(todo.pop(0)[1])
+            m.run_pass()
+            x = m.get(0x125A, 4)
+            moved, last = moved + abs(x - last), x
+        out[name] = dict(clock=clock(m), gear=m.get(0x1292, 2), x=last, z=m.get(0x125E, 4),
+                         passes=m.get(0xBCED, 1), moved=moved)
+    o, f = out['original'], out['fixed']
+    tag = ' (fixed step) (start)' + (f' (plant {a.plant})' if a.plant else '')
+    per_pass = o['moved'] / max(a.ticks / 29, 1)
+    dist = abs(f['x'] - o['x']) + abs(f['z'] - o['z'])
+    print(f"from the drive's start over {a.ticks} ticks: the original clock {o['clock']:.1f} s, gear {o['gear']}; "
+          f"the fixed step clock {f['clock']:.1f} s, gear {f['gear']}, position {dist} off (a pass {per_pass:.0f})")
+    bad = []
+    if o['clock'] < 1:
+        bad.append("the original's race never started: no start in the window")
+    if abs(f['clock'] - o['clock']) > 1:
+        bad.append(f"the race clock {f['clock']:.1f} s against the original's {o['clock']:.1f} s")
+    if f['gear'] != o['gear']:
+        bad.append(f"the gear {f['gear']} against the original's {o['gear']}")
+    if dist > 3 * per_pass:
+        bad.append(f'the position {dist} off, more than three passes of travel ({3 * per_pass:.0f})')
+    if bad:
+        print('SUBSTEP CHECK FAIL' + tag + ':\n  ' + '\n  '.join(bad))
+        return 1
+    print('SUBSTEP CHECK PASS' + tag)
+    return 0
+
+
+SITES = ('T_11472', 'T_11475', 'T_1147F', 'T_11482', 'T_11485', 'T_07B09', 'T_07B45')
+
+
+def preview(keys, a):
+    """The race left (Esc, Y: the keys after the route's) into the main select screen, whose
+    car preview reaches the 3D drawing's frame sites outside the driving loop: none may be
+    left out there. --plant omit leaves the flag set as the loop is left, as a left-out run's
+    head left it before 2026-12-09 (the owner's drive: the preview without the car after a
+    race; whether the last head left it set depends on the run's timing, so the plant sets
+    it): it must fail."""
+    import host_play as H
+    import uc as U
+    h = H.Host(H.ELF, H.TREE, a.tick)
+    h.e.write(h.syms['port_substep'], b'\2')
+    st = dict(head=0, outside=0, omitted=0)
+
+    @U.CODE_CB
+    def head(uc, addr, size, user):
+        st['head'] = int.from_bytes(h.guest(DGROUP + 0xA0, 2), 'little')
+
+    @U.CODE_CB
+    def site(uc, addr, size, user):
+        now = int.from_bytes(h.guest(DGROUP + 0xA0, 2), 'little')
+        if (now - st['head']) & 0xFFFF > 100:      # no head for 100 ticks: outside the loop
+            if a.plant == 'omit' and not st['outside']:   # the plant: the flag left set as
+                h.e.write(h.syms['port_substep_omit'], b'\1')   # the loop is left
+            st['outside'] += 1
+            st['omitted'] += h.mem(h.syms['port_substep_omit'], 1)[0] != 0
+
+    h.e.hook_range(U.HOOK_CODE, head, h.syms[S.HEAD], h.syms[S.HEAD])
+    for lab in SITES:
+        h.e.hook_range(U.HOOK_CODE, site, h.syms[lab], h.syms[lab])
+    h.run(keys, '', a.budget)
+    tag = ' (preview)' + (f' (plant {a.plant})' if a.plant else '')
+    print(f"the race left: {st['outside']} frame sites reached outside the loop, {st['omitted']} left out")
+    if not st['outside']:
+        print('SUBSTEP CHECK FAIL' + tag + ': no frame site reached outside the loop: the menu not reached')
+        return 1
+    if st['omitted']:
+        print('SUBSTEP CHECK FAIL' + tag + f": {st['omitted']} frame sites left out outside the loop")
+        return 1
+    print('SUBSTEP CHECK PASS' + tag)
     return 0
 
 
@@ -121,7 +244,10 @@ def main() -> int:
     ap.add_argument('--keys', required=True)
     ap.add_argument('--start', type=int, default=400)
     ap.add_argument('--ticks', type=int, default=2900)
-    ap.add_argument('--plant', choices=['clock', 'pitch'])
+    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys'])
+    ap.add_argument('--start-race', action='store_true')
+    ap.add_argument('--preview', action='store_true')
+    ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview, host instructions')
     ap.add_argument('--climb', action='store_true')
     ap.add_argument('--mode', choices=['f', 'fixed'], default='f')
     ap.add_argument('--tick', type=int, default=40_000, help='host instructions an IRQ0 tick')
@@ -130,8 +256,13 @@ def main() -> int:
     keys = [tuple(x.split('=', 1)) for x in a.keys.split(',') if x]
     if a.climb:
         return climb(keys, a)
+    if a.preview:
+        return preview(keys, a)
+    if a.start_race:
+        return start_race(keys, a)
     o = run(keys, a.start, a.ticks, False, False, tick=a.tick)
-    s = run(keys, a.start, a.ticks, True, a.plant == 'clock', 2 if a.mode == 'fixed' else 1,
+    s = run(keys, a.start, a.ticks, True, a.plant if a.plant in ('clock', 'dash') else False,
+            2 if a.mode == 'fixed' else 1,
             not a.draw_all, a.tick)
     per_pass = o['moved'] / max(o['passes'], 1)
     turn = o['turned'] / max(o['passes'], 1)
@@ -143,12 +274,17 @@ def main() -> int:
     dist = abs(s['x'] - o['x']) + abs(s['z'] - o['z'])
     if dist > 3 * per_pass:
         bad.append(f'the position {dist} off, more than three passes of travel ({3 * per_pass:.0f})')
+    dt = abs(s['trip'] - o['trip'])
+    if dt > 3 * o['pass_trip'] + 0.01:
+        bad.append(f"the trip +{s['trip']:.2f} tenths against the original's +{o['trip']:.2f}, more than "
+                   f"three passes of it ({3 * o['pass_trip']:.2f})")
     dh = abs(S.signed(s['heading'] - o['heading'], 1 << 16))
     if dh > 2 * turn + 64:
         bad.append(f'the heading {dh} off, more than two passes of turn ({2 * turn:.0f}) + 64')
     print(f"original: {o['runs']} runs in {o['ticks']} ticks, passes +{o['passes']}, clock +{o['clock']:.1f} s")
     print(f"{'fixed step' if a.mode == 'fixed' else 'sub-stepped'}: {s['runs']} runs ({s['drawn']} drawn) in {s['ticks']} ticks, passes +{s['passes']}, clock +{s['clock']:.1f} s, "
-          f"position {dist} off (a pass {per_pass:.0f}), heading {dh} off (a pass {turn:.0f})")
+          f"position {dist} off (a pass {per_pass:.0f}), heading {dh} off (a pass {turn:.0f}), "
+          f"trip +{s['trip']:.2f} tenths against +{o['trip']:.2f}")
     tag = (' (fixed step)' if a.mode == 'fixed' else '') + (f' (plant {a.plant})' if a.plant else '')
     if bad:
         print('SUBSTEP CHECK FAIL' + tag + ':\n  ' + '\n  '.join(bad))

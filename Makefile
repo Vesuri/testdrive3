@@ -340,6 +340,15 @@ sched-check: host
 # it is measured and reported, not gated (its position and heading part, open work 2f). Both
 # over the climb from pass 1008 (--climb): the pitch's change between frames within the
 # original's largest in a pass; the plant (the pitch's and vertical speed's hooks untaken) must fail.
+# Every run checks the trip (the odometer, in the dashboard's calls) within three passes of the
+# original's; the plant (the dashboard every run, --plant dash) must fail. The race left with Esc
+# and Y (--preview): the main select screen's car preview reaches the 3D drawing's frame sites
+# outside the loop, none left out; the plant (the flag left set as the loop is left) must fail.
+# From the drive's start, the car standing (--start-race, at 160,000 instructions a tick, runs as
+# short as a1200-030's): the fixed step's clock, gear and position as the original's; the plant
+# (the key taken every run, so runs put back lose it) must fail. The fixed step's climb bounds
+# every step (a frame on the host can span more than a pass).
+SUBSTEP_QUIT := $(HOST_PLAY_KEYS),@28000=esc,@28700=y
 substep-check: host
 	@$(ENV) ulimit -t 6000; ok=0; pids=; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' \
@@ -361,14 +370,31 @@ substep-check: host
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --climb --mode fixed --plant pitch \
 		> tmp/work/substep-check-climb-plant.log 2>&1 & cplant=$$!; \
 	for q in $$pids; do wait $$q || ok=1; done; wait $$plant && ok=1; wait $$fplant && ok=1; wait $$cplant && ok=1; wait $$fright; \
-	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --mode fixed --plant dash \
+		> tmp/work/substep-check-dash-plant.log 2>&1 & dplant=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_QUIT)' --preview \
+		> tmp/work/substep-check-preview.log 2>&1 & preview=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_QUIT)' --preview --plant omit \
+		> tmp/work/substep-check-preview-plant.log 2>&1 & pplant=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --start-race --tick 160000 --ticks 6000 \
+		> tmp/work/substep-check-start.log 2>&1 & start=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --start-race --tick 160000 --ticks 6000 --plant keys \
+		> tmp/work/substep-check-start-plant.log 2>&1 & splant=$$!; \
+	wait $$preview || ok=1; wait $$start || ok=1; wait $$dplant && ok=1; wait $$pplant && ok=1; wait $$splant && ok=1; \
+	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant dash-plant preview preview-plant start start-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
 	echo 'the fixed step with right held (measured, open work 2f):'; grep -v '^log:' tmp/work/substep-check-fixed-right.log | tail -n 4; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-plant.log && echo 'substep check plant: caught' \
 		|| { echo 'substep check plant: not caught'; ok=1; }; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-fixed-plant.log && echo 'substep check fixed plant: caught' \
 		|| { echo 'substep check fixed plant: not caught'; ok=1; }; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-climb-plant.log && echo 'substep check pitch plant: caught' \
-		|| { echo 'substep check pitch plant: not caught'; ok=1; }; test $$ok -eq 0
+		|| { echo 'substep check pitch plant: not caught'; ok=1; }; \
+	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-dash-plant.log && echo 'substep check dash plant: caught' \
+		|| { echo 'substep check dash plant: not caught'; ok=1; }; \
+	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-preview-plant.log && echo 'substep check omit plant: caught' \
+		|| { echo 'substep check omit plant: not caught'; ok=1; }; \
+	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-start-plant.log && echo 'substep check keys plant: caught' \
+		|| { echo 'substep check keys plant: not caught'; ok=1; }; test $$ok -eq 0
 
 # The world in fifths of a pass (tools/substep_probe.py, open work 2e), a measurement and not a
 # gate: from pass 400 of host-play's route, straight and with right held (from 380), 300 passes

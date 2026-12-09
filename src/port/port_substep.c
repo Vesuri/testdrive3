@@ -41,6 +41,10 @@ uint8_t port_substep_ticks = TD3_SUBSTEP_TICKS;
  * whether the run leaves the drawing out (the frame_site hooks then skip their calls). */
 uint8_t port_substep_cap = TD3_SUBSTEP_TICKS;
 uint8_t port_substep_skip;
+/* The frame_site hooks' copy of port_substep_skip (port_entry.i): set at the head, cleared by
+ * the run's last drawing (the frame copy), so the 3D drawing reached outside the driving loop
+ * (the main select screen's car preview, after a race is left mid-run) is never left out. */
+uint8_t port_substep_omit;
 uint8_t port_substep_alone = 1;  /* 0 (a harness's control): every fixed step drawn */
 uint16_t port_substep_scaled = 0xFFFF; /* bit n clear (a harness's plant): hook n not taken f */
 extern uint8_t port_frames;
@@ -53,6 +57,7 @@ static int32_t acc;             /* ticks of the runs since the last whole pass *
 static int32_t debt;            /* tenths of a tick of game time not yet stepped */
 static uint16_t last_now, frame_t0;
 static uint8_t steps;           /* steps since the last whole pass */
+static uint8_t dashed, dash_owed; /* the dashboard ran in this run; owed by a long run */
 static int32_t rem_pos[3], rem_target, rem_heading, rem_pitch, rem_filter, rem_fall, rem_spring;
 static int16_t rem_obj[160][3];
 
@@ -153,6 +158,8 @@ static void head_fixed(void)
         if (dt >= PS_TICKS) {   /* a long run (a load, the message box's wait): a whole */
             steps = 0;          /* pass, as the original's, its time not owed */
             debt = PS_TICKS;
+            if (!dashed)
+                dash_owed = 1;  /* its dashboard comes in this run */
         } else {
             debt += (int32_t)dt * PS_STEPS;
             if (++steps >= PS_STEPS)
@@ -170,6 +177,8 @@ static void head_fixed(void)
     if (debt < -PS_TICKS * PS_STEPS)
         debt = -PS_TICKS * PS_STEPS;
     port_substep_skip = port_substep_alone && debt >= PS_TICKS;
+    port_substep_omit = port_substep_skip;
+    dashed = 0;
     if (port_substep_skip) {
         port_substep_cap = 0;
     } else {
@@ -177,6 +186,32 @@ static void head_fixed(void)
         port_substep_cap = spent >= port_substep_ticks ? 0 : (uint8_t)(port_substep_ticks - spent);
     }
     save_once();
+}
+
+/* Whether this run completes a whole pass, its once-a-pass changes kept at the next head:
+ * with the fixed step the tenth step since the last whole pass (or the run after a long one
+ * whose own came too early to know it); else when its ticks (B6C2,
+ * written at 078C:0090 after the head) make up the pass. The dashboard's calls (078C:10B0,
+ * 15BC, 16AC, 193A: the gauges' and the shifter's steps a call, the trip's distance |DS:124A|
+ * a call at 078C:1964) draw straight to the screen and are left out of the other runs, as the
+ * original draws them once a pass. The key's poll (0000:0F58, the key the keyboard's handler
+ * left in DS:9111) and its dispatch (0E0A:0092: the shift, B68A-B68B, the race's start B6BB)
+ * likewise: a key taken in a run whose changes are put back was lost (the race never started),
+ * so it waits for the run that keeps them, as the original takes a key once a pass. */
+static int whole_pass(void)
+{
+    if (port_substep == 2)
+        return steps == PS_STEPS - 1;
+    int32_t t = *at(PS_DGROUP + 0xB6C2, 1);
+    return t >= PS_TICKS || acc + t >= PS_TICKS;
+}
+
+static int dash_now(void)
+{
+    int w = whole_pass() || (port_substep == 2 && dash_owed);
+    if (w)
+        dash_owed = 0, dashed = 1;
+    return w;
 }
 
 /* d7 at the hook: which (port_entry.i). Nonzero skips the guest instruction(s). */
@@ -233,6 +268,10 @@ int port_substep_hook(uint32_t id)
         rt_r.dx = (uint16_t)((uint32_t)v >> 16);
         return 0;
     }
+    case 12:                    /* 078C:0267-0277, the dashboard's four calls: once a pass */
+        return !dash_now();
+    case 13:                    /* 078C:0452-045E, the key's poll and dispatch: once a pass */
+        return !whole_pass();
     }
     return 0;
 }

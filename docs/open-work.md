@@ -349,10 +349,40 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       (the substep_pitch_rate, pitch_filter, fall and spring hooks). `make substep-check`
       (`--climb`) over the climb from pass 1008 (the original's pitch 0 to 15, at most 7 a pass):
       at most 7 between frames in both modes; the plant (those hooks untaken) 162, caught
-      (MEASURED). Open: the owner's drive again; the surface search in the world step; other
-      state carried from pass to pass that the flat traces did not reach (a trace over the
-      climb, a jump, the crash); the keys read each step (they are, by the loop's own poll;
-      whether the steering feels it is the drive's).
+      (MEASURED). The owner's second drive (2026-12-09, a recording): the odometer about ten
+      times too fast, a lurch to full speed at a shift, the opponent lost, the car shaking at
+      idle and its nose bobbing on the level, the main select screen's car preview without the
+      car after the race was left. The dashboard's four calls (078C:0267-0277: the gauges' and
+      the shifter's steps a call, the trip DS:1182 gaining |DS:124A| a call at 078C:1964) are no
+      frame site, so they ran every step: now only in the run that completes a pass
+      (substep_dash), as the original's once a pass; they draw straight to the screen, which
+      keeps the last; the trip within 0.04 tenths of the original's (4.31 against 4.35 over
+      2,900 ticks), its plant (every run) 43.17, caught; with it the position 351 off instead of
+      132, so the dashboard's calls reach the drive (MEASURED). The frame sites' flag stayed set
+      when the race was left mid-run and the preview (the same 3D drawing, sites 11472-11485)
+      was left out: now its own flag (port_substep_omit), cleared by the run's frame copy;
+      `make substep-check --preview`: 1,435 sites reached outside the loop, none left out; the
+      old flag emulated, 700, caught, and its picture the owner's (MEASURED). The traces over the
+      start and idle (passes 113-362), straight (441-740) and right held (381-630) found 54 more
+      spans carried from pass to pass (the objects' state AA72-AAC2 and AD05-AD47, the
+      opponents' counters, the shift B68A-B68B, the race's start B6BB, the pass counter's high
+      byte BCEE; annotations/substep-state.csv), counted every step until now; kept once a pass,
+      the race never started: the key (DS:9111, taken by 0000:0F58 and dispatched by
+      0E0A:0092) was taken by runs put back and lost, so the key's poll now comes only in the run
+      that completes a pass (substep_keys), as the original's once a pass. `make substep-check
+      --start-race` at 160,000 host instructions a tick (runs of 6 ticks, as short as
+      a1200-030's): from the car standing over 6,000 ticks the clock 14.8 s against 14.6, the
+      gear as the original's, the position 282 off (a pass 120); the plant (the key every run)
+      846, caught; over 12,000 ticks the passes equal and the position within 2 of 1,466 (its
+      high word) (MEASURED). The fixed step's climb is now bounded a step (at most 1 against the
+      original's 7 a pass; the plant 18), as a host frame spans 22-35 ticks, more than a pass
+      (one of 30 ticks changed the pitch 8, reported). Open: the owner's drive again (the
+      lurch at the shift, the opponent and the shaking are not reproduced on the host, only
+      their causes' kind); the 3D drawing's own counters a drawn frame (BC82-BC83, a blink, and
+      BC85, 0E0A:4C7D-4C99) run at the frame rate, not the pass rate; the generator DS:00D2
+      (the cap's wait advances it by the time, as in the original) left out of the table; the
+      surface search in the world step; state carried only on routes not traced (a jump, the
+      crash, the police, the finish).
    The gates, each with a plant: ticks unchanged (host lockstep with n frames drawn a tick
    at fixed alphas 0, 1/n, ..., RAM equal at every pass head; plant: a mixed input not put
    back); the inputs complete (on every tick of the route the frame at alpha 0 is tick
