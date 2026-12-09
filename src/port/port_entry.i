@@ -152,6 +152,10 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_heading_sub
 	xdef	rt_hle_substep_heading_add
 	xdef	rt_hle_substep_objects
+	xdef	rt_hle_substep_pitch_rate
+	xdef	rt_hle_substep_pitch_filter
+	xdef	rt_hle_substep_fall
+	xdef	rt_hle_substep_spring
 	xref	port_substep_hook
 	endm
 PORT_HLE_CALL_CODE	macro
@@ -217,6 +221,18 @@ rt_hle_substep_heading_add:
 	bra.s	substep
 rt_hle_substep_objects:
 	moveq	#7,d7
+	bra.s	substep
+rt_hle_substep_pitch_rate:
+	moveq	#8,d7
+	bra.s	substep
+rt_hle_substep_pitch_filter:
+	moveq	#9,d7
+	bra.s	substep
+rt_hle_substep_fall:
+	moveq	#10,d7
+	bra.s	substep
+rt_hle_substep_spring:
+	moveq	#11,d7
 substep:
 	tst.b	port_substep
 	beq.s	.run

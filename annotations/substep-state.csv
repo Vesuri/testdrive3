@@ -80,3 +80,5 @@ BCE8,1,follow,"the stretch loaded (0E0A:7043-708B compare it with the one under 
 BCEA,1,follow,"the stretch loaded (0E0A:7043-708B compare it with the one under the car and load on a change): kept as written, or a run put back loads again (DERIVED)"
 BCED,1,once,"carried from pass to pass (read before written: tools/world_trace.py, passes 401-440 straight and with right held), kept once a pass (MEASURED)"
 CC00,1,once,"carried from pass to pass (read before written: tools/world_trace.py, passes 401-440 straight and with right held), kept once a pass (MEASURED)"
+1256,4,scaled,"the vertical speed, carried from pass to pass: its steps at 096F:04EF (gravity) and 071E (the road's push) taken f (DERIVED: not reached by the flat traces; the owner's drive, 2026-12-09)"
+9445,2,scaled,"the pitch, carried from pass to pass: its steps at 096F:0763 (the rate DS:9443) and 0777 (the filter) taken f (DERIVED: not reached by the flat traces; the owner's drive, 2026-12-09)"

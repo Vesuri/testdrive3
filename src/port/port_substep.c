@@ -7,7 +7,9 @@
  * - scaled: the motion that is drawn takes f of its step, the remainders carried: the
  *   position (096F:0386), the target heading and the heading (096F:11EB/11F5, 127B/1285;
  *   the target's step computed for a whole pass, B6C2 read as 29 at 096F:112A) and the
- *   objects' positions (their steps at 0E0A:50BA);
+ *   objects' positions (their steps at 0E0A:50BA), the pitch (DS:9445, its rate DS:9443 and the
+ *   filter added at 096F:0763/0777) and the vertical speed (DS:1256, gravity at 096F:04EF and
+ *   the road's push at 071E): carried from pass to pass, each pass's change taken f;
  * - once: the rest of what is carried from pass to pass (the speed, the engine, the objects'
  *   other state, counters) is put back at the loop's head unless the runs since the last
  *   whole pass have made up 29 ticks: it changes once a pass, as the original's;
@@ -40,6 +42,7 @@ uint8_t port_substep_ticks = TD3_SUBSTEP_TICKS;
 uint8_t port_substep_cap = TD3_SUBSTEP_TICKS;
 uint8_t port_substep_skip;
 uint8_t port_substep_alone = 1;  /* 0 (a harness's control): every fixed step drawn */
+uint16_t port_substep_scaled = 0xFFFF; /* bit n clear (a harness's plant): hook n not taken f */
 extern uint8_t port_frames;
 
 static uint8_t once_saved[PS_ONCE_BYTES];
@@ -50,7 +53,7 @@ static int32_t acc;             /* ticks of the runs since the last whole pass *
 static int32_t debt;            /* tenths of a tick of game time not yet stepped */
 static uint16_t last_now, frame_t0;
 static uint8_t steps;           /* steps since the last whole pass */
-static int32_t rem_pos[3], rem_target, rem_heading;
+static int32_t rem_pos[3], rem_target, rem_heading, rem_pitch, rem_filter, rem_fall, rem_spring;
 static int16_t rem_obj[160][3];
 
 /* Guest linear L of n bytes: a pointer to its big-endian image (guest RAM is reversed). */
@@ -179,7 +182,7 @@ static void head_fixed(void)
 /* d7 at the hook: which (port_entry.i). Nonzero skips the guest instruction(s). */
 int port_substep_hook(uint32_t id)
 {
-    if (!port_substep)
+    if (!port_substep || (id < 16 && !(port_substep_scaled >> id & 1)))
         return 0;
     switch (id) {
     case 0:                     /* T_0794A, the loop's head: runs as in the original */
@@ -214,6 +217,20 @@ int port_substep_hook(uint32_t id)
         r = rem_obj[s][0]; rt_r.dx = (uint16_t)part((int16_t)rt_r.dx, &r); rem_obj[s][0] = (int16_t)r;
         r = rem_obj[s][1]; rt_r.cx = (uint16_t)part((int16_t)rt_r.cx, &r); rem_obj[s][1] = (int16_t)r;
         r = rem_obj[s][2]; rt_r.ax = (uint16_t)part((int16_t)rt_r.ax, &r); rem_obj[s][2] = (int16_t)r;
+        return 0;
+    }
+    case 8:                     /* 096F:0763 add ax,[9443]: the pitch plus f of its rate */
+        rt_r.ax = (uint16_t)(rt_r.ax + part(get16(0x9443), &rem_pitch));
+        return 1;
+    case 9:                     /* 096F:0777 add [bp-2],ax: f of the filter, then runs */
+        rt_r.ax = (uint16_t)part((int16_t)rt_r.ax, &rem_filter);
+        return 0;
+    case 10:                    /* 096F:04EF sub [1256],ax; sbb [1258],dx: f of gravity */
+    case 11: {                  /* 096F:071E add [1256],ax; adc [1258],dx: f of the push */
+        int32_t v = (int32_t)((uint32_t)rt_r.dx << 16 | rt_r.ax);
+        v = part(v, id == 10 ? &rem_fall : &rem_spring);
+        rt_r.ax = (uint16_t)v;
+        rt_r.dx = (uint16_t)((uint32_t)v >> 16);
         return 0;
     }
     }

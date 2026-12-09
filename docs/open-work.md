@@ -341,8 +341,18 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       synced) parts by 170 in position and 523 in heading over those 92 passes, k = 2 by 235
       and 561, so the finer step alone does not make the fixed step's drift; what lies under
       the car taken a frame late does (INFERRED: the probe syncs the generator, the check does
-      not). Open: the owner's drive; the surface search in the world step; the keys read each
-      step (they are, by the loop's own poll; whether the steering feels it is the drive's).
+      not). The owner's drive (2026-12-09): the pitch flipped every frame. The pitch DS:9445
+      gains its rate DS:9443 each pass (096F:0760: the slope under the car from BC91, or 3 a
+      pass nose down in the air) and the filter 128C on the ground, and the vertical speed
+      DS:1256 gravity (096F:04EF) and the road's push (071E), all carried from pass to pass but
+      not in the traces' flat routes, so each step added a whole pass's change: now taken f
+      (the substep_pitch_rate, pitch_filter, fall and spring hooks). `make substep-check`
+      (`--climb`) over the climb from pass 1008 (the original's pitch 0 to 15, at most 7 a pass):
+      at most 7 between frames in both modes; the plant (those hooks untaken) 162, caught
+      (MEASURED). Open: the owner's drive again; the surface search in the world step; other
+      state carried from pass to pass that the flat traces did not reach (a trace over the
+      climb, a jump, the crash); the keys read each step (they are, by the loop's own poll;
+      whether the steering feels it is the drive's).
    The gates, each with a plant: ticks unchanged (host lockstep with n frames drawn a tick
    at fixed alphas 0, 1/n, ..., RAM equal at every pass head; plant: a mixed input not put
    back); the inputs complete (on every tick of the route the frame at alpha 0 is tick
