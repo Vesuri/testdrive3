@@ -322,6 +322,27 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       the projection's span from 6610, read by 0E0A:13F9D in the same pass, unsynced it
       differs at every head but reached nothing measured; the message box's pass (its wait
       on the BIOS ticks) parts the runs by time, as in `make skip-draw`.
+      (2), the fixed step (`src/port/port_substep.c`, port_substep 2; `make amiga-fixed`,
+      `build/amiga-fixed/out/Td3.exe`, FIXED_TICKS the frame's least ticks, 10): each run of
+      the loop a tenth of a pass (the substep hooks at f = 1/10, the once-a-pass changes kept
+      every tenth step, or after a run of 29 ticks or more, whose time is not owed: kept
+      every step, the message box's trigger came back and every run waited 248 ticks), the
+      game time owed in tenths of a tick, the drawing left out (the frame_site hooks skip
+      their calls) while another step is owed, the drawn run waiting for the frame's ticks
+      since its first step, the cap below 5 ending the original's wait. On `a1200-030` over
+      800 runs of the smoke's route: 50.3 steps a second; FIXED_TICKS 10, 14.3 frames a
+      second (3 fields 116, 4 fields 108, 5 fields 2; 3 or 4 steps a frame), 6, 16.5 (2 to 5
+      fields) (MEASURED). `make substep-check` (`--mode fixed`) on the host: straight, passes
+      +100 and the clock +20.0 s as the original's, the position 132 off (a pass's travel
+      445); the plant caught; with right held passes +92 and the clock 18.4 s as the
+      sub-stepped world's, but the position 1343 off and the heading 948 off, over the
+      check's three passes (811) and two passes of turn (669) (MEASURED). The probe at 10
+      sub-steps a pass, every one drawn (`make substep-probe`'s tool, --k 10, the generator
+      synced) parts by 170 in position and 523 in heading over those 92 passes, k = 2 by 235
+      and 561, so the finer step alone does not make the fixed step's drift; what lies under
+      the car taken a frame late does (INFERRED: the probe syncs the generator, the check does
+      not). Open: the owner's drive; the surface search in the world step; the keys read each
+      step (they are, by the loop's own poll; whether the steering feels it is the drive's).
    The gates, each with a plant: ticks unchanged (host lockstep with n frames drawn a tick
    at fixed alphas 0, 1/n, ..., RAM equal at every pass head; plant: a mixed input not put
    back); the inputs complete (on every tick of the route the frame at alpha 0 is tick

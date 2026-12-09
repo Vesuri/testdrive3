@@ -21,7 +21,9 @@
 
 #define PS_TICKS 29             /* PORT_FRAME_CAP_TICKS (port_entry.i): the original's pass */
 
-#ifdef TD3_SUBSTEP
+#if defined TD3_SUBSTEP_FIXED
+uint8_t port_substep = 2;
+#elif defined TD3_SUBSTEP
 uint8_t port_substep = 1;
 #else
 uint8_t port_substep = 0;
@@ -32,11 +34,22 @@ uint8_t port_substep = 0;
 #define TD3_SUBSTEP_TICKS 6
 #endif
 uint8_t port_substep_ticks = TD3_SUBSTEP_TICKS;
+/* Set at each head for the frame cap (port_entry.i rt_hle_frame_cap): the ticks this run waits
+ * for since its start (below the original's 5 the wait ends at it), and, with the fixed step,
+ * whether the run leaves the drawing out (the frame_site hooks then skip their calls). */
+uint8_t port_substep_cap = TD3_SUBSTEP_TICKS;
+uint8_t port_substep_skip;
+uint8_t port_substep_alone = 1;  /* 0 (a harness's control): every fixed step drawn */
 extern uint8_t port_frames;
 
 static uint8_t once_saved[PS_ONCE_BYTES];
 static uint8_t started;
 static int32_t acc;             /* ticks of the runs since the last whole pass */
+/* The fixed step (port_substep 2, open work 2f): each run a tenth of a pass. */
+#define PS_STEPS 10
+static int32_t debt;            /* tenths of a tick of game time not yet stepped */
+static uint16_t last_now, frame_t0;
+static uint8_t steps;           /* steps since the last whole pass */
 static int32_t rem_pos[3], rem_target, rem_heading;
 static int16_t rem_obj[160][3];
 
@@ -62,12 +75,13 @@ static int32_t ticks(void)
     return t < 1 ? 1 : t > PS_TICKS ? PS_TICKS : t;
 }
 
-/* f of v, its remainder carried in *rem (in 29ths). */
+/* f of v, its remainder carried in *rem (in 29ths, or tenths with the fixed step). */
 static int32_t part(int32_t v, int32_t *rem)
 {
-    int32_t num = v * ticks() + *rem;
-    int32_t q = num / PS_TICKS;
-    *rem = num - q * PS_TICKS;
+    int32_t den = port_substep == 2 ? PS_STEPS : PS_TICKS;
+    int32_t num = v * (port_substep == 2 ? 1 : ticks()) + *rem;
+    int32_t q = num / den;
+    *rem = num - q * den;
     return q;
 }
 
@@ -94,8 +108,13 @@ static void put_back_once(void)
 /* The loop's head: the last run's once-a-pass changes kept when the runs since the last
  * whole pass make up 29 ticks (or the last run was long: a load, a restart), put back
  * otherwise; then this run's starting values saved. */
+static void head_fixed(void);
 static void head(void)
 {
+    if (port_substep == 2) {
+        head_fixed();
+        return;
+    }
     if (!started) {
         started = 1;
         port_frames = 0;        /* frames come from the runs, not between them */
@@ -107,6 +126,52 @@ static void head(void)
             acc = t >= PS_TICKS ? 0 : acc - PS_TICKS;
         else
             put_back_once();
+    }
+    save_once();
+}
+
+/* The fixed step's head: the game time since the last head (DGROUP:00A0, its ticks) owed in
+ * tenths of a tick, this run's step of 2.9 ticks taken from it; the once-a-pass changes kept
+ * every tenth step, or after a run of a whole pass's ticks or more (a load, the message box's
+ * wait on the BIOS ticks: put back, its trigger came again every run), whose time is not owed; the run leaves the drawing out while another step is still owed after it
+ * (at most PS_STEPS behind: a slower machine loses time rather than spiralling), and the
+ * drawn run waits for the frame's ticks since its first step to reach port_substep_ticks. */
+static void head_fixed(void)
+{
+    uint16_t now = (uint16_t)get16(0x00A0);
+    if (!started) {
+        started = 1;
+        port_frames = 0;
+        debt = 0;
+        steps = 0;
+        frame_t0 = now;
+    } else {
+        uint16_t dt = (uint16_t)(now - last_now);
+        if (dt >= PS_TICKS) {   /* a long run (a load, the message box's wait): a whole */
+            steps = 0;          /* pass, as the original's, its time not owed */
+            debt = PS_TICKS;
+        } else {
+            debt += (int32_t)dt * PS_STEPS;
+            if (++steps >= PS_STEPS)
+                steps = 0;
+            else
+                put_back_once();
+        }
+        if (!port_substep_skip)
+            frame_t0 = now;     /* the last run drew: this one starts a frame */
+    }
+    last_now = now;
+    debt -= PS_TICKS;
+    if (debt > PS_TICKS * PS_STEPS)
+        debt = PS_TICKS * PS_STEPS;
+    if (debt < -PS_TICKS * PS_STEPS)
+        debt = -PS_TICKS * PS_STEPS;
+    port_substep_skip = port_substep_alone && debt >= PS_TICKS;
+    if (port_substep_skip) {
+        port_substep_cap = 0;
+    } else {
+        uint16_t spent = (uint16_t)(now - frame_t0);
+        port_substep_cap = spent >= port_substep_ticks ? 0 : (uint8_t)(port_substep_ticks - spent);
     }
     save_once();
 }

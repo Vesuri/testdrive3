@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-25 smoke amiga-price amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-25 amiga-fixed smoke amiga-price amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -36,6 +36,7 @@ help:
 	@echo 'make amiga          the Amiga image amiga/out/Td3.exe (production: IRQ0 from a CIA timer, AGA 256 colours, silent)'
 	@echo 'make world-alone    the world run without the drawing in 2 passes of 3, against a control with the drawing effects synced (WORLD ALONE PASS, its plant caught), then measured without them into the crash'
 	@echo 'make amiga-25       the Amiga image with the sub-stepped world (open work 2e), build/amiga-25/out/Td3.exe, to try with TD3_EXE=../build/amiga-25/out/Td3.exe amiga/run.sh'
+	@echo 'make amiga-fixed    the Amiga image with the fixed step (open work 2f), build/amiga-fixed/out/Td3.exe (FIXED_TICKS=<n> the least ticks a frame, 10)'
 	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), the joystick (TD3_JOY_OK), the quit to the Shell (TD3_QUIT_OK), then the plants'
 	@echo 'make package        the pre-alpha archive build/package/TestDrive3-<VERSION>.lha: the image without symbols, release/ReadMe, extracted and compared, a planted original refused (never committed: it holds translated game code)'
 	@echo 'make amiga-play     play the Amiga image in an FS-UAE window (a1200-030; AMIGA_CPU=68040 or 68060 for another preset)'
@@ -258,6 +259,16 @@ amiga-25: build/gen/port_frames.h build/gen/port_substep.h
 	@mkdir -p "$(SUBSTEP_DIR)"; test -e "$(SUBSTEP_DIR)/Makefile" || ln -s ../../amiga/Makefile "$(SUBSTEP_DIR)/Makefile"
 	@$(ENV) nice -n 10 $(MAKE) -s -C "$(SUBSTEP_DIR)" -j"$$AMIGA_JOBS" REPO=../.. PLANT_CFLAGS="-DTD3_SUBSTEP -DTD3_SUBSTEP_TICKS=$(SUBSTEP_TICKS)"
 
+# The fixed step to try (open work 2f): the world a tenth of a pass a run, as many runs a frame
+# as the game time owes, the drawing left out of all but the last; FIXED_TICKS the frame's
+# least ticks (10 by default), build/amiga-fixed[-<ticks>]/out/Td3.exe.
+FIXED_TICKS ?= 10
+FIXED_DIR = build/amiga-fixed$(if $(filter 10,$(FIXED_TICKS)),,-$(FIXED_TICKS))
+amiga-fixed: build/gen/port_frames.h build/gen/port_substep.h
+	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
+	@mkdir -p "$(FIXED_DIR)"; test -e "$(FIXED_DIR)/Makefile" || ln -s ../../amiga/Makefile "$(FIXED_DIR)/Makefile"
+	@$(ENV) nice -n 10 $(MAKE) -s -C "$(FIXED_DIR)" -j"$$AMIGA_JOBS" REPO=../.. PLANT_CFLAGS="-DTD3_SUBSTEP_FIXED -DTD3_SUBSTEP_TICKS=$(FIXED_TICKS)"
+
 # Gate 5's smoke (tests/amiga_smoke.py, amiga/smoke.gdb): headless on the shared a1200-030
 # preset through the introduction and the select screen into the drive, the driving loop's
 # head T_0794A visited 30 times with IRQ0 asynchronous, frames shown and keys taken
@@ -325,6 +336,8 @@ sched-check: host
 # original over 2,900 of the game's ticks from pass 400, straight and with right held: the pass
 # counter within 1, the race clock within 1 s, the position within three passes of travel, the heading
 # within two passes of turn; the plant (the race clock out of the once-a-pass table) must fail.
+# The fixed step (--mode fixed, open work 2f) the same, straight, with its plant; with right held
+# it is measured and reported, not gated (its position and heading part, open work 2f).
 substep-check: host
 	@$(ENV) ulimit -t 6000; ok=0; pids=; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' \
@@ -333,10 +346,19 @@ substep-check: host
 		> tmp/work/substep-check-right.log 2>&1 & pids="$$pids $$!"; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --plant clock \
 		> tmp/work/substep-check-plant.log 2>&1 & plant=$$!; \
-	for q in $$pids; do wait $$q || ok=1; done; wait $$plant && ok=1; \
-	for r in straight right plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --mode fixed \
+		> tmp/work/substep-check-fixed.log 2>&1 & pids="$$pids $$!"; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --mode fixed --plant clock \
+		> tmp/work/substep-check-fixed-plant.log 2>&1 & fplant=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_RIGHT)' --mode fixed \
+		> tmp/work/substep-check-fixed-right.log 2>&1 & fright=$$!; \
+	for q in $$pids; do wait $$q || ok=1; done; wait $$plant && ok=1; wait $$fplant && ok=1; wait $$fright; \
+	for r in straight right plant fixed fixed-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
+	echo 'the fixed step with right held (measured, open work 2f):'; grep -v '^log:' tmp/work/substep-check-fixed-right.log | tail -n 4; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-plant.log && echo 'substep check plant: caught' \
-		|| { echo 'substep check plant: not caught'; ok=1; }; test $$ok -eq 0
+		|| { echo 'substep check plant: not caught'; ok=1; }; \
+	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-fixed-plant.log && echo 'substep check fixed plant: caught' \
+		|| { echo 'substep check fixed plant: not caught'; ok=1; }; test $$ok -eq 0
 
 # The world in fifths of a pass (tools/substep_probe.py, open work 2e), a measurement and not a
 # gate: from pass 400 of host-play's route, straight and with right held (from 380), 300 passes
