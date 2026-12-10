@@ -64,6 +64,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('executable', type=Path, help='the image without symbols (make package: build/package/Td3.exe)')
     parser.add_argument('output_directory', type=Path)
+    parser.add_argument('--tag', help="a variant's name in the archive's (TestDrive3-<version>-<tag>-preinstalled.lha)")
     args = parser.parse_args()
     files = tree_files()
     port = members(args.executable)
@@ -72,7 +73,8 @@ def main():
         raise SystemExit(f'names the Amiga would take as one: {sorted(clash)}')
     files.update(port)
     version = (ROOT / 'VERSION').read_text().strip()
-    out = args.output_directory / f'{PREFIX}-{version}-preinstalled.lha'
+    tag = f'-{args.tag}' if args.tag else ''
+    out = args.output_directory / f'{PREFIX}-{version}{tag}-preinstalled.lha'
     data = release.archive(PREFIX, files, release.template_icon(ICONS, 'drawer.info.b64'), STAMP)
     if out.exists():
         if out.read_bytes() == data:

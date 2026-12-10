@@ -46,6 +46,7 @@ uint8_t port_substep_skip;
  * (the main select screen's car preview, after a race is left mid-run) is never left out. */
 uint8_t port_substep_omit;
 uint8_t port_substep_alone = 1;  /* 0 (a harness's control): every fixed step drawn */
+uint8_t port_substep_level = 1;  /* 0 (a harness's plant): the drawn run's wait not held to the steps taken */
 uint16_t port_substep_scaled = 0xFFFF; /* bit n clear (a harness's plant): hook n not taken f */
 extern uint8_t port_frames;
 
@@ -145,7 +146,9 @@ static void head(void)
  * every tenth step, or after a run of a whole pass's ticks or more (a load, the message box's
  * wait on the BIOS ticks: put back, its trigger came again every run), whose time is not owed; the run leaves the drawing out while another step is still owed after it
  * (at most PS_STEPS behind: a slower machine loses time rather than spiralling), and the
- * drawn run waits for the frame's ticks since its first step to reach port_substep_ticks. */
+ * drawn run waits for the frame's ticks since its first step to reach port_substep_ticks (the
+ * floor; 0 draws as soon as the last frame is done) and, ahead of the game time, until its step
+ * is owed. */
 static void head_fixed(void)
 {
     uint16_t now = (uint16_t)get16(0x00A0);
@@ -185,7 +188,12 @@ static void head_fixed(void)
         port_substep_cap = 0;
     } else {
         uint16_t spent = (uint16_t)(now - frame_t0);
-        port_substep_cap = spent >= port_substep_ticks ? 0 : (uint8_t)(port_substep_ticks - spent);
+        int32_t cap = spent >= port_substep_ticks ? 0 : port_substep_ticks - spent;
+        /* the world never ahead of the game time: past what is owed (debt below 0, a frame
+         * shorter than its steps' 2.9 ticks), the run also waits until it is owed */
+        if (port_substep_level && debt < 0 && (-debt + PS_STEPS - 1) / PS_STEPS > cap)
+            cap = (-debt + PS_STEPS - 1) / PS_STEPS;
+        port_substep_cap = (uint8_t)cap;
     }
     save_once();
 }

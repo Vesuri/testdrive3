@@ -411,7 +411,17 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       with the steering, below). `make substep-check` fails on the sub-stepped run with right
       held (port_substep 1, make amiga-25's): passes +83 against the original's +92, the clock
       16.6 s against 19.2, at 8bc404d as now and with this change's spans, hooks and B6B8 all
-      undone in the image (MEASURED); the cause not yet found (not B6C2, not in the table). Open: the owner's drive again (the
+      undone in the image (MEASURED); the cause not yet found (not B6C2, not in the table).
+      The frame's floor (port_substep_ticks) can be 0, the frame drawn as soon as the last is
+      done and its steps as many as its time owes (the owner's question, 2026-12-10): a drawn
+      run past what is owed (debt below 0, a frame shorter than its step's 2.9 ticks) now also
+      waits until its step is owed, else a fast machine runs the world ahead. `make
+      substep-check` --floor 0, straight: at 640,000 instructions a tick (runs shorter than a
+      step) 1,000 runs, all drawn, passes +100, clock +20.0 s and the position 0 off as the
+      original's; at 160,000 999 runs, 722 drawn, the position 45 off; at 40,000 983, 123 drawn,
+      passes +99, 749 off (a pass 445); its plant (that wait left out) passes +149 and the
+      clock +81.0 s, caught (MEASURED). `make amiga-fixed FIXED_TICKS=0` builds it to try
+      (`build/amiga-fixed-0`); its rate on `a1200-030` not yet measured. Open: the owner's drive again (the
       opponent and the shaking are not reproduced on the host, only their causes' kind; the
       wheel's mark with the joystick); the 3D drawing's own counters a drawn frame (BC82-BC83, a blink, and
       BC85, 0E0A:4C7D-4C99) run at the frame rate, not the pass rate; the generator DS:00D2

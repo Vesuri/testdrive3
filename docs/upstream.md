@@ -72,3 +72,4 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the real video's plant (`TD3_PLANT_BPLCON4`) |
 | `amiga/Makefile` | Ultima Underworld `amiga/Makefile` at be7b027 | `PACE_CFLAGS`, the world's pacing, the fixed step by default |
 | `tools/package_preinstalled.py` | Ultima Underworld `tools/package_preinstalled.py` at 6df60a9 | the configured TD3 tree checked against its pins, the Amiga program and ReadMe beside it, the DOS README left out (one name with the ReadMe on AmigaDOS); an earlier archive moved to `.replaced/` |
+| `tools/package_preinstalled.py` | Ultima Underworld `tools/package_preinstalled.py` at 6df60a9 | `--tag`, a variant's name in the archive's |

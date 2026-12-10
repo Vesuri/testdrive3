@@ -17,6 +17,10 @@ pace over the same time:
 
 --mode fixed runs the fixed step instead (port_substep 2, open work 2f: each run a tenth of a
 pass, the drawing left out while steps are owed), the same checks, and reports the drawn runs.
+--floor sets its frame's least ticks (port_substep_ticks, the build's 10): 0 draws as soon as the
+last frame is done, and with --tick large (a fast machine's short runs, shorter than a step's 2.9
+ticks) the drawn run must still wait until its step is owed; --plant level leaves that wait out
+(port_substep_level 0), so the world runs ahead of the game time: it must fail.
 
 --climb checks the pitch instead, over the climb from pass 1008 of the straight route (the
 pitch DS:9445 0 to 9 at pass 1014, 15 at 1046, MEASURED): the original's largest change of the
@@ -74,11 +78,16 @@ def trip(m):
     return m.get(0xE50E, 1) * 60 + m.get(0xCE58, 1) + m.get(0x1182, 4) / max(m.get(0x946F, 4), 1)
 
 
-def run(keys, start, ticks, on, plant, mode=1, alone=True, tick=40_000):
+def run(keys, start, ticks, on, plant, mode=1, alone=True, tick=40_000, floor=None):
     m = S.Machine(keys, start, tick)
     h = m.h
     if on:
         h.e.write(h.syms['port_substep'], bytes([mode]))
+        if floor is not None:
+            h.e.write(h.syms['port_substep_ticks'], bytes([floor]))
+        if plant == 'level':
+            h.e.write(h.syms['port_substep_level'], b'\0')
+            plant = False
         if not alone:
             h.e.write(h.syms['port_substep_alone'], b'\0')
         if plant == 'dash':
@@ -282,13 +291,14 @@ def main() -> int:
     ap.add_argument('--keys', required=True)
     ap.add_argument('--start', type=int, default=400)
     ap.add_argument('--ticks', type=int, default=2900)
-    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed'])
+    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview, host instructions')
     ap.add_argument('--climb', action='store_true')
     ap.add_argument('--mode', choices=['f', 'fixed'], default='f')
     ap.add_argument('--tick', type=int, default=40_000, help='host instructions an IRQ0 tick')
+    ap.add_argument('--floor', type=int, help="with --mode fixed, the frame's least ticks (port_substep_ticks; the build's 10 unless set)")
     ap.add_argument('--draw-all', action='store_true', help='with --mode fixed, every step drawn (a control)')
     a = ap.parse_args()
     keys = [tuple(x.split('=', 1)) for x in a.keys.split(',') if x]
@@ -299,9 +309,9 @@ def main() -> int:
     if a.start_race:
         return start_race(keys, a)
     o = run(keys, a.start, a.ticks, False, False, tick=a.tick)
-    s = run(keys, a.start, a.ticks, True, a.plant if a.plant in ('clock', 'dash') else False,
+    s = run(keys, a.start, a.ticks, True, a.plant if a.plant in ('clock', 'dash', 'level') else False,
             2 if a.mode == 'fixed' else 1,
-            not a.draw_all, a.tick)
+            not a.draw_all, a.tick, a.floor)
     per_pass = o['moved'] / max(o['passes'], 1)
     turn = o['turned'] / max(o['passes'], 1)
     bad = []
@@ -323,7 +333,8 @@ def main() -> int:
     print(f"{'fixed step' if a.mode == 'fixed' else 'sub-stepped'}: {s['runs']} runs ({s['drawn']} drawn) in {s['ticks']} ticks, passes +{s['passes']}, clock +{s['clock']:.1f} s, "
           f"position {dist} off (a pass {per_pass:.0f}), heading {dh} off (a pass {turn:.0f}), "
           f"trip +{s['trip']:.2f} tenths against +{o['trip']:.2f}")
-    tag = (' (fixed step)' if a.mode == 'fixed' else '') + (f' (plant {a.plant})' if a.plant else '')
+    tag = (' (fixed step)' if a.mode == 'fixed' else '') + (f' (floor {a.floor})' if a.floor is not None else '') \
+        + (f' (plant {a.plant})' if a.plant else '')
     if bad:
         print('SUBSTEP CHECK FAIL' + tag + ':\n  ' + '\n  '.join(bad))
         return 1
