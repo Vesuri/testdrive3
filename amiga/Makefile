@@ -58,9 +58,9 @@ OBJECTS = obj/start.o obj/main.o obj/Td3.o obj/Input.o obj/Audio.o obj/GCCRuntim
 	$(patsubst $(RUNTIME)/%.c,obj/rt_%.o,$(RUNTIME_C)) obj/port_frames.o obj/port_substep.o obj/program.o
 
 # The world's pacing (docs/design.md, "Frame rate"): the fixed step, a tenth of a pass a run with
-# the frame's least ticks 10, by default (owner, 2026-12-09); make amiga-pass, amiga-25 and
-# amiga-fixed set their own.
-PACE_CFLAGS ?= -DTD3_SUBSTEP_FIXED -DTD3_SUBSTEP_TICKS=10
+# no least ticks a frame (a frame drawn as soon as the last is done), by default (owner,
+# 2026-12-09 and 2026-12-10); make amiga-pass, amiga-25 and amiga-fixed set their own.
+PACE_CFLAGS ?= -DTD3_SUBSTEP_FIXED -DTD3_SUBSTEP_TICKS=0
 CCFLAGS += $(PACE_CFLAGS)
 
 # A plant (tests/amiga_smoke.py): extra C defines for a planted image, built in its own

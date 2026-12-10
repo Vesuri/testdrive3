@@ -51,8 +51,10 @@ What this build does and does not do
 - The copy-protection question is skipped.
 - The world runs at true speed, the race clock matching real time, in
   steps of a tenth of the original's driving pass, and a frame is drawn
-  after every few steps: about 14 frames a second on a 50 MHz 68030 (the
-  original runs far faster on any machine newer than its own era).
+  as soon as the last is done, as many steps between as its time owes. A
+  slower machine keeps the game's speed with fewer frames, down to a
+  frame a second (the original runs far faster on any machine newer than
+  its own era).
 - The Ad Lib music and effects play through the Amiga's four sound
   channels, re-created from the Ad Lib's registers: close to the PC's
   sound, not identical to it.

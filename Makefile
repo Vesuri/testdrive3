@@ -36,7 +36,7 @@ help:
 	@echo 'make amiga          the Amiga image amiga/out/Td3.exe (production: IRQ0 from a CIA timer, AGA 256 colours, silent, the fixed step: the world a tenth of a pass a run)'
 	@echo 'make world-alone    the world run without the drawing in 2 passes of 3, against a control with the drawing effects synced (WORLD ALONE PASS, its plant caught), then measured without them into the crash'
 	@echo 'make amiga-25       the Amiga image with the sub-stepped world (open work 2e), build/amiga-25/out/Td3.exe, to try with TD3_EXE=../build/amiga-25/out/Td3.exe amiga/run.sh'
-	@echo 'make amiga-fixed    the Amiga image with the fixed step at another FIXED_TICKS=<n> (the least ticks a frame; 10, the default image'"'"'s), build/amiga-fixed-<n>/out/Td3.exe'
+	@echo 'make amiga-fixed    the Amiga image with the fixed step at another FIXED_TICKS=<n> (the least ticks a frame; 0, the default image'"'"'s), build/amiga-fixed-<n>/out/Td3.exe'
 	@echo 'make amiga-pass     the Amiga image with the original'"'"'s pacing, a whole pass a frame, build/amiga-pass/out/Td3.exe'
 	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), the joystick (TD3_JOY_OK), the quit to the Shell (TD3_QUIT_OK), then the plants'
 	@echo 'make package        the pre-alpha archive build/package/TestDrive3-<VERSION>.lha: the image without symbols, release/ReadMe, extracted and compared, a planted original refused (never committed: it holds translated game code)'
@@ -270,9 +270,9 @@ amiga-25: build/gen/port_frames.h build/gen/port_substep.h
 
 # The fixed step to try (open work 2f): the world a tenth of a pass a run, as many runs a frame
 # as the game time owes, the drawing left out of all but the last; FIXED_TICKS the frame's
-# least ticks (10 by default), build/amiga-fixed[-<ticks>]/out/Td3.exe.
-FIXED_TICKS ?= 10
-FIXED_DIR = build/amiga-fixed$(if $(filter 10,$(FIXED_TICKS)),,-$(FIXED_TICKS))
+# least ticks (0 by default, as the default image), build/amiga-fixed-<ticks>/out/Td3.exe.
+FIXED_TICKS ?= 0
+FIXED_DIR = build/amiga-fixed-$(FIXED_TICKS)
 amiga-fixed: build/gen/port_frames.h build/gen/port_substep.h
 	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
 	@mkdir -p "$(FIXED_DIR)"; test -e "$(FIXED_DIR)/Makefile" || ln -s ../../amiga/Makefile "$(FIXED_DIR)/Makefile"
@@ -364,7 +364,10 @@ SUBSTEP_QUIT := $(HOST_PLAY_KEYS),@28000=esc,@28700=y
 # budget; its plant (the speed's span 2 bytes) must fail. The fixed step with no floor
 # (--floor 0) at 640,000 instructions a tick (a fast machine's runs, shorter than a step's 2.9
 # ticks), straight: passes, clock and position as the original's; its plant (the drawn run not
-# waiting for its step to be owed) must fail.
+# waiting for its step to be owed) must fail. And from the same start on a slower machine
+# (--slow 30000: frames of about 50 ticks, longer than a pass, the world alone still within the
+# game time), straight: passes, clock and position as the original's at 40,000; its plant (a
+# frame's time past a pass not caught up, the old bound) must fail on the position.
 SUBSTEP_HOLD := @15000=enter,@16500=enter,@19000=a,@19300=a,@19600=a,@20000=up+
 substep-check: host
 	@$(ENV) ulimit -t 6000; ok=0; pids=; \
@@ -406,8 +409,12 @@ substep-check: host
 		> tmp/work/substep-check-floor.log 2>&1 & floor=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --mode fixed --floor 0 --tick 640000 --plant level \
 		> tmp/work/substep-check-level-plant.log 2>&1 & lplant=$$!; \
-	wait $$hold || ok=1; wait $$vplant && ok=1; wait $$floor || ok=1; wait $$lplant && ok=1; \
-	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant dash-plant preview preview-plant start start-plant hold speed-plant floor level-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --mode fixed --floor 0 --slow 30000 \
+		> tmp/work/substep-check-slow.log 2>&1 & slow=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --mode fixed --floor 0 --slow 30000 --plant long \
+		> tmp/work/substep-check-long-plant.log 2>&1 & gplant=$$!; \
+	wait $$hold || ok=1; wait $$vplant && ok=1; wait $$floor || ok=1; wait $$lplant && ok=1; wait $$slow || ok=1; wait $$gplant && ok=1; \
+	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant dash-plant preview preview-plant start start-plant hold speed-plant floor level-plant slow long-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
 	echo 'the fixed step with right held (measured, open work 2f):'; grep -v '^log:' tmp/work/substep-check-fixed-right.log | tail -n 4; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-plant.log && echo 'substep check plant: caught' \
 		|| { echo 'substep check plant: not caught'; ok=1; }; \
@@ -424,7 +431,9 @@ substep-check: host
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-speed-plant.log && grep -q "^  the speed's top" tmp/work/substep-check-speed-plant.log \
 		&& echo 'substep check speed plant: caught' || { echo 'substep check speed plant: not caught'; ok=1; }; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-level-plant.log && grep -q '^  the race clock' tmp/work/substep-check-level-plant.log \
-		&& echo 'substep check level plant: caught' || { echo 'substep check level plant: not caught'; ok=1; }; test $$ok -eq 0
+		&& echo 'substep check level plant: caught' || { echo 'substep check level plant: not caught'; ok=1; }; \
+	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-long-plant.log && grep -q '^  the position' tmp/work/substep-check-long-plant.log \
+		&& echo 'substep check long plant: caught' || { echo 'substep check long plant: not caught'; ok=1; }; test $$ok -eq 0
 
 # The world in fifths of a pass (tools/substep_probe.py, open work 2e), a measurement and not a
 # gate: from pass 400 of host-play's route, straight and with right held (from 380), 300 passes

@@ -328,9 +328,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       on the BIOS ticks) parts the runs by time, as in `make skip-draw`.
       (2), the fixed step (`src/port/port_substep.c`, port_substep 2; the default image since the
       owner's decision of 2026-12-09, `make amiga`, `amiga/out/Td3.exe`; `make amiga-fixed
-      FIXED_TICKS=<n>` another frame's least ticks, 10 by default): each run of
+      FIXED_TICKS=<n>` another frame's least ticks, 0 by default as the image's): each run of
       the loop a tenth of a pass (the substep hooks at f = 1/10, the once-a-pass changes kept
-      every tenth step, or after a run of 29 ticks or more, whose time is not owed: kept
+      every tenth step, or after a run of 146 ticks (1 s) or more, whose time is not owed: kept
       every step, the message box's trigger came back and every run waited 248 ticks), the
       game time owed in tenths of a tick, the drawing left out (the frame_site hooks skip
       their calls) while another step is owed, the drawn run waiting for the frame's ticks
@@ -420,8 +420,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       step) 1,000 runs, all drawn, passes +100, clock +20.0 s and the position 0 off as the
       original's; at 160,000 999 runs, 722 drawn, the position 45 off; at 40,000 983, 123 drawn,
       passes +99, 749 off (a pass 445); its plant (that wait left out) passes +149 and the
-      clock +81.0 s, caught (MEASURED). `make amiga-fixed FIXED_TICKS=0` builds it to try
-      (`build/amiga-fixed-0`); its rate on `a1200-030` not yet measured. Open: the owner's drive again (the
+      clock +81.0 s, caught (MEASURED). The floor 0 is the default image's (the owner, 2026-12-10,
+      after driving it; FIXED_TICKS 10 was before). A slow machine's frame is caught up in full up
+      to 1 s (port_substep_long; it was a pass, 29 ticks, so on `a1200-fast` the car hardly moved,
+      the owner's report), and at most 1 s of steps run undrawn in a row: `make substep-check`
+      --slow 30000 (frames of about 50 ticks), straight: 992 runs, 58 drawn, passes +100, clock
+      +20.0 s, the position 351 off as the original's at 40,000; its plant (the old bound) passes
+      +95 and the position 40,248 off, caught; at --slow 15,000 the world alone is slower than the
+      game time (518 runs, 6 drawn, passes +52) and no bound keeps the pace (MEASURED). Not yet
+      measured: the rate on `a1200-030` and on `a1200-fast`. Open: the owner's drive again (the
       opponent and the shaking are not reproduced on the host, only their causes' kind; the
       wheel's mark with the joystick); the 3D drawing's own counters a drawn frame (BC82-BC83, a blink, and
       BC85, 0E0A:4C7D-4C99) run at the frame rate, not the pass rate; the generator DS:00D2

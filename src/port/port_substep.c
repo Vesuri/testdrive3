@@ -22,6 +22,13 @@
 #include "port_substep.h"
 
 #define PS_TICKS 29             /* PORT_FRAME_CAP_TICKS (port_entry.i): the original's pass */
+/* The longest run whose time is owed, 1 s of the game's 145.65 ticks a second: a slow machine's
+ * frame up to it is caught up in full (its world at true speed, few frames); a longer one is a
+ * load or a wait in the loop, whose time is not owed (the drive with right held from pass 380
+ * reaches a wait of 247-251 ticks at pass 166 of the run, MEASURED: owed, it came again every
+ * step). The steps run without a drawing in a row are bounded by the same time, so a machine
+ * whose world alone is slower than the game time still draws. */
+#define PS_LONG 146
 
 #if defined TD3_SUBSTEP_FIXED
 uint8_t port_substep = 2;
@@ -46,6 +53,7 @@ uint8_t port_substep_skip;
  * (the main select screen's car preview, after a race is left mid-run) is never left out. */
 uint8_t port_substep_omit;
 uint8_t port_substep_alone = 1;  /* 0 (a harness's control): every fixed step drawn */
+uint16_t port_substep_long = PS_LONG; /* PS_TICKS (a harness's plant): a frame of a pass or more not caught up */
 uint8_t port_substep_level = 1;  /* 0 (a harness's plant): the drawn run's wait not held to the steps taken */
 uint16_t port_substep_scaled = 0xFFFF; /* bit n clear (a harness's plant): hook n not taken f */
 extern uint8_t port_frames;
@@ -58,6 +66,7 @@ static int32_t acc;             /* ticks of the runs since the last whole pass *
 static int32_t debt;            /* tenths of a tick of game time not yet stepped */
 static uint16_t last_now, frame_t0;
 static uint8_t steps;           /* steps since the last whole pass */
+static uint16_t undrawn;        /* steps run without a drawing in a row */
 static uint8_t dashed, dash_owed; /* the dashboard ran in this run; owed by a long run */
 static int8_t dash_run = -1;    /* this run draws the dashboard and the wheel (dash_now) */
 static int32_t rem_pos[3], rem_target, rem_heading, rem_pitch, rem_filter, rem_fall, rem_spring;
@@ -143,9 +152,9 @@ static void head(void)
 
 /* The fixed step's head: the game time since the last head (DGROUP:00A0, its ticks) owed in
  * tenths of a tick, this run's step of 2.9 ticks taken from it; the once-a-pass changes kept
- * every tenth step, or after a run of a whole pass's ticks or more (a load, the message box's
+ * every tenth step, or after a run of PS_LONG ticks or more (a load, the message box's
  * wait on the BIOS ticks: put back, its trigger came again every run), whose time is not owed; the run leaves the drawing out while another step is still owed after it
- * (at most PS_STEPS behind: a slower machine loses time rather than spiralling), and the
+ * (at most PS_LONG behind, and at most PS_LONG's steps undrawn in a row), and the
  * drawn run waits for the frame's ticks since its first step to reach port_substep_ticks (the
  * floor; 0 draws as soon as the last frame is done) and, ahead of the game time, until its step
  * is owed. */
@@ -157,10 +166,11 @@ static void head_fixed(void)
         port_frames = 0;
         debt = 0;
         steps = 0;
+        undrawn = 0;
         frame_t0 = now;
     } else {
         uint16_t dt = (uint16_t)(now - last_now);
-        if (dt >= PS_TICKS) {   /* a long run (a load, the message box's wait): a whole */
+        if (dt >= port_substep_long) {   /* a long run (a load, the message box's wait): a whole */
             steps = 0;          /* pass, as the original's, its time not owed */
             debt = PS_TICKS;
             if (!dashed)
@@ -177,11 +187,12 @@ static void head_fixed(void)
     }
     last_now = now;
     debt -= PS_TICKS;
-    if (debt > PS_TICKS * PS_STEPS)
-        debt = PS_TICKS * PS_STEPS;
+    if (debt > PS_LONG * PS_STEPS)
+        debt = PS_LONG * PS_STEPS;
     if (debt < -PS_TICKS * PS_STEPS)
         debt = -PS_TICKS * PS_STEPS;
-    port_substep_skip = port_substep_alone && debt >= PS_TICKS;
+    port_substep_skip = port_substep_alone && debt >= PS_TICKS && undrawn < PS_LONG * PS_STEPS / PS_TICKS;
+    undrawn = port_substep_skip ? undrawn + 1 : 0;
     port_substep_omit = port_substep_skip;
     dashed = 0;
     if (port_substep_skip) {
