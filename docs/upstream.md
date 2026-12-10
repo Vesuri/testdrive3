@@ -75,3 +75,4 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `tools/package_preinstalled.py` | Ultima Underworld `tools/package_preinstalled.py` at 6df60a9 | `--tag`, a variant's name in the archive's |
 | `amiga/Makefile` | Ultima Underworld `amiga/Makefile` at be7b027 | `PACE_CFLAGS` with no least ticks a frame (`TD3_SUBSTEP_TICKS=0`) |
 | `amiga/run.sh` | Ultima Underworld `amiga/run.sh` at be7b027 | the previous emulator stopped before the drives are replaced |
+| `src/platform/amiga/amiga_platform.c` | Ultima Underworld `src/platform/amiga/amiga_platform.c` at 1ea670d | `cia_tick` and `cia_key` claim IRQ0 (`rt_irq0_running`) before lowering the level and decide the next run back at it: a nested tick took the key `cia_key` had found ("IRQ 1 ... with no keyboard event") |

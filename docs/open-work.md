@@ -447,11 +447,12 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       run's. Open: the speed up a hill: the original from 55 to 46 (DS:124A's bits 8-23) over
       the climb from pass 1008, the fixed step 55 throughout, at every rate (40,000, 160,000 and
       640,000 instructions a tick; MEASURED), so the slope's pull on the speed comes from another
-      of the drawing's values, not yet found. Open: on `a1200-fast` with the throttle held
-      (`monitor key 4c 1`) the runtime stops after about 9 s of driving: "IRQ 1 for the program's
-      INT 09h handler with no keyboard event" (input.c rt_keyboard_latch, from rt_irq1_enter, the
-      ring empty though rt_irq1_ready found an event; the cause not yet found; RT_KEY_RING 16 and
-      Input.cpp's post has no full check). Open: the owner's drive again (the
+      of the drawing's values, not yet found. On `a1200-fast` with the throttle held
+      (`monitor key 4c 1`) the runtime stopped once in two drives after about 9 s: "IRQ 1 for the
+      program's INT 09h handler with no keyboard event": cia_key lowered the level before claiming
+      IRQ0 (rt_irq0_running), so a nested CIA tick delivered the key it had found; now claimed
+      first, as Ultima Underworld's 1ea670d (two 30 s drives without it, MEASURED; a race, not
+      gated). Open: the owner's drive again (the
       opponent and the shaking are not reproduced on the host, only their causes' kind; the
       wheel's mark with the joystick); the 3D drawing's own counters a drawn frame (BC82-BC83, a blink, and
       BC85, 0E0A:4C7D-4C99) run at the frame rate, not the pass rate; the generator DS:00D2
