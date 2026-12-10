@@ -74,3 +74,4 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `tools/package_preinstalled.py` | Ultima Underworld `tools/package_preinstalled.py` at 6df60a9 | the configured TD3 tree checked against its pins, the Amiga program and ReadMe beside it, the DOS README left out (one name with the ReadMe on AmigaDOS); an earlier archive moved to `.replaced/` |
 | `tools/package_preinstalled.py` | Ultima Underworld `tools/package_preinstalled.py` at 6df60a9 | `--tag`, a variant's name in the archive's |
 | `amiga/Makefile` | Ultima Underworld `amiga/Makefile` at be7b027 | `PACE_CFLAGS` with no least ticks a frame (`TD3_SUBSTEP_TICKS=0`) |
+| `amiga/run.sh` | Ultima Underworld `amiga/run.sh` at be7b027 | the previous emulator stopped before the drives are replaced |

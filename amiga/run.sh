@@ -20,6 +20,9 @@ TREE=../tmp/dos/configured/TD3
 
 # KS 3.1 sets the AGA bits in GfxBase only after SetPatch.
 [ -f "$SETPATCH" ] || { echo "SetPatch not found: $SETPATCH"; exit 1; }
+# Stop this directory's previous emulator before its drives are replaced: one still running
+# would read Td3 while it is copied ("bad loadfile hunk").
+fsuae_prepare
 RUN="$FSUAE_RUN"; DH0="$RUN/dh0"; DH1="$RUN/dh1"
 mkdir -p "$DH0/c" "$DH0/s" "$RUN/state"
 rm -rf "$DH1"; mkdir -p "$DH1"
@@ -31,7 +34,6 @@ cp -R "$TREE/." "$DH1/" && chmod -R u+w "$DH1"
 # A resumed .uss saved by a halted GDB session makes any build look frozen.
 rm -f "$RUN"/state/*.uss
 
-fsuae_prepare
 td3_machine
 JOY1="${JOY1:-none}"
 fsuae_options
