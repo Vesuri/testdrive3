@@ -428,7 +428,30 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       +20.0 s, the position 351 off as the original's at 40,000; its plant (the old bound) passes
       +95 and the position 40,248 off, caught; at --slow 15,000 the world alone is slower than the
       game time (518 runs, 6 drawn, passes +52) and no bound keeps the pace (MEASURED). Not yet
-      measured: the rate on `a1200-030` and on `a1200-fast`. Open: the owner's drive again (the
+      measured: the rate on `a1200-030`. On `a1200-fast` (the owner's drive, 2026-12-10: the nose
+      up in some frames while driving) the world alone is slower than the game time: a drawn
+      run every 51 steps (the undrawn bound), about 2.7 fields a step against the 1 owed, and
+      the pitch at the drawn runs over a flat start 4, 17, -37, 74, -7, 37, -40, 60, the horizon
+      rows 31 to 104 (MEASURED, a GDB fixture at the loop's head). The cause: the slope under the
+      car (BC91, the pitch's rate on the ground) is the background's search (0E0A:64E0-64FE, in
+      the drawing) of the road's pitch less the pitch DS:9445, at most 24 either way, set once a
+      drawn run; the steps between kept adding it past the road's pitch. Now the drawn run's aim
+      (BC91 plus the pitch) is kept and the difference taken again from the pitch at each pass's
+      first step, given to its ten (port_substep.c slope_step; taken every step it closed a tenth
+      of the gap a step, not the original's pass, and hid the pitch plant): on `a1200-fast` the pitch 1 to 8 and the horizon rows 53 to 59
+      over the same drive; `make substep-check` --climb --slow 30000: the pitch 0 to 15 and its
+      travel over the frames 15 as the original's over its passes, its plant (the slope as found)
+      23, caught (MEASURED). Keeping the drawing's calls every step instead (the projection and
+      the background) sent the pitch nose down (-15 a frame, the car as in the air) and each
+      step cost a frame's time (MEASURED): not the way. The aim itself is still the last drawn
+      run's. Open: the speed up a hill: the original from 55 to 46 (DS:124A's bits 8-23) over
+      the climb from pass 1008, the fixed step 55 throughout, at every rate (40,000, 160,000 and
+      640,000 instructions a tick; MEASURED), so the slope's pull on the speed comes from another
+      of the drawing's values, not yet found. Open: on `a1200-fast` with the throttle held
+      (`monitor key 4c 1`) the runtime stops after about 9 s of driving: "IRQ 1 for the program's
+      INT 09h handler with no keyboard event" (input.c rt_keyboard_latch, from rt_irq1_enter, the
+      ring empty though rt_irq1_ready found an event; the cause not yet found; RT_KEY_RING 16 and
+      Input.cpp's post has no full check). Open: the owner's drive again (the
       opponent and the shaking are not reproduced on the host, only their causes' kind; the
       wheel's mark with the joystick); the 3D drawing's own counters a drawn frame (BC82-BC83, a blink, and
       BC85, 0E0A:4C7D-4C99) run at the frame rate, not the pass rate; the generator DS:00D2

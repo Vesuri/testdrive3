@@ -52,6 +52,7 @@ uint8_t port_substep_skip;
  * the run's last drawing (the frame copy), so the 3D drawing reached outside the driving loop
  * (the main select screen's car preview, after a race is left mid-run) is never left out. */
 uint8_t port_substep_omit;
+uint8_t port_substep_surface = 1; /* 0 (a harness's plant): the slope left as the last drawn run's search found it */
 uint8_t port_substep_alone = 1;  /* 0 (a harness's control): every fixed step drawn */
 uint16_t port_substep_long = PS_LONG; /* PS_TICKS (a harness's plant): a frame of a pass or more not caught up */
 uint8_t port_substep_level = 1;  /* 0 (a harness's plant): the drawn run's wait not held to the steps taken */
@@ -67,6 +68,9 @@ static int32_t debt;            /* tenths of a tick of game time not yet stepped
 static uint16_t last_now, frame_t0;
 static uint8_t steps;           /* steps since the last whole pass */
 static uint16_t undrawn;        /* steps run without a drawing in a row */
+static int32_t slope_target;    /* the pitch the last drawn run's surface search aimed at */
+static int32_t slope_pass;      /* the slope for this pass, taken at its first step */
+static uint8_t slope_known;
 static uint8_t dashed, dash_owed; /* the dashboard ran in this run; owed by a long run */
 static int8_t dash_run = -1;    /* this run draws the dashboard and the wheel (dash_now) */
 static int32_t rem_pos[3], rem_target, rem_heading, rem_pitch, rem_filter, rem_fall, rem_spring;
@@ -150,6 +154,38 @@ static void head(void)
     save_once();
 }
 
+/* The slope under the car (BC91, the pitch's rate on the ground, 096F:0565-057C): the
+ * background's surface search (0E0A:64E0-64FE, in the drawing) sets it to the pitch the road
+ * asks for less the pitch DS:9445, at most 24 either way, once a drawn run; the world adds its
+ * part every step. Left as found, a run of steps without a drawing kept adding the drawn run's
+ * difference, past the road's pitch, and the next drawn run took it back (the owner's drive on
+ * a1200-fast, 2026-12-10: the nose up in some frames, more the longer a frame). So the drawn
+ * run's aim is kept (BC91 plus the pitch at the next head) and the difference taken again from
+ * the pitch at the first step of each pass, as the original's search once a pass, and given to
+ * every step of the pass (the pitch hooks take f of it); the aim itself is the last drawn run's. */
+static int32_t clamp24(int32_t d)
+{
+    return d > 24 ? 24 : d < -24 ? -24 : d;
+}
+
+static void slope_step(void)
+{
+    if (!port_substep_surface || !port_substep_alone)
+        return;
+    int32_t pitch = get16(0x9445);
+    if (!port_substep_skip) {   /* the last run drew: its search set BC91 */
+        slope_target = get16(0xBC91) + pitch;
+        if (!slope_known)
+            slope_pass = get16(0xBC91);
+        slope_known = 1;
+    }
+    if (!slope_known)
+        return;
+    if (steps == 0)             /* this run starts a pass */
+        slope_pass = clamp24(slope_target - pitch);
+    put16(0xBC91, slope_pass);
+}
+
 /* The fixed step's head: the game time since the last head (DGROUP:00A0, its ticks) owed in
  * tenths of a tick, this run's step of 2.9 ticks taken from it; the once-a-pass changes kept
  * every tenth step, or after a run of PS_LONG ticks or more (a load, the message box's
@@ -186,6 +222,7 @@ static void head_fixed(void)
             frame_t0 = now;     /* the last run drew: this one starts a frame */
     }
     last_now = now;
+    slope_step();
     debt -= PS_TICKS;
     if (debt > PS_LONG * PS_STEPS)
         debt = PS_LONG * PS_STEPS;

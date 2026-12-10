@@ -26,6 +26,12 @@ tick, frames longer than a pass) against the original at --tick: the fixed step 
 the original's pace, catching up a slow frame's whole time (port_substep_long, 1 s); --plant long
 sets that back to a pass (29 ticks), so a slow frame's time past a pass is lost: it must fail.
 
+--climb also checks the pitch's range over the climb against the original's (by 1) and its
+travel (the sum of its changes) over the frames against the original's over its passes (+ 2);
+with --slow the world runs on a slower machine (frames of many steps); --plant slope leaves the slope under
+the car as the last drawn run's search found it (port_substep_surface 0), so the steps between
+frames keep adding the drawn run's difference past the road's pitch: it must fail (2026-12-10,
+the owner's drive on a1200-fast: the nose up in some frames).
 --climb checks the pitch instead, over the climb from pass 1008 of the straight route (the
 pitch DS:9445 0 to 9 at pass 1014, 15 at 1046, MEASURED): the original's largest change of the
 pitch in a pass bounds its change between any two drawn runs (a frame) of the sub-stepped world,
@@ -142,20 +148,26 @@ def climb(keys, a):
             h.e.write(h.syms['port_substep'], bytes([mode]))
             if a.plant == 'pitch':
                 h.e.write(h.syms['port_substep_scaled'], struct.pack('>H', 0xF0FF))
+            if a.plant == 'slope':
+                h.e.write(h.syms['port_substep_surface'], b'\0')
+            if a.slow:
+                m.tick = a.slow
         t0, last, worst, frames, top = m.get(0xA0, 2), pitch(m), 0, 0, 0
-        step_last, step_worst = last, 0
+        step_last, step_worst, lo, hi, travel = last, 0, last, last, 0
         while (m.get(0xA0, 2) - t0) & 0xFFFF < 1200:
             m.run_pass()
             p = pitch(m)
-            step_worst, step_last = max(step_worst, abs(p - step_last)), p
+            step_worst, step_last, lo, hi = max(step_worst, abs(p - step_last)), p, min(lo, p), max(hi, p)
             if mode and h.mem(h.syms['port_substep_skip'], 1)[0]:
                 continue
+            travel += abs(p - last)
             worst, frames, top, last = max(worst, abs(p - last)), frames + 1, max(top, abs(p)), p
         # the fixed step: every step (a tenth of a pass) bounded, as a frame can span more
         # than a pass of game time on the host (22-35 ticks here; 9-12 on a1200-030)
-        seen[name] = (step_worst if mode == 2 else worst, frames, top, worst)
-    (ow, of, ot, _), (ww, wf, wt, wframe) = seen['original'], seen['world']
-    tag = (' (fixed step)' if a.mode == 'fixed' else '') + (f' (plant {a.plant})' if a.plant else '')
+        seen[name] = (step_worst if mode == 2 else worst, frames, top, worst, lo, hi, travel)
+    (ow, of, ot, _, olo, ohi, otr), (ww, wf, wt, wframe, wlo, whi, wtr) = seen['original'], seen['world']
+    tag = (' (fixed step)' if a.mode == 'fixed' else '') + (f' (slow {a.slow})' if a.slow else '') \
+        + (f' (plant {a.plant})' if a.plant else '')
     print(f'climb from pass {start}: the original {of} passes, the pitch to {ot}, at most {ow} a pass; '
           f'the world {wf} frames, the pitch to {wt}, at most {ww} a ' + ('step' if a.mode == 'fixed' else 'frame')
           + (f' ({wframe} a frame)' if a.mode == 'fixed' else ''))
@@ -165,6 +177,15 @@ def climb(keys, a):
     if ww > ow:
         print('SUBSTEP CHECK FAIL' + tag + f': the pitch changes {ww} between ' + ('steps' if a.mode == 'fixed' else 'frames') + ', more than the '
               f'original\'s {ow} in a pass')
+        return 1
+    print(f'the pitch from {wlo} to {whi} against the original\'s {olo} to {ohi}; its travel over the frames {wtr} '
+          f'against the original\'s {otr} over its passes')
+    if wlo < olo - 1 or whi > ohi + 1:
+        print('SUBSTEP CHECK FAIL' + tag + f': the pitch from {wlo} to {whi}, past the original\'s {olo} to {ohi} (by more than 1)')
+        return 1
+    if wtr > otr + 2:
+        print('SUBSTEP CHECK FAIL' + tag + f': the pitch travels {wtr} over the frames, more than the original\'s {otr} + 2 '
+              '(it goes past the road\'s pitch and back)')
         return 1
     print('SUBSTEP CHECK PASS' + tag + ' (climb)')
     return 0
@@ -300,7 +321,7 @@ def main() -> int:
     ap.add_argument('--keys', required=True)
     ap.add_argument('--start', type=int, default=400)
     ap.add_argument('--ticks', type=int, default=2900)
-    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long'])
+    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long', 'slope'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview, host instructions')
