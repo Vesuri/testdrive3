@@ -214,6 +214,7 @@
 #define FM_LOOP_INDEX 1
 #define FM_EFFECT_ATTACK_END 1
 #define FM_EFFECT_SHORT_FADE 0      /* the example's; no fm_effect caller here (no capture) */
+#define FM_RHYTHM 1                 /* the songs strike rhythm-mode drums (BDh bit 5; the smoke's drums gate) */
 #define SB_QUEUE 0                 /* no Sound Blaster */
 #define FM_LEVEL_SHIFT 5           /* no sample channel: full scale */
 #define FM_RESERVE_SLOTS 0

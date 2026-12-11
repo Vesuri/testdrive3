@@ -110,7 +110,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    start left unshown no display settles there, so (INFERRED) the game leaves the driving
    loop after the collision and gdb waits for a visit that never comes until the CPU limit
    ends the run. The display check needs a stop that does not depend on the loop.
-   The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev 9e626d8;
+   The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev bf41cd6;
    `paula_out.c` at delay 1 and steps off, the owner's decisions), with the rhythm-mode drums
    from a kit the build makes from the reference's OPL traces (`make opl-traces`: the title,
    the menus, the drive route; 2133 strikes, 14 sounds, 55,148 bytes). `fm-render` on the
@@ -128,15 +128,22 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    (MEASURED): a strike whose patch writes straddle the field's register copy, an in-between
    state the kit's 8 field phases lack, played with the kit's sound of the same drum (AmigaXDev);
    the smoke allows them and fails on a render at a strike (`fm_drum_renders`, AmigaXDev
-   9e626d8: the kit has none of that drum; the kit's plant renders 8). Next sync (AmigaXDev
-   bf41cd6 or later: rhythm-mode drums a build option, `FM_RHYTHM`, default 0): add `#define
-   FM_RHYTHM 1` to `src/port/port_config.h` in the same commit, or the drums go silent and
-   channels 6-8 play melodic (fm-drum-kit refuses `FM_RHYTHM` 0, so `make amiga` stops); it
-   brings 2615173 (the backend about 14% cheaper, AmigaXDev's harness): measure as usual. With steps on (`-DTD3_PO_STEPS=1`, 8b72642, delay 0) `a1200-030` took 6.60 lines
+   9e626d8: the kit has none of that drum; the kit's plant renders 8). The rhythm-mode drums are on
+   (`FM_RHYTHM` 1, AmigaXDev bf41cd6: a build option, default 0; fm-drum-kit refuses 0). At
+   bf41cd6 against 9e626d8 (delay 1, matched windows): `a1200-fast` 58.06 and 59.71 lines, 49 of
+   483 and 60 of 468 late; `a1200-030` 3.20 and 3.11 against 2.48 and 2.49, 38 restarts each
+   (MEASURED, the new image possibly with two tick counters outside the field task; other
+   windows unmatched, 34 against 180 restarts; reported to AmigaXDev). Open: the title music's tempo is uneven (the owner): on
+   the title (`a1200-030`, 1500 fields) 3166 of 4376 ticks are run by the next CIA tick, not
+   their own, because the delay at 16D31 polls INT 1Ah and each poll is a service holding the
+   tick (`rt_irq_mask`, 3154 of 3162 posts; production has no poll points); `paula_out` stamps
+   a key-on at the tick its delivery ran in, so their notes start a tick (6.9 ms) late and the
+   others on time (MEASURED). The fix is shared (the stamp by the tick owed, or a service's
+   return running a posted tick): sent to AmigaXDev. With steps on (`-DTD3_PO_STEPS=1`, 8b72642, delay 0) `a1200-030` took 6.60 lines
    against 3.64 at b69a0f3, with 174 restarts against 33 with steps off; 8b72642 at delay 1
    once measured 4.84 with 175 restarts, then 2.56 with 37 (MEASURED): the 1500 fields start
    at a frame count, not at a song's first key-on, so they may cover another part of the music
-   (INFERRED, AmigaXDev). Open: the measurement anchored to the first key-on. Open: the 47
+   (INFERRED, AmigaXDev). Open: the measurement anchored to the first key-on. Open: the 49
    late starts on `a1200-fast` (the field task up to 1,091 lines; the machine already can't
    keep the game time).
 2. Separate the simulation from the rendering and draw interpolated frames between world
