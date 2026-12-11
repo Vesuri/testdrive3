@@ -110,6 +110,20 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    start left unshown no display settles there, so (INFERRED) the game leaves the driving
    loop after the collision and gdb waits for a visit that never comes until the CPU limit
    ends the run. The display check needs a stop that does not depend on the loop.
+   Open: the next sync of `src/runtime/` from AmigaXDev (pushed: c43fb52; d848abc, the re-hoster's
+   voice choice; d88cf62, the OPL rhythm mode's drums, which the title song uses and which are
+   silent until then) changes the sound's output for the same OPL input, and needs
+   `src/platform/amiga/Audio.cpp`'s copy of `rt_opl_keyon` widened from 9 to FM_KEYS (15; the
+   drums' counts at 9-14), else fm_field reads past it; `rt_opl_keyon_at` becomes 10 long
+   (the drums' tick at 9). Sync rt_entry.s, runtime.h, ports.c and audio/fm_paula.c,
+   fm_paula.h and fm_onset.c together (the AmigaXDev maintenance session, 2026-12-10). With
+   f5bf1d4 the drums can be rendered at start from a table made in the build
+   (`share/dos-runtime/tools/fm-drum-kit -c src/port -n td3_drums -o build/.../td3_drums.h`
+   from one DOSREF_OPL=1 trace a song; generated, never committed) and loaded after each
+   fm_init by `fm_drum_kit(td3_drums, td3_drums_COUNT, store, td3_drums_BYTES)`, `store` in
+   Chip RAM; fm_drum_misses counts the strikes rendered on the spot (a song missing from the
+   traces). The title's trace (a run of the reference with DOSREF_OPL=1 on the title screen,
+   121 s) gives 14 sounds, 54,860 bytes, 0 misses; the other songs need theirs.
 2. Separate the simulation from the rendering and draw interpolated frames between world
    steps (design "Frame rate"; shared `playbooks/fixed-time-simulation.md` and
    `simulation-and-presentation.md`): the world at true speed, and frames as fast as the
@@ -452,7 +466,24 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       program's INT 09h handler with no keyboard event": cia_key lowered the level before claiming
       IRQ0 (rt_irq0_running), so a nested CIA tick delivered the key it had found; now claimed
       first, as Ultima Underworld's 1ea670d (two 30 s drives without it, MEASURED; a race, not
-      gated). Open: the owner's drive again (the
+      gated). Off the road (the owner's drive on `a1200-fast`, 2026-12-10: the drawing slowed to a
+      crawl, the world went on) the scenery's tables (0E0A:6FCC, called at 0E0A:76C9 before the
+      drawing's 0E0A:33C2, read by the projection, the objects, the cars and the road) cost 42,000
+      instructions a pass against too few to show on the road (MEASURED: make pass-map, pass 421
+      with right held), and they were built every step; now only in a run that draws
+      (substep_scenery, port_substep_omit): the undrawn step 12,672 instructions off the road
+      against 12,506 on it (the fixed step's steps mapped, pass 421); `make substep-check`
+      --scenery: 135 builds in 823 runs (135 drawn), the world 41 off and the heading 54 off the
+      same run building them every step (a pass 352), its plant caught (MEASURED); so a little of
+      the tables reaches the world (INFERRED: through 13F9D or 0E0A:4C5F). The screen's shake
+      (0E0A:0EA0 from 0E0A:75FE, the CRTC start on the AGA copper) is in the drawing: counted
+      down once a drawn run, not once a pass (44 in 126 drawn runs against the original's 33 in
+      83 passes, MEASURED), so its pace follows the frame rate. Open. The undrawn step's largest
+      part, 9,745 of 12,500 instructions on and off the road, is 0E0A:5EFD (13F9D, from 11488:
+      the objects near the car against A42B's list, A56F/A6AF, B32F, distances; a collision
+      check, INFERRED), 584 in the original's whole pass (MEASURED): what makes it ten times
+      longer in an undrawn step is not yet found, and a step a quarter of its cost would let
+      `a1200-fast` keep the game time. Open: the owner's drive again (the
       opponent and the shaking are not reproduced on the host, only their causes' kind; the
       wheel's mark with the joystick); the 3D drawing's own counters a drawn frame (BC82-BC83, a blink, and
       BC85, 0E0A:4C7D-4C99) run at the frame rate, not the pass rate; the generator DS:00D2

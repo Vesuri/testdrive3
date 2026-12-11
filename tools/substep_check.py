@@ -134,6 +134,62 @@ def run(keys, start, ticks, on, plant, mode=1, alone=True, tick=40_000, floor=No
                 trip=trip(m) - t0, pass_trip=abs(S.signed(m.get(0x124A, 2), 1 << 16)) / max(m.get(0x946F, 4), 1))
 
 
+def scenery(keys, a):
+    """Off the road (the keys holding right from pass 380, --start 370), the fixed step: the
+    scenery's tables (0E0A:6FCC, called at 0E0A:76C9 before the drawing; 42,000 instructions a
+    pass off the road, MEASURED: make pass-map) built only in runs that draw, at most one more
+    than the drawn runs, and the world as the same fixed step's with them built every step (the
+    hook untaken), within a pass of travel and of turn: the tables feed only the drawing. (Against
+    the original the fixed step with right held parts by several passes either way: open work
+    2f.) --plant scenery leaves the hook untaken in the run checked: it must fail (2026-12-10, the
+    owner's drive on a1200-fast: the drawing slowed to a crawl off the road)."""
+    out = {}
+    for name, untaken in (('every step', True), ('checked', a.plant == 'scenery')):
+        m = S.Machine(keys, a.start, a.tick)
+        h = m.h
+        h.e.write(h.syms['port_substep'], b'\x02')
+        if untaken:
+            h.e.write(h.syms['port_substep_scaled'], struct.pack('>H', 0xFFFF & ~(1 << 15)))
+        seen = [0]
+
+        @S.U.CODE_CB
+        def built(uc, addr, size, user, seen=seen):
+            seen[0] += 1
+
+        h.e.hook_range(S.U.HOOK_CODE, built, h.syms['T_1506C'], h.syms['T_1506C'])
+        a0, runs, drawn, moved, last = m.get(0xA0, 2), 0, 0, 0, (m.get(0x125A, 4), m.get(0x125E, 4))
+        while (m.get(0xA0, 2) - a0) & 0xFFFF < a.ticks:
+            m.run_pass()
+            runs += 1
+            drawn += not h.mem(h.syms['port_substep_skip'], 1)[0]
+            xz = (m.get(0x125A, 4), m.get(0x125E, 4))
+            moved, last = moved + abs(xz[0] - last[0]) + abs(xz[1] - last[1]), xz
+        out[name] = dict(runs=runs, drawn=drawn, built=seen[0], x=last[0], z=last[1], heading=m.get(0x1246, 2),
+                         passes=m.get(0xBCED, 1), moved=moved)
+    r, c = out['every step'], out['checked']
+    per_pass = r['moved'] / max(a.ticks / 29, 1)
+    dist = abs(c['x'] - r['x']) + abs(c['z'] - r['z'])
+    dh = abs(S.signed(c['heading'] - r['heading'], 1 << 16))
+    tag = ' (fixed step) (scenery)' + (f' (plant {a.plant})' if a.plant else '')
+    print(f"off the road over {a.ticks} ticks: {c['runs']} runs ({c['drawn']} drawn), the scenery's tables built "
+          f"{c['built']} times (every step: {r['built']}); against the run building them every step the position "
+          f"{dist} off (a pass {per_pass:.0f}), the heading {dh} off")
+    bad = []
+    if r['built'] < r['runs']:
+        bad.append(f"the control built the tables {r['built']} times in {r['runs']} runs: not every step")
+    if c['built'] > c['drawn'] + 1:
+        bad.append(f"the scenery's tables built {c['built']} times in {c['drawn']} drawn runs")
+    if dist > per_pass:
+        bad.append(f'the position {dist} off the control\'s, more than a pass of travel ({per_pass:.0f})')
+    if dh > 64:
+        bad.append(f'the heading {dh} off the control\'s, more than 64')
+    if bad:
+        print('SUBSTEP CHECK FAIL' + tag + ':\n  ' + '\n  '.join(bad))
+        return 1
+    print('SUBSTEP CHECK PASS' + tag)
+    return 0
+
+
 def pitch(m):
     return S.signed(m.get(0x9445, 2), 1 << 16)
 
@@ -321,18 +377,21 @@ def main() -> int:
     ap.add_argument('--keys', required=True)
     ap.add_argument('--start', type=int, default=400)
     ap.add_argument('--ticks', type=int, default=2900)
-    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long', 'slope'])
+    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long', 'slope', 'scenery'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview, host instructions')
     ap.add_argument('--climb', action='store_true')
     ap.add_argument('--mode', choices=['f', 'fixed'], default='f')
     ap.add_argument('--tick', type=int, default=40_000, help='host instructions an IRQ0 tick')
+    ap.add_argument('--scenery', action='store_true', help='off the road: the scenery\'s tables only in drawn runs (scenery)')
     ap.add_argument('--slow', type=int, help='the world run only, from the start: host instructions an IRQ0 tick (a slower machine than the original\'s --tick)')
     ap.add_argument('--floor', type=int, help="with --mode fixed, the frame's least ticks (port_substep_ticks; the host image's 6 unless set)")
     ap.add_argument('--draw-all', action='store_true', help='with --mode fixed, every step drawn (a control)')
     a = ap.parse_args()
     keys = [tuple(x.split('=', 1)) for x in a.keys.split(',') if x]
+    if a.scenery:
+        return scenery(keys, a)
     if a.climb:
         return climb(keys, a)
     if a.preview:

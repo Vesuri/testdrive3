@@ -340,6 +340,8 @@ int port_substep_hook(uint32_t id)
         return !whole_pass();
     case 14:                    /* 078C:04BA-04BB, the wheel's drawing: with the dashboard */
         return !dash_now();
+    case 15:                    /* 0E0A:76C9, the scenery's tables for the drawing: with it */
+        return port_substep == 2 && port_substep_omit;
     }
     return 0;
 }
