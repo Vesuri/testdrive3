@@ -128,7 +128,11 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    (MEASURED): a strike whose patch writes straddle the field's register copy, an in-between
    state the kit's 8 field phases lack, played with the kit's sound of the same drum (AmigaXDev);
    the smoke allows them and fails on a render at a strike (`fm_drum_renders`, AmigaXDev
-   9e626d8: the kit has none of that drum; the kit's plant renders 8). With steps on (`-DTD3_PO_STEPS=1`, 8b72642, delay 0) `a1200-030` took 6.60 lines
+   9e626d8: the kit has none of that drum; the kit's plant renders 8). Next sync (AmigaXDev
+   bf41cd6 or later: rhythm-mode drums a build option, `FM_RHYTHM`, default 0): add `#define
+   FM_RHYTHM 1` to `src/port/port_config.h` in the same commit, or the drums go silent and
+   channels 6-8 play melodic (fm-drum-kit refuses `FM_RHYTHM` 0, so `make amiga` stops); it
+   brings 2615173 (the backend about 14% cheaper, AmigaXDev's harness): measure as usual. With steps on (`-DTD3_PO_STEPS=1`, 8b72642, delay 0) `a1200-030` took 6.60 lines
    against 3.64 at b69a0f3, with 174 restarts against 33 with steps off; 8b72642 at delay 1
    once measured 4.84 with 175 restarts, then 2.56 with 37 (MEASURED): the 1500 fields start
    at a frame count, not at a song's first key-on, so they may cover another part of the music
