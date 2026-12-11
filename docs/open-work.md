@@ -110,8 +110,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    start left unshown no display settles there, so (INFERRED) the game leaves the driving
    loop after the collision and gdb waits for a visit that never comes until the CPU limit
    ends the run. The display check needs a stop that does not depend on the loop.
-   The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev b69a0f3,
-   committed there but not yet pushed when synced; `paula_out.c` at delay 0 with steps, the
+   The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev b69a0f3; `paula_out.c` at delay 0 with steps, the
    owner's choice by ear), with the rhythm-mode drums from a kit the build makes from the
    reference's OPL traces (`make opl-traces`: the title, the menus, the drive route; 2133
    strikes, 14 sounds, 55,148 bytes). `fm-render` on the traces: the title 1143 restarts before,
@@ -426,6 +425,8 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       held (port_substep 1, make amiga-25's): passes +83 against the original's +92, the clock
       16.6 s against 19.2, at 8bc404d as now and with this change's spans, hooks and B6B8 all
       undone in the image (MEASURED); the cause not yet found (not B6C2, not in the table).
+      Straight it now fails too (129 runs, passes +98 against +100), at 53eb23a as with the
+      near check's change (MEASURED); not yet looked into.
       The frame's floor (port_substep_ticks) can be 0, the frame drawn as soon as the last is
       done and its steps as many as its time owes (the owner's question, 2026-12-10): a drawn
       run past what is owed (debt below 0, a frame shorter than its step's 2.9 ticks) now also
@@ -478,12 +479,26 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       the tables reaches the world (INFERRED: through 13F9D or 0E0A:4C5F). The screen's shake
       (0E0A:0EA0 from 0E0A:75FE, the CRTC start on the AGA copper) is in the drawing: counted
       down once a drawn run, not once a pass (44 in 126 drawn runs against the original's 33 in
-      83 passes, MEASURED), so its pace follows the frame rate. Open. The undrawn step's largest
-      part, 9,745 of 12,500 instructions on and off the road, is 0E0A:5EFD (13F9D, from 11488:
-      the objects near the car against A42B's list, A56F/A6AF, B32F, distances; a collision
-      check, INFERRED), 584 in the original's whole pass (MEASURED): what makes it ten times
-      longer in an undrawn step is not yet found, and a step a quarter of its cost would let
-      `a1200-fast` keep the game time. Open: the owner's drive again (the
+      83 passes, MEASURED), so its pace follows the frame rate. Open. The undrawn step's largest part,
+      9,600 of 12,600 instructions, is 0E0A:4C5F (called at 0E0A:33CC: the object and car
+      records near the car, A431-A488, B331-B396, BA8C-BA8F, read by the drawing, the check
+      0E0A:5EFD and the next pass's 156CA). Built only in runs that draw or complete a pass, the
+      undrawn step fell from 0.25 ticks to 0.03 straight and 0.58 to 0.09 with right held (at
+      40,000 instructions a tick), but from the race's start with the throttle held
+      (`substep-check`'s hold) the fixed run went over a pass's budget at tick 22,568, the clock
+      15.8 s against 21.6 s and the speed's top 227,760 against 284,010 (MEASURED): something
+      reads the records between drawn runs (INFERRED: the opponent beside the car at the start);
+      not found, so they are built every step. Open. The check 0E0A:5EFD runs once a pass, in
+      the run completing it, as in the original (substep_near): run every step, its count
+      followed the drawing, and off the road the world was 41 off and the heading 54 off the same
+      fixed step building the scenery every step (bee49db); now 0 and 0. `make substep-check
+      --near`: the check run 99 times in 992 runs (100 completing a pass), the undrawn step 0.20
+      ticks against 0.25 straight and 0.63 against 0.67 with right held, the world within 135 and
+      0 straight, 23 and 24 with right held of the run checking every step; its plant caught
+      (MEASURED). Open: the fixed step with right held against the
+      original (reported, not gated): 769 off and heading 526 at bee49db, now 1,320 and 1,062; that
+      comparison has moved with changes away from the steering before (1,343, 818, 769), the
+      route amplifying small differences off the road; not yet understood. Open: the owner's drive again (the
       opponent and the shaking are not reproduced on the host, only their causes' kind; the
       wheel's mark with the joystick); the 3D drawing's own counters a drawn frame (BC82-BC83, a blink, and
       BC85, 0E0A:4C7D-4C99) run at the frame rate, not the pass rate; the generator DS:00D2

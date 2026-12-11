@@ -377,9 +377,12 @@ SUBSTEP_QUIT := $(HOST_PLAY_KEYS),@28000=esc,@28700=y
 # frame's time past a pass not caught up, the old bound) must fail on the position. The climb
 # on the same slower machine: the pitch's range and its travel over the frames as the
 # original's (the slope taken again from the pitch at each step); its plant (the slope as the
-# last drawn run found it) must fail on the travel. Off the road with right held: the scenery's
+# last drawn run found it) must fail (at 15,000 instructions a tick: the undrawn step is cheap
+# enough that at 30,000 frames came too often to show it). Off the road with right held: the scenery's
 # tables (0E0A:6FCC) built only in drawn runs and the world as the run building them every
-# step; its plant (built every step) must fail on the count.
+# step; its plant (built every step) must fail on the count. The check of the objects near
+# the car (0E0A:5EFD) once a pass, straight and with right held, the world as the run checking
+# every step; its plant must fail on the count.
 SUBSTEP_HOLD := @15000=enter,@16500=enter,@19000=a,@19300=a,@19600=a,@20000=up+
 substep-check: host
 	@$(ENV) ulimit -t 6000; ok=0; pids=; \
@@ -425,9 +428,9 @@ substep-check: host
 		> tmp/work/substep-check-slow.log 2>&1 & slow=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --mode fixed --floor 0 --slow 30000 --plant long \
 		> tmp/work/substep-check-long-plant.log 2>&1 & gplant=$$!; \
-	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --climb --mode fixed --slow 30000 \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --climb --mode fixed --slow 15000 \
 		> tmp/work/substep-check-slow-climb.log 2>&1 & sclimb=$$!; \
-	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --climb --mode fixed --slow 30000 --plant slope \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --climb --mode fixed --slow 15000 --plant slope \
 		> tmp/work/substep-check-slope-plant.log 2>&1 & oplant=$$!; \
 	wait $$hold || ok=1; wait $$vplant && ok=1; wait $$floor || ok=1; wait $$lplant && ok=1; wait $$slow || ok=1; wait $$gplant && ok=1; \
 	wait $$sclimb || ok=1; wait $$oplant && ok=1; \
@@ -435,8 +438,14 @@ substep-check: host
 		> tmp/work/substep-check-scenery.log 2>&1 & scen=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_RIGHT)' --scenery --start 370 --ticks 2400 --plant scenery \
 		> tmp/work/substep-check-scenery-plant.log 2>&1 & eplant=$$!; \
-	wait $$scen || ok=1; wait $$eplant && ok=1; \
-	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant dash-plant preview preview-plant start start-plant hold speed-plant floor level-plant slow long-plant slow-climb slope-plant scenery scenery-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --near \
+		> tmp/work/substep-check-near.log 2>&1 & recs=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_RIGHT)' --near --start 370 --ticks 2400 \
+		> tmp/work/substep-check-near-right.log 2>&1 & recr=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --near --plant near \
+		> tmp/work/substep-check-near-plant.log 2>&1 & rplant=$$!; \
+	wait $$scen || ok=1; wait $$eplant && ok=1; wait $$recs || ok=1; wait $$recr || ok=1; wait $$rplant && ok=1; \
+	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant dash-plant preview preview-plant start start-plant hold speed-plant floor level-plant slow long-plant slow-climb slope-plant scenery scenery-plant near near-right near-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
 	echo 'the fixed step with right held (measured, open work 2f):'; grep -v '^log:' tmp/work/substep-check-fixed-right.log | tail -n 4; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-plant.log && echo 'substep check plant: caught' \
 		|| { echo 'substep check plant: not caught'; ok=1; }; \
@@ -459,7 +468,9 @@ substep-check: host
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-slope-plant.log && grep -q "the pitch travels\|past the original's" tmp/work/substep-check-slope-plant.log \
 		&& echo 'substep check slope plant: caught' || { echo 'substep check slope plant: not caught'; ok=1; }; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-scenery-plant.log && grep -q "scenery's tables built" tmp/work/substep-check-scenery-plant.log \
-		&& echo 'substep check scenery plant: caught' || { echo 'substep check scenery plant: not caught'; ok=1; }; test $$ok -eq 0
+		&& echo 'substep check scenery plant: caught' || { echo 'substep check scenery plant: not caught'; ok=1; }; \
+	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-near-plant.log && grep -q 'the check run' tmp/work/substep-check-near-plant.log \
+		&& echo 'substep check near plant: caught' || { echo 'substep check near plant: not caught'; ok=1; }; test $$ok -eq 0
 
 # The world in fifths of a pass (tools/substep_probe.py, open work 2e), a measurement and not a
 # gate: from pass 400 of host-play's route, straight and with right held (from 380), 300 passes

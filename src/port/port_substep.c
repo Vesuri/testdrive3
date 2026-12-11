@@ -52,6 +52,7 @@ uint8_t port_substep_skip;
  * the run's last drawing (the frame copy), so the 3D drawing reached outside the driving loop
  * (the main select screen's car preview, after a race is left mid-run) is never left out. */
 uint8_t port_substep_omit;
+uint8_t port_substep_near = 1;    /* 0 (a harness's plant): 0E0A:5EFD every step */
 uint8_t port_substep_surface = 1; /* 0 (a harness's plant): the slope left as the last drawn run's search found it */
 uint8_t port_substep_alone = 1;  /* 0 (a harness's control): every fixed step drawn */
 uint16_t port_substep_long = PS_LONG; /* PS_TICKS (a harness's plant): a frame of a pass or more not caught up */
@@ -342,6 +343,8 @@ int port_substep_hook(uint32_t id)
         return !dash_now();
     case 15:                    /* 0E0A:76C9, the scenery's tables for the drawing: with it */
         return port_substep == 2 && port_substep_omit;
+    case 16:                    /* 0E0A:33E8, the check near the car: once a pass */
+        return port_substep == 2 && port_substep_near && !whole_pass();
     }
     return 0;
 }

@@ -190,6 +190,81 @@ def scenery(keys, a):
     return 0
 
 
+def near(keys, a):
+    """The fixed step: the check of the objects near the car (0E0A:5EFD, called at 0E0A:33E8)
+    only in the run completing a pass, once a pass as in the original, at most one more than
+    those, and the world as the same fixed step's running it every step (port_substep_near 0):
+    the pass counter within 1, the clock within 1 s, the position within a pass of travel, the
+    heading within a pass of its turn (at least 64), the pitch's range within 1. Reports the
+    undrawn runs' ticks a step. --plant near runs it every step in the run checked: it must fail."""
+    out = {}
+    for name, every in (('every step', True), ('checked', a.plant == 'near')):
+        m = S.Machine(keys, a.start, a.tick)
+        h = m.h
+        h.e.write(h.syms['port_substep'], b'\x02')
+        if every:
+            h.e.write(h.syms['port_substep_near'], b'\0')
+        seen = [0]
+
+        @S.U.CODE_CB
+        def built(uc, addr, size, user, seen=seen):
+            seen[0] += 1
+
+        h.e.hook_range(S.U.HOOK_CODE, built, h.syms['T_13F9D'], h.syms['T_13F9D'])
+        a0, c0, p0 = m.get(0xA0, 2), clock(m), m.get(0xBCED, 1)
+        runs = drawn = whole = moved = turned = undrawn_ticks = 0
+        last, t_last, lo, hi, hd = (m.get(0x125A, 4), m.get(0x125E, 4)), a0, pitch(m), pitch(m), m.get(0x1246, 2)
+        while (m.get(0xA0, 2) - a0) & 0xFFFF < a.ticks:
+            pb = m.get(0xBCED, 1)
+            m.run_pass()
+            runs += 1
+            skipped = h.mem(h.syms['port_substep_skip'], 1)[0]
+            drawn += not skipped
+            whole += m.get(0xBCED, 1) != pb
+            t = m.get(0xA0, 2)
+            undrawn_ticks += (t - t_last) & 0xFFFF if skipped else 0
+            t_last = t
+            xz = (m.get(0x125A, 4), m.get(0x125E, 4))
+            moved, last = moved + abs(xz[0] - last[0]) + abs(xz[1] - last[1]), xz
+            turned, hd = turned + abs(S.signed(m.get(0x1246, 2) - hd, 1 << 16)), m.get(0x1246, 2)
+            p = pitch(m)
+            lo, hi = min(lo, p), max(hi, p)
+        out[name] = dict(runs=runs, drawn=drawn, whole=whole, built=seen[0], x=last[0], z=last[1], turned=turned,
+                         heading=m.get(0x1246, 2), passes=(m.get(0xBCED, 1) - p0) & 0xFF, clock=clock(m) - c0,
+                         moved=moved, lo=lo, hi=hi, undrawn=undrawn_ticks / max(runs - drawn, 1))
+    r, c = out['every step'], out['checked']
+    per_pass = r['moved'] / max(r['passes'], 1)
+    turn = max(64, r['turned'] / max(r['passes'], 1))
+    dist = abs(c['x'] - r['x']) + abs(c['z'] - r['z'])
+    dh = abs(S.signed(c['heading'] - r['heading'], 1 << 16))
+    tag = ' (fixed step) (near)' + (f' (plant {a.plant})' if a.plant else '')
+    print(f"over {a.ticks} ticks: {c['runs']} runs ({c['drawn']} drawn, {c['whole']} completing a pass), the check "
+          f"run {c['built']} times (every step: {r['built']} in {r['runs']}); undrawn {c['undrawn']:.2f} ticks a step "
+          f"against {r['undrawn']:.2f}; against the run checking every step: passes +{c['passes']}/+{r['passes']}, "
+          f"clock +{c['clock']:.1f}/+{r['clock']:.1f} s, the position {dist} off (a pass {per_pass:.0f}), the heading "
+          f"{dh} off (a pass {turn:.0f}), the pitch {c['lo']}..{c['hi']} against {r['lo']}..{r['hi']}")
+    bad = []
+    if r['built'] < r['runs']:
+        bad.append(f"the control ran the check {r['built']} times in {r['runs']} runs: not every step")
+    if c['built'] > c['whole'] + 1:
+        bad.append(f"the check run {c['built']} times, more than the {c['whole']} whole runs")
+    if abs(c['passes'] - r['passes']) > 1:
+        bad.append(f"the pass counter +{c['passes']} against +{r['passes']}")
+    if abs(c['clock'] - r['clock']) > 1:
+        bad.append(f"the race clock +{c['clock']:.1f} s against +{r['clock']:.1f} s")
+    if dist > per_pass:
+        bad.append(f'the position {dist} off the control\'s, more than a pass of travel ({per_pass:.0f})')
+    if dh > turn:
+        bad.append(f'the heading {dh} off the control\'s, more than a pass of its turn ({turn:.0f})')
+    if c['lo'] < r['lo'] - 1 or c['hi'] > r['hi'] + 1:
+        bad.append(f"the pitch {c['lo']}..{c['hi']} against the control's {r['lo']}..{r['hi']}")
+    if bad:
+        print('SUBSTEP CHECK FAIL' + tag + ':\n  ' + '\n  '.join(bad))
+        return 1
+    print('SUBSTEP CHECK PASS' + tag)
+    return 0
+
+
 def pitch(m):
     return S.signed(m.get(0x9445, 2), 1 << 16)
 
@@ -377,13 +452,14 @@ def main() -> int:
     ap.add_argument('--keys', required=True)
     ap.add_argument('--start', type=int, default=400)
     ap.add_argument('--ticks', type=int, default=2900)
-    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long', 'slope', 'scenery'])
+    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long', 'slope', 'scenery', 'near'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview, host instructions')
     ap.add_argument('--climb', action='store_true')
     ap.add_argument('--mode', choices=['f', 'fixed'], default='f')
     ap.add_argument('--tick', type=int, default=40_000, help='host instructions an IRQ0 tick')
+    ap.add_argument('--near', action='store_true', help='the check of the objects near the car once a pass (near)')
     ap.add_argument('--scenery', action='store_true', help='off the road: the scenery\'s tables only in drawn runs (scenery)')
     ap.add_argument('--slow', type=int, help='the world run only, from the start: host instructions an IRQ0 tick (a slower machine than the original\'s --tick)')
     ap.add_argument('--floor', type=int, help="with --mode fixed, the frame's least ticks (port_substep_ticks; the host image's 6 unless set)")
@@ -392,6 +468,8 @@ def main() -> int:
     keys = [tuple(x.split('=', 1)) for x in a.keys.split(',') if x]
     if a.scenery:
         return scenery(keys, a)
+    if a.near:
+        return near(keys, a)
     if a.climb:
         return climb(keys, a)
     if a.preview:
