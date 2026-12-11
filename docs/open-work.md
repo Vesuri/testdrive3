@@ -110,7 +110,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    start left unshown no display settles there, so (INFERRED) the game leaves the driving
    loop after the collision and gdb waits for a visit that never comes until the CPU limit
    ends the run. The display check needs a stop that does not depend on the loop.
-   The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev b3ab791;
+   The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev 9e626d8;
    `paula_out.c` at delay 1 and steps off, the owner's decisions), with the rhythm-mode drums
    from a kit the build makes from the reference's OPL traces (`make opl-traces`: the title,
    the menus, the drive route; 2133 strikes, 14 sounds, 55,148 bytes). `fm-render` on the
@@ -127,9 +127,8 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    included, and in one `a1200-030` measurement run at b3ab791 delay 0, none in the others
    (MEASURED): a strike whose patch writes straddle the field's register copy, an in-between
    state the kit's 8 field phases lack, played with the kit's sound of the same drum (AmigaXDev);
-   the smoke allows 3. Open: the misses and the renders at a strike are one count
-   (`fm_drum_misses`; the kit's plant gives 8); AmigaXDev 9e626d8 adds `fm_drum_renders`: at
-   the next sync the gate fails on a render and allows the same-drum fallbacks. With steps on (`-DTD3_PO_STEPS=1`, 8b72642, delay 0) `a1200-030` took 6.60 lines
+   the smoke allows them and fails on a render at a strike (`fm_drum_renders`, AmigaXDev
+   9e626d8: the kit has none of that drum; the kit's plant renders 8). With steps on (`-DTD3_PO_STEPS=1`, 8b72642, delay 0) `a1200-030` took 6.60 lines
    against 3.64 at b69a0f3, with 174 restarts against 33 with steps off; 8b72642 at delay 1
    once measured 4.84 with 175 restarts, then 2.56 with 37 (MEASURED): the 1500 fields start
    at a frame count, not at a song's first key-on, so they may cover another part of the music

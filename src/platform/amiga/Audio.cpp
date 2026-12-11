@@ -51,7 +51,8 @@ volatile uint32_t amiga_audio_audible = 0;    // of those, with a voice given a 
 volatile uint32_t amiga_audio_onsets = 0;     // key-on restarts started on their time (po_stats.timed)
 volatile uint32_t amiga_audio_onsets_late = 0;    // whose time had passed (po_stats.late)
 volatile uint32_t amiga_audio_untimed = 0;    // with no tick kept: at the vertical blank (po_stats.untimed)
-volatile uint32_t amiga_audio_drum_misses = 0;    // drum sounds rendered at a strike (fm_drum_misses)
+volatile uint32_t amiga_audio_drum_misses = 0;    // strikes not in the kit (fm_drum_misses)
+volatile uint32_t amiga_audio_drum_renders = 0;   // of those, rendered at the strike (fm_drum_renders)
 volatile uint32_t amiga_audio_service_lines = 0;  // raster lines in the field task's audio, in all
 volatile uint32_t amiga_audio_service_max = 0;    // and the most in one field
 }
@@ -97,6 +98,7 @@ static void counters()
     amiga_audio_onsets_late = po_stats.late;
     amiga_audio_untimed = po_stats.untimed;
     amiga_audio_drum_misses = fm_drum_misses;
+    amiga_audio_drum_renders = fm_drum_renders;
 }
 
 bool Audio::begin()

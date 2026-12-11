@@ -93,16 +93,16 @@ if !($snd * 2 >= $fields && $audible * 4 >= $snd * 3 && amiga_audio_restarts > $
   quit 1
 end
 # The drums: the rhythm-mode drum sounds the route strikes from the kit rendered at start
-# (Audio.cpp fm_drum_kit, from the reference's OPL traces, make opl-traces). fm_drum_misses
-# counts a strike not in the kit, played with the kit's sound of the same drum or, with none,
-# rendered at the strike. A strike whose patch writes straddle the field's register copy is
-# an in-between state the kit's 8 field phases may lack (AmigaXDev, MEASURED on the three
-# traces: 14 sounds at 8 phases, 27 at 512, not levelling off), so a few come and go between
-# runs; at most 3 over the route. Many mean a song missing from the traces (the kit's plant,
-# no kit loaded: 8).
-printf "TD3_SMOKE_DRUMS misses=%u\n", amiga_audio_drum_misses
-if amiga_audio_drum_misses > 3
-  printf "TD3_SMOKE_FAIL at %d passes: the drums, %u rendered at a strike\n", $passes, amiga_audio_drum_misses
+# (Audio.cpp fm_drum_kit, from the reference's OPL traces, make opl-traces), none rendered at
+# a strike (fm_drum_renders: the kit has none of that drum, a song missing from the traces;
+# the kit's plant, no kit loaded, renders 8). A strike not in the kit with the kit's sound of
+# the same drum (fm_drum_misses less the renders) is allowed: a strike whose patch writes
+# straddle the field's register copy is an in-between state the kit's 8 field phases may lack
+# (AmigaXDev, MEASURED on the three traces: 14 sounds at 8 phases, 27 at 512, not levelling
+# off), and they come and go between runs.
+printf "TD3_SMOKE_DRUMS misses=%u renders=%u\n", amiga_audio_drum_misses, amiga_audio_drum_renders
+if amiga_audio_drum_renders > 0
+  printf "TD3_SMOKE_FAIL at %d passes: the drums, %u rendered at a strike\n", $passes, amiga_audio_drum_renders
   quit 1
 end
 # The note timing: key-on restarts started at their key-on's tick plus the backend's delay
