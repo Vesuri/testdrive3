@@ -15,7 +15,7 @@
 /* OPL2 ROM tables: -log2(sin) quarter wave and 2^-x, x 1/256 steps (the
  * closed forms reproduce them exactly). Paula volume of an attenuation in
  * 0.1875 dB steps. */
-static const uint16_t logsin[256] = {
+FM_ALIGNED static const uint16_t logsin[256] = {
     2137, 1731, 1543, 1419, 1326, 1252, 1190, 1137, 1091, 1050, 1013, 979,
     949, 920, 894, 869, 846, 825, 804, 785, 767, 749, 732, 717,
     701, 687, 672, 659, 646, 633, 621, 609, 598, 587, 576, 566,
@@ -39,7 +39,7 @@ static const uint16_t logsin[256] = {
     2, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0,
     0, 0, 0, 0,
 };
-static const uint16_t exptab[256] = {
+FM_ALIGNED static const uint16_t exptab[256] = {
     4084, 4074, 4062, 4052, 4040, 4030, 4020, 4008, 3998, 3986, 3976, 3966,
     3954, 3944, 3932, 3922, 3912, 3902, 3890, 3880, 3870, 3860, 3848, 3838,
     3828, 3818, 3808, 3796, 3786, 3776, 3766, 3756, 3746, 3736, 3726, 3716,
@@ -63,7 +63,7 @@ static const uint16_t exptab[256] = {
     2132, 2128, 2122, 2116, 2110, 2104, 2098, 2092, 2088, 2082, 2076, 2070,
     2064, 2060, 2054, 2048,
 };
-static const uint8_t voltab[224] = {
+FM_ALIGNED static const uint8_t voltab[224] = {
     64, 63, 61, 60, 59, 57, 56, 55, 54, 53, 52, 50, 49, 48, 47, 46,
     45, 44, 43, 42, 41, 41, 40, 39, 38, 37, 36, 36, 35, 34, 33, 33,
     32, 31, 31, 30, 29, 29, 28, 27, 27, 26, 26, 25, 25, 24, 24, 23,
@@ -79,9 +79,9 @@ static const uint8_t voltab[224] = {
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
 };
-static const uint8_t mt[16] = {1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 20, 24, 24, 30, 30};
-static const uint8_t kslrom[16] = {0, 32, 40, 45, 48, 51, 53, 55, 56, 58, 59, 60, 61, 62, 63, 64};
-static const uint8_t kslshift[4] = {8, 1, 2, 0};
+FM_ALIGNED static const uint8_t mt[16] = {1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 20, 24, 24, 30, 30};
+FM_ALIGNED static const uint8_t kslrom[16] = {0, 32, 40, 45, 48, 51, 53, 55, 56, 58, 59, 60, 61, 62, 63, 64};
+FM_ALIGNED static const uint8_t kslshift[4] = {8, 1, 2, 0};
 /* register offset of each channel's modulator; its carrier is 3 above */
 static const uint8_t op_off[9] = {0, 1, 2, 8, 9, 10, 16, 17, 18};
 
@@ -96,7 +96,13 @@ static const uint8_t op_off[9] = {0, 1, 2, 8, 9, 10, 16, 17, 18};
 #define MOD_STEP 4                  /* 0.75 dB quantization; keys retain 0.1875 dB units */
 #define MOD_SILENT 384               /* steps: 72 dB down, no modulation */
 #define MOD_HOLD 0                  /* do not hold a stale timbre */
-#define CACHE 64
+#if FM_LOOP_INDEX
+/* a slot per pool page: most loops are a page, and a loop evicted while its key recurs costs a
+ * render again (one game's chip-rate loops were half re-renders at 64 slots) */
+#define CACHE 256
+#else
+#define CACHE 64                    /* each lookup scans every slot */
+#endif
 #define LOOP_LOG 12                  /* longest period loop, 4096 bytes */
 #define RENDER_BUDGET FM_VOICES     /* every selected voice can follow its envelope */
 /* An additive channel (C0 bit 0) outputs both operators; its key's high word
@@ -111,16 +117,21 @@ static const uint8_t op_off[9] = {0, 1, 2, 8, 9, 10, 16, 17, 18};
 #define FB_SETTLE 32                /* samples before a feedback loop's period */
 /* A feedback loop's render runs the modulator at the chip's rate: key bits 50-57 hold its chip
  * samples per loop sample in eighths (RATE8_MIN-RATE8_MAX), from the loop's Paula period. Only
- * where the rate shows: a loop shorter than 128 bytes, or a modulator loud enough for its
- * feedback (attenuation `matt` under chip_matt[fb]: feedback 4 under 6 dB, 5 under 9, 6 under
- * 12, 7 always). Quieter, the loop's own rate has the chip rate's harmonics within the chip
- * rate's own spread over neighbouring rates (feedback 1-3 within 0.25 dB), for a fraction of
- * the render: most feedback renders are of those. */
+ * where the rate shows, a modulator loud enough for its feedback (attenuation `matt` under
+ * chip_matt[fb]: feedback 4 under 6 dB, 5 under 9, 6 under 12, 7 always). Quieter, the loop's
+ * own rate has the chip rate's harmonics within the chip rate's own spread over neighbouring
+ * rates (feedback 1-3 within 0.25 dB), for a fraction of the render: most feedback renders are
+ * of those. A loop shorter than 128 bytes shows it with a softer modulator (chip_matt_short:
+ * feedback 1-6 under 21 dB, 7 always): 3-9 dB apart within 15 dB of full level, on average
+ * within 0.1 dB from 21 dB down (on five games' traces; feedback 7 there up to 0.9 dB).
+ * At most 2 chip samples per loop sample: 4 sounds the same on noise patches by ear and
+ * doubles a high loop's chip-rate render. */
 #define RATE8 50
 #define RATE8_MIN 8
-#define RATE8_MAX 32
-static const uint16_t chip_matt[8] = {0, 0, 0, 0, 32, 48, 64, 0xffff};
-#define CHIP_RATE(fb, lg, matt) ((fb) && ((lg) < 7 || (matt) < chip_matt[fb]))
+#define RATE8_MAX 16
+FM_ALIGNED static const uint16_t chip_matt[8] = {0, 0, 0, 0, 32, 48, 64, 0xffff};
+FM_ALIGNED static const uint16_t chip_matt_short[8] = {0, 112, 112, 112, 112, 112, 112, 0xffff};
+#define CHIP_RATE(fb, lg, matt) ((fb) && (matt) < ((lg) < 7 ? chip_matt_short[fb] : chip_matt[fb]))
 /* eighths of chip samples per Paula period unit, 16.16: 2^40 / PERIOD_NUM (folded at compile time) */
 #define RATE_K_PAL ((uint32_t)((1ull << 40) / PERIOD_NUM_PAL))
 #define RATE_K_NTSC ((uint32_t)((1ull << 40) / PERIOD_NUM_NTSC))
@@ -137,7 +148,7 @@ enum { ATTACK, DECAY, SUSTAIN, RELEASE };
  * cut it in mid-waveform. */
 #define UNISON_DIV 64
 FM_ALIGNED uint16_t fm_layers[FM_SOURCES];
-static const uint8_t power_add[64] = {16, 16, 15, 15, 14, 14, 13, 13, 12, 12, 12, 11, 11, 10, 10, 10,
+FM_ALIGNED static const uint8_t power_add[64] = {16, 16, 15, 15, 14, 14, 13, 13, 12, 12, 12, 11, 11, 10, 10, 10,
     9, 9, 9, 8, 8, 8, 8, 7, 7, 7, 7, 6, 6, 6, 6, 5, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3,
     3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1};
 
@@ -165,15 +176,20 @@ FM_ALIGNED static int8_t *pool;
 static uint16_t pool_pages;
 FM_ALIGNED static uint8_t page_used[256];
 static uint16_t first_free;         /* lowest free page, pool_pages if none */
+static uint16_t pages_free;         /* free pages: none, no fit to look for */
+static uint16_t slot_hint;          /* no free slot below it */
 /* cache slots: keys and field stamps apart for short scans */
 FM_ALIGNED static uint64_t cache_key[CACHE];
-FM_ALIGNED static uint32_t cache_used[CACHE];
+FM_ALIGNED static uint32_t cache_used[CACHE];   /* a free slot's 0xffffffff */
 FM_ALIGNED static struct entry cache[CACHE];
+static uint16_t cache_n;           /* slots holding a key */
+static uint16_t hand;              /* the eviction scan's next slot */
+#define EVICT_SAMPLE 16             /* evictable loops compared a miss */
 #if FM_LOOP_INDEX
 /* the slots by key: a bucket's first slot, each slot's next in its bucket
  * (-1 none). A key is in one slot at most: a slot takes a key only on its miss. */
-#define BUCKETS 64
-static int8_t bucket[BUCKETS], chain[CACHE];
+#define BUCKETS 256
+FM_ALIGNED static int16_t bucket[BUCKETS], chain[CACHE];
 #endif
 FM_ALIGNED static uint32_t stamp;
 /* per voice: the last command and what it was made from */
@@ -452,35 +468,36 @@ static void render_add_run(int8_t *dst, uint16_t settle, uint16_t bytes, const u
 
 /* A feedback loop at the chip's rate: r8 / 8 chip samples a loop sample, each loop sample the
  * mean of its chip samples' outputs; the phases step by a whole period's cycles over the loop's
- * chip samples exactly (the remainder carried), so the loop ends where it began. cc, cm: the
+ * chip samples (to half a step of the chip's phase), so the loop ends where it began. cc, cm: the
  * carrier's and modulator's cycles a loop, 16.16. Additive (cnt): the modulator's output
  * through lo and the unmodulated carrier through wc/lc, the sum halved. */
-static void render_chip_rate(int8_t *dst, uint16_t bytes, const uint16_t *wm, const uint16_t *lm,
-    const int16_t *cw, const uint16_t *lo, const uint16_t *wc, const uint16_t *lc, uint32_t cc, uint32_t cm,
-    uint8_t fb, uint8_t cnt, uint16_t r8)
+static inline __attribute__((always_inline)) void render_chip_rate(int8_t *dst, uint16_t bytes,
+    const uint16_t *wm, const uint16_t *lm, const int16_t *cw, const uint16_t *lo, const uint16_t *wc,
+    const uint16_t *lc, uint32_t cc, uint32_t cm, uint8_t fb, uint8_t cnt, uint16_t r8)
 {
-    uint32_t steps = ((uint32_t)bytes * r8 + 4) >> 3, settle = ((uint32_t)FB_SETTLE * r8 + 4) >> 3;
-    uint32_t ic = cc / steps, rc = cc % steps, im = cm / steps, rm = cm % steps;
-    uint32_t pc = 0, pm = 0, ec = 0, em = 0, k = 0, next, q, r;
+    uint32_t steps = ((uint32_t)bytes * r8 + 4) >> 3, settle = FB_SETTLE;
+    /* the phases 6.26, the chip's 10-bit phase in the high word (a swap, not a shift): a loop
+     * is under 64 cycles (cc, cm under 2^22), and the increments' rounding moves its end at most
+     * a quarter step of the chip's phase (2^-27 a sample, 2^14 samples at most) */
+    uint32_t ic = ((cc << 10) + steps / 2) / steps, im = ((cm << 10) + steps / 2) / steps;
+    uint32_t pc = 0, pm = 0, k = 0, next, q, r;
     int16_t p1 = 0, p2 = 0, m, c;
     int32_t sum;
     uint16_t i, w, n;
 #define CHIP_STEP do { \
-        w = wm[(uint16_t)((pm >> 6) + ((p1 + p2) >> (9 - fb))) & 0x3ff]; \
+        w = wm[(uint16_t)((pm >> 16) + ((p1 + p2) >> (9 - fb))) & 0x3ff]; \
         m = (int16_t)(lm[w & 0x7fff] ^ (uint16_t)((int16_t)w >> 15)); \
         if (cnt) { \
             int16_t o = (int16_t)(lo[w & 0x7fff] ^ (uint16_t)((int16_t)w >> 15)); \
-            uint16_t v = wc[(uint16_t)(pc >> 6) & 0x3ff]; \
+            uint16_t v = wc[(uint16_t)(pc >> 16) & 0x3ff]; \
             c = (int16_t)(((int16_t)(lc[v & 0x7fff] ^ (uint16_t)((int16_t)v >> 15)) + o) >> 1); \
         } else { \
-            c = cw[(uint16_t)((pc >> 6) + m) & 0x3ff]; \
+            c = cw[(uint16_t)((pc >> 16) + m) & 0x3ff]; \
         } \
         p2 = p1; \
         p1 = m; \
         pc += ic; \
-        if ((ec += rc) >= steps) { ec -= steps; ++pc; } \
         pm += im; \
-        if ((em += rm) >= steps) { em -= steps; ++pm; } \
     } while (0)
     for (k = 0; k < settle; ++k) {
         CHIP_STEP;
@@ -545,7 +562,7 @@ static uint16_t rate8(uint32_t period, uint8_t lg)
 /* per drum bit (hi-hat, top cymbal, tom, snare, bass drum) its output operator, ops[] */
 static const uint8_t drum_op[5] = {14, 17, 16, 15, 13};
 /* per operator 12-17 the drum bit keying it */
-static const uint8_t drum_bit[6] = {4, 4, 0, 3, 2, 1};
+FM_ALIGNED static const uint8_t drum_bit[6] = {4, 4, 0, 3, 2, 1};
 /* what the render callback makes: a drum alone (drum_one < 5) from drum_opl, else drum_n
  * samples mixed at their gains (1.15) */
 FM_ALIGNED static const uint8_t *drum_opl;
@@ -576,7 +593,7 @@ FM_ALIGNED static uint16_t drum_bytes[CACHE];
 FM_ALIGNED static uint64_t kit_key[FM_DRUM_KIT_MAX];
 FM_ALIGNED static const int8_t *kit_data[FM_DRUM_KIT_MAX];
 FM_ALIGNED static uint16_t kit_bytes[FM_DRUM_KIT_MAX];
-static uint8_t kit_drum[FM_DRUM_KIT_MAX];
+FM_ALIGNED static uint8_t kit_drum[FM_DRUM_KIT_MAX];
 static uint16_t kit_n;
 FM_ALIGNED uint32_t fm_drum_misses;
 
@@ -735,9 +752,13 @@ static __attribute__((noinline)) void render(int8_t *dst, uint64_t key, uint16_t
     }
     if (fb && r8) {
         uint16_t mo = (uint16_t)((key >> ADD_MOD) & 511), co = (uint16_t)((key >> ADD_CAR) & 511);
-        render_chip_rate(dst, bytes, wm, lm, cw, linear_exp + ((uint32_t)mo << 3), wave[wfc],
-                         linear_exp + ((uint32_t)co << 3), ((uint32_t)mt[mc] << 16) / g, ((uint32_t)mt[mm] << 16) / g,
-                         fb, cnt, r8);
+        const uint16_t *lo = linear_exp + ((uint32_t)mo << 3), *lc = linear_exp + ((uint32_t)co << 3);
+        uint32_t cc = ((uint32_t)mt[mc] << 16) / g, cm = ((uint32_t)mt[mm] << 16) / g;
+        if (cnt) {      /* each connection its own loop: the test out of the chip samples */
+            render_chip_rate(dst, bytes, wm, lm, cw, lo, wave[wfc], lc, cc, cm, fb, 1, r8);
+        } else {
+            render_chip_rate(dst, bytes, wm, lm, cw, lo, wave[wfc], lc, cc, cm, fb, 0, r8);
+        }
     } else if (cnt) {
         uint16_t mo = (uint16_t)((key >> ADD_MOD) & 511), co = (uint16_t)((key >> ADD_CAR) & 511);
         render_add_run(dst, fb ? FB_SETTLE : 0, bytes, wm, lm, linear_exp + ((uint32_t)mo << 3),
@@ -768,8 +789,8 @@ void fm_init(int8_t *p, uint32_t bytes)
     for (i = 0; i < 256; ++i) {
         page_used[i] = 0;
     }
-    for (first_free = 0; first_free < pool_pages && page_used[first_free]; ++first_free) {
-    }
+    first_free = 0;
+    pages_free = pool_pages;
     for (i = 0; i < FM_KEYS; ++i) last_keyon[i] = 0;
     drum.mask = drum.fields = drum.hit = 0;
     kit_n = 0;
@@ -789,7 +810,11 @@ void fm_init(int8_t *p, uint32_t bytes)
     }
     for (i = 0; i < CACHE; ++i) {
         cache_key[i] = 0;
+        cache_used[i] = 0xffffffffu;
     }
+    cache_n = 0;
+    hand = 0;
+    slot_hint = 0;
 #if FM_LOOP_INDEX
     for (i = 0; i < BUCKETS; ++i) {
         bucket[i] = -1;
@@ -837,10 +862,10 @@ static int16_t loop_for(uint64_t key, uint16_t bytes, int render_ok)
     uint32_t oldest;
     int16_t slot = -1;
 #if FM_LOOP_INDEX
-    int8_t s, *link;
-    for (s = bucket[bucket_of(key)]; s >= 0; s = chain[(uint8_t)s]) {
-        if (cache_key[(uint8_t)s] == key) {
-            cache_used[(uint8_t)s] = stamp;
+    int16_t s, *link;
+    for (s = bucket[bucket_of(key)]; s >= 0; s = chain[s]) {
+        if (cache_key[s] == key) {
+            cache_used[s] = stamp;
             return s;
         }
     }
@@ -855,23 +880,37 @@ static int16_t loop_for(uint64_t key, uint16_t bytes, int render_ok)
     if (!render_ok) {
         return -1;
     }
-    for (i = 0; i < CACHE; ++i) {
+    for (i = slot_hint; cache_n < CACHE && i < CACHE; ++i) {
         if (!cache_key[i]) {
             slot = (int16_t)i;
             break;
         }
     }
-    /* grid runs wholly below the first free page are held */
-    p = fit_from((uint16_t)(first_free - first_free % pages), pool_pages, pages);
+    slot_hint = i;
+    /* grid runs wholly below the first free page are held; a full pool (most misses once it
+     * fills) has nothing to look for */
+    p = pages_free >= pages ? fit_from((uint16_t)(first_free - first_free % pages), pool_pages, pages) : NO_FIT;
     while (p == NO_FIT || slot < 0) {
-        /* evict the least recently used loop no voice may still play */
+        /* evict a loop no voice may still play: the least recently used of the next EVICT_SAMPLE
+         * such loops from the hand (all 256 scanned on every miss cost more than the hits exact
+         * LRU kept; 16 renders up to 4% more than 64 and costs less in all, the scan included).
+         * A free slot's use time is the latest, so one test passes it over */
         k = CACHE;
         oldest = stamp - fm_keep;
-        for (i = 0; i < CACHE; ++i) {
-            if (cache_used[i] < oldest && cache_key[i]) {
-                oldest = cache_used[i];
-                k = i;
+        {
+            uint16_t h = hand, seen = 0;
+            uint32_t limit = oldest;
+            for (n = 0; n < CACHE && seen < EVICT_SAMPLE; ++n) {
+                if (cache_used[h] < limit) {
+                    ++seen;
+                    if (cache_used[h] < oldest) {
+                        oldest = cache_used[h];
+                        k = h;
+                    }
+                }
+                h = (uint16_t)((h + 1) & (CACHE - 1));
             }
+            hand = h;
         }
         if (k == CACHE) {
             return -1;
@@ -881,15 +920,21 @@ static int16_t loop_for(uint64_t key, uint16_t bytes, int render_ok)
         for (i = 0; i < n; ++i) {
             page_used[a + i] = 0;
         }
+        pages_free = (uint16_t)(pages_free + n);
         if (a < first_free) {
             first_free = a;
         }
 #if FM_LOOP_INDEX
-        for (link = &bucket[bucket_of(cache_key[k])]; *link != (int8_t)k; link = &chain[(uint8_t)*link]) {
+        for (link = &bucket[bucket_of(cache_key[k])]; *link != (int16_t)k; link = &chain[*link]) {
         }
         *link = chain[k];
 #endif
         cache_key[k] = 0;
+        cache_used[k] = 0xffffffffu;
+        --cache_n;
+        if (k < slot_hint) {
+            slot_hint = k;
+        }
         if (slot < 0) {
             slot = (int16_t)k;
         }
@@ -902,14 +947,18 @@ static int16_t loop_for(uint64_t key, uint16_t bytes, int render_ok)
     for (k = 0; k < pages; ++k) {
         page_used[p + k] = 1;
     }
-    if (p == first_free) {
+    pages_free = (uint16_t)(pages_free - pages);
+    if (!pages_free) {
+        first_free = pool_pages;
+    } else if (p == first_free) {
         for (first_free = (uint16_t)(p + pages); first_free < pool_pages && page_used[first_free]; ++first_free) {
         }
     }
     cache_key[slot] = key;
+    ++cache_n;
 #if FM_LOOP_INDEX
     chain[slot] = bucket[bucket_of(key)];
-    bucket[bucket_of(key)] = (int8_t)slot;
+    bucket[bucket_of(key)] = (int16_t)slot;
 #endif
     cache_used[slot] = stamp;
     cache[slot].page = p;
@@ -1072,6 +1121,21 @@ static uint16_t mod_quant(uint16_t raw)
  * level (rendered within the field's step budget, else the step before's loop), its volume the
  * command's moved by the louder operator's change from `mid` (the field's middle). The period
  * holds: a step whose loop length would change keeps the command's loop. */
+/* Channels c and d play one instrument: the same connection and feedback, and per operator the
+ * same multiplier and waveform (their levels may differ). Different instruments on one note
+ * are not unison: one loop at their summed level plays neither's timbre or level. */
+static uint8_t same_patch(const uint8_t *opl, uint8_t c, uint8_t d)
+{
+    uint8_t k, ws = (opl[1] & 0x20) != 0;
+    if ((opl[0xc0 + c] ^ opl[0xc0 + d]) & 0x0f) return 0;
+    for (k = 0; k < 2; ++k) {
+        uint8_t oc = (uint8_t)(op_off[c] + 3 * k), od = (uint8_t)(op_off[d] + 3 * k);
+        if ((opl[0x20 + oc] ^ opl[0x20 + od]) & 0x0f) return 0;
+        if (ws && ((opl[0xe0 + oc] ^ opl[0xe0 + od]) & 3)) return 0;
+    }
+    return 1;
+}
+
 /* Channel c's steps' envelopes (step_op, step_mod): each step's from the steps' start
  * (step_from), the total level's ramp carried on to its time. Only for a voiced channel. */
 static void step_env(const uint8_t *opl, uint8_t c)
@@ -1243,7 +1307,7 @@ static void drum_patch_regs(const struct fm_drum_patch *p, uint8_t *opl)
 
 uint16_t fm_drum_bytes(const struct fm_drum_patch *p)
 {
-    static uint8_t opl[256];
+    FM_ALIGNED static uint8_t opl[256];
     drum_patch_regs(p, opl);
     drum_opl = opl;
     return (uint16_t)(drum_render(0, DRUM_MAX, 0, p->drum) + DRUM_PAD);
@@ -1251,7 +1315,7 @@ uint16_t fm_drum_bytes(const struct fm_drum_patch *p)
 
 uint16_t fm_drum_kit(const struct fm_drum_patch *kit, uint16_t n, int8_t *store, uint32_t bytes)
 {
-    static uint8_t opl[256];
+    FM_ALIGNED static uint8_t opl[256];
     uint32_t used = 0;
     uint16_t i, j, size;
     uint64_t key;
@@ -1413,6 +1477,58 @@ static int8_t choose_channel(int16_t *score, uint8_t first, uint8_t last)
 #else
 #define VOICE_RESERVED(i) (mute_mask & FM_RESERVE(i))
 #endif
+/* fm_field: channel c's operators' envelopes over the field (drums: its operators keyed by BDh
+ * too; steps: the steps' start kept), the two constant where inlined: a drum's and the steps'
+ * tests out of the melodic channels' operators when they are off */
+static inline __attribute__((always_inline)) void field_env(const uint8_t *opl, uint8_t c, uint8_t b0,
+    uint8_t mo, uint8_t ksv, uint8_t newk, uint8_t struck, uint8_t drums, uint8_t steps_on)
+{
+    struct op from[2];          /* the steps' start: the attack's for a key-on, else the field's */
+    uint8_t k;
+    for (k = 0; k < 2; ++k) {
+        struct op *o = &ops[2 * c + k];
+        uint8_t off = (uint8_t)(mo + 3 * k);
+        uint8_t ks = (opl[0x20 + off] & 0x10) ? ksv : ksv >> 2;
+        uint8_t tl = opl[0x40 + off] & 0x3f;
+        uint8_t on = b0 & 0x20, edge = newk;
+        if (drums) {    /* a drum's operator: its BDh bit keys it as well */
+            uint8_t bit = drum_bit[2 * c + k - 12];
+            on |= opl[0xbd] >> bit & 1;
+            edge |= struck >> bit & 1;
+        }
+        o->slope = edge ? 0 : (int8_t)(tl - o->tl);
+        o->tl = tl;
+        /* a key change seen now happened, on average, mid-field; a note
+         * that began and ended within it gets a third each */
+        if (edge) {
+            eg_advance(o, opl, off, ks, on ? 128 : 85);
+            o->gen = ATTACK;
+            o->acc = 0;
+            if (steps_on) {
+                from[k] = *o;
+            }
+            eg_advance(o, opl, off, ks, on ? 128 : 85);
+            if (!on) {
+                o->gen = RELEASE;
+                eg_advance(o, opl, off, ks, 86);
+            }
+        } else if (!on && o->gen != RELEASE) {
+            eg_advance(o, opl, off, ks, 128);
+            o->gen = RELEASE;
+            eg_advance(o, opl, off, ks, 128);
+        } else {
+            eg_advance(o, opl, off, ks, 256);
+        }
+        if (steps_on && (!edge || !on)) {
+            from[k] = *o;
+        }
+    }
+    if (steps_on) {             /* the steps' envelopes: for the voiced channels (step_env) */
+        step_from[c][0] = from[0];
+        step_from[c][1] = from[1];
+    }
+}
+
 void fm_field(const uint8_t *opl, const uint8_t *keyon, uint16_t mute_mask, struct fm_voice *voice)
 {
     uint16_t att[FM_SOURCES], opatt[FM_SOURCES][2];
@@ -1425,6 +1541,7 @@ void fm_field(const uint8_t *opl, const uint8_t *keyon, uint16_t mute_mask, stru
     uint16_t taken = mute_mask & 0x1ff;
 #endif
     uint16_t available = 0, held = 0;
+    const uint8_t steps_on = fm_steps;  /* read once: a global read per operator otherwise */
     ++stamp;
     budget = RENDER_BUDGET;
     step_budget = STEP_BUDGET;
@@ -1441,10 +1558,15 @@ void fm_field(const uint8_t *opl, const uint8_t *keyon, uint16_t mute_mask, stru
 #else
     if (taken & 0x1c0) taken |= 1u << FM_DRUMS;
 #endif
-    for (c = 0; c < FM_KEYS; ++c) {
-        if (c < FM_SOURCES) newkey[c] = keyon[c] != last_keyon[c];
-        if (c > FM_DRUMS && keyon[c] != last_keyon[c]) struck |= (uint8_t)(1u << (c - FM_DRUMS - 1));
+    for (c = 0; c < FM_SOURCES; ++c) {
+        newkey[c] = keyon[c] != last_keyon[c];
         last_keyon[c] = keyon[c];
+    }
+    for (c = FM_DRUMS + 1; c < FM_KEYS; ++c) {
+        if (keyon[c] != last_keyon[c]) {
+            struck |= (uint8_t)(1u << (c - FM_DRUMS - 1));
+            last_keyon[c] = keyon[c];
+        }
     }
     if (rhythm) {
         /* a channel 6-8 key-on keys its drums too */
@@ -1454,54 +1576,18 @@ void fm_field(const uint8_t *opl, const uint8_t *keyon, uint16_t mute_mask, stru
         uint8_t b0 = opl[0xb0 + c], block = (b0 >> 2) & 7, mo = op_off[c], k;
         uint16_t fnum = (uint16_t)(opl[0xa0 + c] | (b0 & 3) << 8);
         uint8_t ksv = (uint8_t)(block << 1 | ((fnum >> 9) & 1)), drums = rhythm && c >= 6;
-        struct op from[2];          /* the steps' start: the attack's for a key-on, else the field's */
         att[c] = opatt[c][0] = opatt[c][1] = 0xffff;
         if (!newkey[c] && !(drums && (struck & (c == 6 ? DRUM_BD : c == 7 ? 0x09 : 0x06))) &&
             ops[2 * c].gen == RELEASE && ops[2 * c + 1].gen == RELEASE &&
             (ops[2 * c].rout & ops[2 * c + 1].rout) == 0x1ffu << 8) {
             continue;   /* silent until its next key-on */
         }
-        for (k = 0; k < 2; ++k) {
-            struct op *o = &ops[2 * c + k];
-            uint8_t off = (uint8_t)(mo + 3 * k);
-            uint8_t ks = (opl[0x20 + off] & 0x10) ? ksv : ksv >> 2;
-            uint8_t tl = opl[0x40 + off] & 0x3f;
-            uint8_t on = b0 & 0x20, edge = newkey[c];
-            if (drums) {    /* a drum's operator: its BDh bit keys it as well */
-                uint8_t bit = drum_bit[2 * c + k - 12];
-                on |= opl[0xbd] >> bit & 1;
-                edge |= struck >> bit & 1;
-            }
-            o->slope = edge ? 0 : (int8_t)(tl - o->tl);
-            o->tl = tl;
-            /* a key change seen now happened, on average, mid-field; a note
-             * that began and ended within it gets a third each */
-            if (edge) {
-                eg_advance(o, opl, off, ks, on ? 128 : 85);
-                o->gen = ATTACK;
-                o->acc = 0;
-                if (fm_steps) {
-                    from[k] = *o;
-                }
-                eg_advance(o, opl, off, ks, on ? 128 : 85);
-                if (!on) {
-                    o->gen = RELEASE;
-                    eg_advance(o, opl, off, ks, 86);
-                }
-            } else if (!on && o->gen != RELEASE) {
-                eg_advance(o, opl, off, ks, 128);
-                o->gen = RELEASE;
-                eg_advance(o, opl, off, ks, 128);
-            } else {
-                eg_advance(o, opl, off, ks, 256);
-            }
-            if (fm_steps && (!edge || !on)) {
-                from[k] = *o;
-            }
-        }
-        if (fm_steps) {             /* the steps' envelopes: for the voiced channels (step_env) */
-            step_from[c][0] = from[0];
-            step_from[c][1] = from[1];
+        if (drums) {
+            field_env(opl, c, b0, mo, ksv, newkey[c], struck, 1, steps_on);
+        } else if (steps_on) {
+            field_env(opl, c, b0, mo, ksv, newkey[c], struck, 0, 1);
+        } else {
+            field_env(opl, c, b0, mo, ksv, newkey[c], struck, 0, 0);
         }
         if (drums) continue;   /* not a melodic channel */
         /* the level the coming field holds: its middle's, the game's own
@@ -1513,8 +1599,9 @@ void fm_field(const uint8_t *opl, const uint8_t *keyon, uint16_t mute_mask, stru
             uint8_t ksr = (opl[0x20 + off] & 0x10) ? ksv : ksv >> 2, hi;
             o.rout = eg_mid(&o, opl, off, ksr);
             /* a key-on's field at the note's peak: an instant attack's loudest stretch came
-             * between the key-on and this field, and a fast decay has lost it by mid-field */
-            if (newkey[c] && (rate_step(opl[0x60 + off] >> 4, ksr, &hi), hi >= 12)) {
+             * between the key-on and this field, and a fast decay has lost it by mid-field;
+             * not a note released again within the field (its release is what follows) */
+            if (newkey[c] && (b0 & 0x20) && (rate_step(opl[0x60 + off] >> 4, ksr, &hi), hi >= 12)) {
                 o.rout = 0;
             }
             a = (uint16_t)(op_att(&o, opl, off, fnum, block) + FIELD_TREM(opl, off));
@@ -1577,24 +1664,28 @@ void fm_field(const uint8_t *opl, const uint8_t *keyon, uint16_t mute_mask, stru
         }
         fm_layers[FM_DRUMS] = 1u << FM_DRUMS;
         for (a = 0; a + 1 < na; ++a) {
+            uint32_t xc, lim;
             c = aud[a];
             if (lead[c] != c) continue;
+            xc = x[c];
+            lim = xc / UNISON_DIV;  /* the pitches' difference at most the lower's 1/64, so at most this */
             for (b = (uint8_t)(a + 1); b < na; ++b) {
-                uint32_t lo, hi;
+                uint32_t xd, df;
                 d = aud[b];
-                if (lead[d] != d) continue;
-                lo = x[c] < x[d] ? x[c] : x[d];
-                hi = x[c] < x[d] ? x[d] : x[c];
-                if (lo && (hi - lo) * UNISON_DIV <= lo) {
+                xd = x[d];
+                df = xc < xd ? xd - xc : xc - xd;
+                if (df > lim || lead[d] != d) continue;
+                if ((xc < xd ? xc : xd) && df * UNISON_DIV <= (xc < xd ? xc : xd) && same_patch(opl, c, d)) {
                     lead[d] = c;
                     grouped |= (uint16_t)(1u << c);
                 }
             }
         }
-        for (c = 0; c < 9; ++c) {
+        for (c = 0; grouped && c < 9; ++c) {
             uint8_t best = 0xff, rank = 0, r;
             uint16_t sum = 0xffff;
             if (!(grouped >> c & 1)) continue;
+            grouped &= (uint16_t)~(1u << c);
             for (d = c; d < 9; ++d) {
                 if (lead[d] != c) continue;
                 r = newkey[d] ? 2 : 0;
@@ -1694,7 +1785,7 @@ publish_voices:
             drum_cmd(&voice[i], i, opl);
         } else {
             voice_cmd(&voice[i], i, opl, best, att[best], opatt[best]);
-            if (fm_steps) {
+            if (steps_on) {
                 step_env(opl, (uint8_t)best);
                 voice_steps(&voice[i], i, opl, (uint8_t)best,
                             att[best], opatt[best][0] < opatt[best][1] ? opatt[best][0] : opatt[best][1]);

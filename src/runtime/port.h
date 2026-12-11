@@ -681,14 +681,16 @@
  * FILE_BUFFER_RELEASE           1: file_buffer_release, a handle's buffer freed before a large
  *                               allocation (a platform short of memory)
  * FM_LOOP_INDEX                 1: fm_paula.c's loop cache found through a hashed index of its
- *                               keys (a bucket per key hash, the slots chained); 0: a scan of
- *                               every slot per lookup
+ *                               keys (a bucket per key hash, the slots chained), 256 slots, a
+ *                               slot per pool page; 0: 64 slots, a scan of every slot per lookup
+ *                               (about twice the renders: loops evicted while their keys recur)
  * FM_EFFECT_ATTACK_END          1 (with FM_EFFECT_FIXES): an effect's attack that ends within a
  *                               tick's envelope step starts a slow decay at the chip's timer
  *                               from 0, not decayed twice over the tick
  * FM_EFFECT_SHORT_FADE          1 (with FM_EFFECT_FIXES): a render that fell silent less than
  *                               the fade's length before its end fades over what it has; 0: it
- *                               is kept as rendered
+ *                               is kept as rendered (the example's; by the game's effect check:
+ *                               on one game 1 ended an effect while Nuked still sounded)
  * FM_EFFECT_CHIP_NUM, FM_EFFECT_CHIP_DEN  optional: the chip samples per tick reduced (default
  *                               3 * FM_EFFECT_TICK_NUM / FM_EFFECT_TICK_DEN); an even
  *                               numerator takes the tick's middle as tick * NUM + NUM / 2

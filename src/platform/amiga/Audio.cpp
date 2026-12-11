@@ -21,12 +21,12 @@ extern "C" {
 // restart at its tick plus delay + 1.5 fields, so starts, envelopes and key-offs keep one
 // latency. The game's only sound device is the AdLib (design "Sound"): no voice is lent to
 // samples. Delay 0 (30 ms): the field task runs at most 2.9 ticks (20 ms) after the vertical
-// blank; the smoke's late count decides (at most 1 in 20 restarts). Steps on, the owner's
-// choice by ear (AmigaXDev, 2026-12-11).
+// blank; the smoke's late count decides (at most 1 in 20 restarts). Steps off, performance
+// first (the owner, 2026-12-11, through AmigaXDev; design "Sound").
 #define POOL_BYTES (FM_POOL_BYTES)
 #define PO_DELAY 0
-#ifndef TD3_PO_STEPS        // -DTD3_PO_STEPS=0: steps off, for the CPU measurement only
-#define TD3_PO_STEPS 1
+#ifndef TD3_PO_STEPS        // -DTD3_PO_STEPS=1: steps on, for the CPU measurement only
+#define TD3_PO_STEPS 0
 #endif
 #define PO_STEPS TD3_PO_STEPS
 #ifdef TD3_DRUM_KIT

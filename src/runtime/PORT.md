@@ -224,9 +224,9 @@ writes; any other value stops. Chained video also stops on a memory mode without
 | `FM_RESERVE_SLOTS` | option: 1 `fm_field`'s mute mask reserves Paula voice v (v < 3) for a sample whenever it mutes one of OPL channels 3v..3v+2 (a driver whose effect slot v owns them); 0 the channels in bits 0-8 and the voices by `FM_RESERVE(v)` |
 | `FILE_BUFFER_BYTES` | the read-ahead buffer per file handle (`file_buffer.h`); may be overridden with `-D` |
 | `FILE_BUFFER_EOF_STOP` | option: 1 a fill stops at the end a short raw read found (no further raw read: another I/O window for 0 bytes), and a failed direct read leaves no end mark; 0 the older fill |
-| `FM_LOOP_INDEX` | option: 1 `fm_paula.c`'s loop cache found through a hashed index of its keys (a bucket per key hash, the slots chained); 0 a scan of every slot per lookup |
+| `FM_LOOP_INDEX` | option: 1 `fm_paula.c`'s loop cache found through a hashed index of its keys (a bucket per key hash, the slots chained), 256 slots, a slot per pool page; 0 64 slots, a scan of every slot per lookup. Prefer 1: at 64 slots loops are evicted while their keys recur, and the renders were about twice as many on five games' music |
 | `FM_EFFECT_ATTACK_END` | option (with `FM_EFFECT_FIXES`): 1 an effect's attack that ends within a tick's envelope step starts a slow decay at the chip's timer from 0, not decayed twice over the tick |
-| `FM_EFFECT_SHORT_FADE` | option (with `FM_EFFECT_FIXES`): 1 a render that fell silent less than the fade's length before its end fades over what it has; 0 it is kept as rendered |
+| `FM_EFFECT_SHORT_FADE` | option (with `FM_EFFECT_FIXES`): 1 a render that fell silent less than the fade's length before its end fades over what it has; 0 it is kept as rendered, the example's. Choose by the game's effect check: on one game 1 ended an effect while Nuked still sounded (its tail 34 dB under the peak) |
 | `FM_EFFECT_CHIP_NUM`, `FM_EFFECT_CHIP_DEN` | optional: the chip samples per tick reduced (default 3 × `FM_EFFECT_TICK_NUM` / `FM_EFFECT_TICK_DEN`); an even numerator takes the tick's middle as tick × NUM + NUM / 2 |
 | `FM_FIELD_LFO` | optional, default 1: `fm_field` applies the chip's LFOs at the field's middle (BDh's depths): the tremolo on the level of an operator with AM, the vibrato on the carrier's F-number (the loop's period). Against Nuked OPL the attacks' error went from 4.56 to 4.35 dB on a song with shallow LFOs on most notes, 8.5 to 7.8 dB on one with deep ones, unchanged on one using them little; 0 the levels and pitches without them |
 | `SB_QUEUE` | option: 1 `sb_play.c` queues a block that comes at the same rate while one plays and latches it behind the last chunk (no restart); 0 a block replaces the playing one at once |
@@ -301,8 +301,10 @@ starts at its field's vertical blank; one past its time when it comes starts at 
 interrupt, counted late; a newer command for the voice waits for a restart still waiting, and
 the restart starts with the newest. With `fm_steps` the re-hoster's steps (`fm_voice.step`)
 play a quarter field apart, from a restart's start or a command's vertical blank (the last one
-held). Pass `steps` 1: by ear the attacks' timbre is smoother, at about twice the loop renders
-(each field's step loops capped at 4); 0 only where a measured CPU budget can't take them. Voices the platform lends to samples (its effect player, `sb_play.c`) bypass the delay:
+held). Pass `steps` 0: performance comes first. Steps make the attacks' timbre smoother, but
+at about twice the loop renders (each field's step loops capped at 4), on a 68030 two to three
+times the field's audio work (some 4-13% of the frame); 1 stays available for a port that
+has measured the headroom and its owner chose them. Voices the platform lends to samples (its effect player, `sb_play.c`) bypass the delay:
 their commands take effect at the next vertical blank, and the FM commands made while a voice
 was lent never play on it. The platform keeps the sample players, Chip RAM and the interrupts:
 
@@ -317,7 +319,7 @@ was lent never play on it. The platform keeps the sample players, Chip RAM and t
   tick (`Disable()` or INTENA) around `po_vblank` and `po_step`, as the field task does around
   `po_field`.
 - `po_tick(rt_irq0_runs, line)` at each tick's entry, before that tick's IRQ0 delivery; `line`
-  is the beam's (VPOSR's V8 with VHPOSR's line).
+  is the beam's (VPOSR's V8 with VHPOSR's line), read as one longword at `0xdff004` (`>> 8 & 511`): two word reads with only VHPOSR read again when VPOSR changed keep the old V8, and give line 256 for line 0 at the field's end, a tick 256 lines ahead.
 - `po_stats`: restarts on their time and the latest one came after it (lines), late, untimed,
   steps, and fields whose commands came after their vertical blank.
 
@@ -327,8 +329,13 @@ field task that finishes past the field's middle makes them late. Where `fm_fiel
 the first poll point after the vertical blank (`rt_video_refresh`), main-thread work gives the
 lag a long tail (one port: most within 7 ticks of 291.3 Hz, some past 63; another at 256 Hz on
 a 68030: about 90% within 31 ms, about 95% within 39 ms): take the bulk and bound the check at
-the measured ratio. Steps need an interrupt at least every quarter field: the game's timer, or
-`po_step` from a timer of the platform's own where the game's is slower. Check it with
+the measured ratio. Measure the delay under WHDLoad on the release's CPU, not only from a direct
+start: one port's delay 0 was 2.5% late started directly and 12% under WHDLoad on a 68030
+(delay 1: 0 and 0.3%). The restarts' timing, and the steps, need an interrupt at least every
+quarter field: the game's timer, or `po_step` from a timer of the platform's own where the
+game's is slower. That holds with steps 0 too: a restart's time (its tick plus `delay` + 1.5
+fields) falls between a slow timer's ticks (one port at 65 Hz measured timed starts up to 180
+lines late without them, 0 with `po_step` at the field's quarters). Check it with
 `po_stats` against plants that start every note at the vertical blank, one field early, and
 never (the host test `paulaout` catches the backend's own). `keyon_at` all `0xffffffff` makes
 every restart untimed (it starts at its field's vertical blank): `key_time` compares the
