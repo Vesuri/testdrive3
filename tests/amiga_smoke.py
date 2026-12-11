@@ -35,8 +35,10 @@ names its failure:
   Paula gets no audible voice): TD3_SMOKE_FAIL naming the sound;
 - withdraw: an image built with TD3_PLANT_WITHDRAW (the queued buffer dropped unshown at 3 of
   4 vertical blanks): TD3_SMOKE_FAIL naming the frames;
-- onsets: an image built with TD3_PLANT_FIELD_ONSETS (every key-on restart at the vertical blank
-  again, none from its CIA tick): TD3_SMOKE_FAIL naming the note timing;
+- onsets: an image built with TD3_PLANT_FIELD_ONSETS (no key-on's tick given to the Paula
+  backend, so every restart untimed, at the vertical blank): TD3_SMOKE_FAIL naming the note timing;
+- kit: an image built with TD3_PLANT_NO_KIT (the drum kit not loaded, so every rhythm-mode drum
+  sound rendered at its strike): TD3_SMOKE_FAIL naming the drums;
 - bplcon4: an image built with TD3_PLANT_BPLCON4 (BPLCON4's XOR mask 01h: every shown pen
   flipped in bit 0, which the copper decoding does not model): TD3_DISPLAY_FAIL from the real
   video.
@@ -96,6 +98,7 @@ PLANTS = {
     "rows": {"cflags": "-DTD3_PLANT_DROP_ROWS", "expect": "TD3_DISPLAY_FAIL"},
     "silent": {"cflags": "-DTD3_PLANT_SILENT", "expect": "passes: the sound"},
     "onsets": {"cflags": "-DTD3_PLANT_FIELD_ONSETS", "expect": "passes: the note timing"},
+    "kit": {"cflags": "-DTD3_PLANT_NO_KIT", "expect": "passes: the drums"},
     "withdraw": {"cflags": "-DTD3_PLANT_WITHDRAW", "expect": "passes: the frames"},
     "stick": {"cflags": "-DTD3_PLANT_NO_STICK", "fixture": JOYSTICK, "expect": "TD3_JOY_FAIL"},
     "still": {"cflags": "-DTD3_PLANT_SHAKE_STILL", "fixture": SHAKE, "expect": "TD3_DISPLAY_FAIL"},
@@ -290,7 +293,7 @@ def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,bplcon4", help="the plants to run ('' none)")
+    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,kit,bplcon4", help="the plants to run ('' none)")
     ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
     ap.add_argument("--no-quit", action="store_true", help="leave out the quit run and its plant")
     ap.add_argument("--no-shake", action="store_true", help="leave out the shake run and its plant")

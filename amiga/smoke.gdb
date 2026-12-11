@@ -92,8 +92,17 @@ if !($snd * 2 >= $fields && $audible * 4 >= $snd * 3 && amiga_audio_restarts > $
   printf "TD3_SMOKE_FAIL at %d passes: the sound\n", $passes
   quit 1
 end
-# The note timing: key-on restarts started from the CIA tick ONSET_TICKS after their key-on's
-# (Audio.cpp, rt_opl_keyon_at), not at the field: some on their tick, at most 1 in 20 late.
+# The drums: every rhythm-mode drum sound the route strikes in the kit rendered at start
+# (Audio.cpp fm_drum_kit, from the reference's OPL traces, make opl-traces), none rendered at a
+# strike (fm_drum_misses: a song missing from the traces).
+printf "TD3_SMOKE_DRUMS misses=%u\n", amiga_audio_drum_misses
+if amiga_audio_drum_misses > 0
+  printf "TD3_SMOKE_FAIL at %d passes: the drums, %u rendered at a strike\n", $passes, amiga_audio_drum_misses
+  quit 1
+end
+# The note timing: key-on restarts started at their key-on's tick plus the backend's delay
+# (paula_out.c through Audio.cpp, rt_opl_keyon_at), not at the field: some on their time
+# (po_stats.timed), at most 1 in 20 late.
 set $onsets = amiga_audio_onsets - $onsets0
 set $late = amiga_audio_onsets_late - $late0
 printf "TD3_SMOKE_ONSETS on_tick=%u late=%u\n", $onsets, $late

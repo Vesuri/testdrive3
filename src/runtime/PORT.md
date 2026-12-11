@@ -228,43 +228,119 @@ writes; any other value stops. Chained video also stops on a memory mode without
 | `FM_EFFECT_ATTACK_END` | option (with `FM_EFFECT_FIXES`): 1 an effect's attack that ends within a tick's envelope step starts a slow decay at the chip's timer from 0, not decayed twice over the tick |
 | `FM_EFFECT_SHORT_FADE` | option (with `FM_EFFECT_FIXES`): 1 a render that fell silent less than the fade's length before its end fades over what it has; 0 it is kept as rendered |
 | `FM_EFFECT_CHIP_NUM`, `FM_EFFECT_CHIP_DEN` | optional: the chip samples per tick reduced (default 3 × `FM_EFFECT_TICK_NUM` / `FM_EFFECT_TICK_DEN`); an even numerator takes the tick's middle as tick × NUM + NUM / 2 |
+| `FM_FIELD_LFO` | optional, default 1: `fm_field` applies the chip's LFOs at the field's middle (BDh's depths): the tremolo on the level of an operator with AM, the vibrato on the carrier's F-number (the loop's period). Against Nuked OPL the attacks' error went from 4.56 to 4.35 dB on a song with shallow LFOs on most notes, 8.5 to 7.8 dB on one with deep ones, unchanged on one using them little; 0 the levels and pitches without them |
 | `SB_QUEUE` | option: 1 `sb_play.c` queues a block that comes at the same rate while one plays and latches it behind the last chunk (no restart); 0 a block replaces the playing one at once |
 | `FILE_BUFFER_RELEASE` | option: 1 `file_buffer_release`: a handle's buffer synced and freed before a large allocation (the next fill allocates it again) |
+
+`fm_field` takes `rt_opl_keyon` (`FM_KEYS` counts: the channels', and in rhythm mode the drums'
+from BDh writes); a voice with `channel` `FM_DRUMS` plays the drums struck together as one
+sample, once (its loop silent after the sound, the voice silenced before it would wrap), at
+`rt_opl_keyon_at[FM_DRUMS]`'s tick like a channel's key-on. A copy of the counts takes all
+`FM_KEYS` of them.
+
+A game with rhythm-mode drums renders its drum kit at startup: `tools/fm-drum-kit` replays OPL
+traces of its songs (the DOS reference's `opl.csv`, `DOSREF_OPL=1`, one per song) through the
+re-hoster and writes the drum sounds their strikes play as a C header (`NAME`, `NAME_COUNT`,
+`NAME_BYTES`, the samples' store). The header is made from the game's music: generate it in the
+build from the traces, never commit it. After each `fm_init` the platform calls
+`fm_drum_kit(NAME, NAME_COUNT, store, NAME_BYTES)` with `store` in Chip RAM; a strike then plays
+the kit's sample without a render. `fm_drum_misses` counts strikes of sounds the kit lacks, a
+song the traces missed: add its trace. Such a strike plays the kit's sound of the same drum, or
+renders at the strike when the kit has none of that drum (a slow 68020's render stalls the field
+task for several fields). The tool replays each trace at eight field phases: a strike whose
+patch writes straddle the field's register copy plays a sound only some phases see.
+
+`tools/fm-render` plays an `opl.csv` through the re-hoster and a modelled Paula into a WAV on
+the host, on the Amiga's timeline (the game's timer, `-t` its rate; the field task `-g` ms after
+the vertical blank): through `paula_out.c` at a delay (`-d`, steps `-s`), or as a port's own
+backend did (`-l N`: a key-on's restart N ticks after its tick), and from another audio directory
+(`-a`, a port's older copy), for a port's before and after. The WAV is made from the game's
+music: keep it in the port's ignored `tmp/`.
+
+`tools/fm-check` is the re-hoster's gate against Nuked OPL on a trace (`-k` the pinned DOSBox-X
+checkout's `src/hardware`): per field, each voice's level within 3 dB of the channels it plays
+(`fm_layers`: a unison group's members summed in power) on 95% of fields, its pitch within 10
+cents on 99% of the checks (a channel the chip itself plays aperiodic left out). A port's own
+checker comparing a voice with one channel fails unison voices by design: use this one.
+AmigaXDev's `scripts/test_fm_oracles.py` checks the re-hoster's internals against independent
+oracles (exact loop samples from the OPL ROMs' closed forms, synthesis phase, envelope
+resolution, allocation contracts, loop-cache placement, low-note rate and NTSC), each with
+planted defects; a port needs no copies of those unit tests.
+
+A port with a runtime of its own vendors only this directory, at `src/audio/`, with
+`python3 -m amigaxdev.dosaudio sync|verify` (as `amigaxdev.dosrt` does the whole tree), and gives
+it a `port_config.h` holding the audio options above; the audio uses nothing else of the runtime.
+Its runtime provides what `paula_out.c`'s calls take: an IRQ0 delivery count (`rt_irq0_runs`) and
+per key-on source the count at its last key-on edge (`rt_opl_keyon_at`), and `FM_KEYS` key-on
+counts with the rhythm drums' (a runtime that never sees rhythm mode may count only the channels'
+but must pass `FM_KEYS` bytes).
 
 `fm_field` takes the key-on edges once per field, so a platform that restarts every voice at
 the field's start plays a driver's faster timer (a beat every 29 or 30 ticks of 145.6 Hz)
 on field boundaries: beats of 10 or 11 fields, 20 ms of onset jitter. `rt_opl_keyon_at[ch]`
-(`runtime.h`) holds `rt_irq0_runs` at channel ch's last key-on edge. For a voice with
-`restart`, a platform keeps the timer's rhythm with a constant latency in either of two
-ways: where the guest's IRQ0 comes from the platform's own timer interrupt (a CIA timer at
-the programmed rate), it arms the restart for the tick a fixed number of ticks after the
-key-on's (comparing `rt_irq0_runs` at each tick's entry) and starts the DMA from that tick's
-interrupt; or, knowing when each tick ran in the field, it starts the DMA at the same point
-one field later (a copper interrupt or a CIA one-shot). A tick older than the field's (a
-restart for a new channel, not a key-on) starts at the field's start.
+(`runtime.h`) holds `rt_irq0_runs` at channel ch's last key-on edge, and a platform whose
+guest IRQ0 comes from its own timer interrupt (a CIA timer at the programmed rate) can start
+the restart from the tick a fixed time after the key-on's. A runtime of its own records its
+count of posted IRQ0 periods, whatever it calls it, at the point where it counts the edge.
 
-The fixed number of ticks must cover the lag from a key-on to the field that arms its
-restart, measured (the field's work runs late on a slow CPU): at 65 Hz on a 68030, 3 (with 2,
-one restart in 70 came late); at 145.6 Hz, 5 held. A restart started from the tick interrupt brings its DMA-off wait into that
-interrupt (Paula idles only at a period's end: a busy wait of up to some 16 lines at the
-CIA's level 6). While a restart waits, a later field may come: it updates the armed
-voice's pitch and level, and a second key-on on the voice arms it again in place of the
-first. An armed restart that no tick reaches within a few fields (a build without the
-timer, a held timer) starts at the field, so a voice is never armed forever. Ticks that
-catch up in a burst after the timer was held arrive late whatever the delay. A runtime of
-its own records its count of posted IRQ0 periods, whatever it calls it,
-at the point where it counts the edge. Check it with a count of restarts on their tick
-against late ones, and plants that restart at the field, one tick early, and never (a
-host test of the arming catches all three). The late count depends
-on where `fm_field` runs: from the vertical blank the lag is bounded and a small delay
-leaves none late; from the first poll point after it (`rt_video_refresh`), main-thread work
-gives the lag a long tail (one port: most within 7 ticks of 291.3 Hz, some past 63;
-another at 256 Hz on a 68030: 42% on their tick at 4, 76% at 6, about 90% at 8, about 95%
-at 10). A larger delay there buys little and cuts more notes short by the next key-on, so
-take the bulk and bound the check at the measured ratio. The delay must stay below the
-music's shortest gap between key-ons on one channel (measure it): a key-on inside the
-delay re-arms the voice before the armed note starts, and that note is lost. A late restart starts when the field task
-sees it, no later than without the record.
+#### Shared Paula backend (`audio/paula_out.c`)
+
+`audio/paula_out.c` (`paula_out.h`) is the Paula backend that does this, and plays the rest of
+the commands to match: every command plays a fixed number of fields after the field that made
+it, so starts, steps, envelopes and key-offs keep one latency and notes keep their lengths. A
+field's commands take effect at the vertical blank `delay` + 1 after the field task that made
+them; a key-on's restart at its tick's time plus `delay` + 1.5 fields, from the first tick less
+than half a tick before it (with a slow timer the tick nearest, so starts keep the timer's
+rhythm when the latency is not a whole number of ticks) or other interrupt at or after it, in
+one DMA-off wait for the restarts of that interrupt (Paula
+idles only at a period's end: a busy wait of up to some 16 lines, at the interrupt's level).
+A key-on's time is the tick its delivery ran in (each tick's entry records `rt_irq0_runs` and
+the beam's time), so deliveries the runtime held or posted late keep the wall-clock latency.
+A restart without a key-on edge (a voice moved to another channel) or older than the ticks kept
+starts at its field's vertical blank; one past its time when it comes starts at the next
+interrupt, counted late; a newer command for the voice waits for a restart still waiting, and
+the restart starts with the newest. With `fm_steps` the re-hoster's steps (`fm_voice.step`)
+play a quarter field apart, from a restart's start or a command's vertical blank (the last one
+held). Pass `steps` 1: by ear the attacks' timbre is smoother, at about twice the loop renders
+(each field's step loops capped at 4); 0 only where a measured CPU budget can't take them. Voices the platform lends to samples (its effect player, `sb_play.c`) bypass the delay:
+their commands take effect at the next vertical blank, and the FM commands made while a voice
+was lent never play on it. The platform keeps the sample players, Chip RAM and the interrupts:
+
+- `po_init(regs, silence, delay, steps)` before `fm_init` (it sets `fm_steps`, and `fm_keep`
+  to `delay` + 1 so a loop outlives the fields it still plays in); `plat_paula_dma` and
+  `plat_paula_wait` (a DMACON write, a wait in raster lines) are the platform's.
+- `po_start()` / `po_stop()` when the platform takes Paula and gives it back.
+- `po_field(v, lent, keyon, keyon_at)` after `fm_field` and the sample players, with the
+  field's copies of `rt_opl_keyon` and `rt_opl_keyon_at`; `po_vblank()` at each vertical
+  blank; `po_step(line)` from any other interrupt; all three with the tick held off. A
+  vertical-blank or copper interrupt (level 3) runs below a level-6 CIA tick, so it masks the
+  tick (`Disable()` or INTENA) around `po_vblank` and `po_step`, as the field task does around
+  `po_field`.
+- `po_tick(rt_irq0_runs, line)` at each tick's entry, before that tick's IRQ0 delivery; `line`
+  is the beam's (VPOSR's V8 with VHPOSR's line).
+- `po_stats`: restarts on their time and the latest one came after it (lines), late, untimed,
+  steps, and fields whose commands came after their vertical blank.
+
+The delay must cover the lag from a key-on to the field task that sees it, measured (the field's
+work runs late on a slow CPU): starts whose time has passed are late, and with `delay` 0 a
+field task that finishes past the field's middle makes them late. Where `fm_field` runs from
+the first poll point after the vertical blank (`rt_video_refresh`), main-thread work gives the
+lag a long tail (one port: most within 7 ticks of 291.3 Hz, some past 63; another at 256 Hz on
+a 68030: about 90% within 31 ms, about 95% within 39 ms): take the bulk and bound the check at
+the measured ratio. Steps need an interrupt at least every quarter field: the game's timer, or
+`po_step` from a timer of the platform's own where the game's is slower. Check it with
+`po_stats` against plants that start every note at the vertical blank, one field early, and
+never (the host test `paulaout` catches the backend's own). `keyon_at` all `0xffffffff` makes
+every restart untimed (it starts at its field's vertical blank): `key_time` compares the
+delivery counts signed, and no kept tick is older than -1.
+
+A port moving to this backend from its own drops its restart code: the DMA-off write, the wait
+for Paula to idle (a VHPOSR poll) and the DMA-on write are `plat_paula_dma` and
+`plat_paula_wait`, and an audit of them (a count, a timestamp) belongs there.
+
+`amigaxdev.dosrt sync` keeps the files' executable mode, so a vendored tree's `tools/fm-render`,
+`fm-check` and `fm-drum-kit` run directly (a tree synced before needs a sync again, or `bash`);
+a port vendoring only `audio/` runs them from `~/.local/share/amiga/dos-runtime/tools`.
 
 ### The port's own declarations
 

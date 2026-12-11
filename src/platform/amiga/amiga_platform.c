@@ -386,7 +386,7 @@ static void cia_key(void)
 extern void amiga_audio_tick(void);
 static ULONG cia_tick(void)
 {
-    amiga_audio_tick();             /* Audio.cpp: the note onsets due at this tick */
+    amiga_audio_tick();             /* Audio.cpp: paula_out's tick, before this tick's IRQ0 */
     ++amiga_ticks;
 #ifndef TD3_SYNC
     if (rt_irq0_bios_tick()) {      /* IVT 08h the BIOS's: counted now, as DOS does */

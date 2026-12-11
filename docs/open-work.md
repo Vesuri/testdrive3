@@ -110,20 +110,20 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    start left unshown no display settles there, so (INFERRED) the game leaves the driving
    loop after the collision and gdb waits for a visit that never comes until the CPU limit
    ends the run. The display check needs a stop that does not depend on the loop.
-   Open: the next sync of `src/runtime/` from AmigaXDev (pushed: c43fb52; d848abc, the re-hoster's
-   voice choice; d88cf62, the OPL rhythm mode's drums, which the title song uses and which are
-   silent until then) changes the sound's output for the same OPL input, and needs
-   `src/platform/amiga/Audio.cpp`'s copy of `rt_opl_keyon` widened from 9 to FM_KEYS (15; the
-   drums' counts at 9-14), else fm_field reads past it; `rt_opl_keyon_at` becomes 10 long
-   (the drums' tick at 9). Sync rt_entry.s, runtime.h, ports.c and audio/fm_paula.c,
-   fm_paula.h and fm_onset.c together (the AmigaXDev maintenance session, 2026-12-10). With
-   f5bf1d4 the drums can be rendered at start from a table made in the build
-   (`share/dos-runtime/tools/fm-drum-kit -c src/port -n td3_drums -o build/.../td3_drums.h`
-   from one DOSREF_OPL=1 trace a song; generated, never committed) and loaded after each
-   fm_init by `fm_drum_kit(td3_drums, td3_drums_COUNT, store, td3_drums_BYTES)`, `store` in
-   Chip RAM; fm_drum_misses counts the strikes rendered on the spot (a song missing from the
-   traces). The title's trace (a run of the reference with DOSREF_OPL=1 on the title screen,
-   121 s) gives 14 sounds, 54,860 bytes, 0 misses; the other songs need theirs.
+   The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev b69a0f3,
+   committed there but not yet pushed when synced; `paula_out.c` at delay 0 with steps, the
+   owner's choice by ear), with the rhythm-mode drums from a kit the build makes from the
+   reference's OPL traces (`make opl-traces`: the title, the menus, the drive route; 2133
+   strikes, 14 sounds, 55,148 bytes). `fm-render` on the traces: the title 1143 restarts before,
+   1631 after (1622 on time, 0 late, 0 untimed), loop renders 676 and 3820; the drive route 582
+   and 1027 (891 on time, 0 late), 303 and 1150 renders. `make smoke` on `a1200-030`: 16-17
+   restarts on time, 0 late, no drum rendered at a strike; the onsets' and the kit's plants
+   caught (MEASURED). The field task's audio over 1500 fields at full throttle (beam lines a
+   field, steps on / off): `a1200-030` 3.64 / 2.40, 0 late; `a1200-fast` 135.6 (43% of the
+   field) / 69.4, 357 of 852 and 269 of 830 restarts late at delay 0, 1-2 drum strikes the kit
+   lacked (played with the kit's sound of the same drum) (MEASURED). Open: steps and the delay
+   on `a1200-fast` (the owner's decision; delay 1 would take the late starts at a field more
+   latency; the machine already can't keep the game time).
 2. Separate the simulation from the rendering and draw interpolated frames between world
    steps (design "Frame rate"; shared `playbooks/fixed-time-simulation.md` and
    `simulation-and-presentation.md`): the world at true speed, and frames as fast as the

@@ -54,7 +54,7 @@ OBJECTS = obj/start.o obj/main.o obj/Td3.o obj/Input.o obj/Audio.o obj/GCCRuntim
 	obj/framework_amiga_hardware.o obj/framework_bitmap.o \
 	obj/framework_copper_list.o obj/framework_palette24.o \
 	obj/gcc8_c_support.o obj/gcc8_a_support.o obj/memory.o obj/version.o \
-	obj/amiga_platform.o obj/file_buffer.o obj/fm_paula.o obj/amiga_run.o obj/c2p1x1_8_c5_bm.o obj/rt_entry.o \
+	obj/amiga_platform.o obj/file_buffer.o obj/fm_paula.o obj/paula_out.o obj/amiga_run.o obj/c2p1x1_8_c5_bm.o obj/rt_entry.o \
 	$(patsubst $(RUNTIME)/%.c,obj/rt_%.o,$(RUNTIME_C)) obj/port_frames.o obj/port_substep.o obj/program.o
 
 # The world's pacing (docs/design.md, "Frame rate"): the fixed step, a tenth of a pass a run with
@@ -89,8 +89,16 @@ obj/main.o: $(AMIGA_SRC)/main.cpp | obj
 obj/Td3.o: $(AMIGA_SRC)/Td3.cpp | obj
 	$(CC) $(CPPFLAGS) -c -o $@ "$<"
 
-obj/Audio.o: $(AMIGA_SRC)/Audio.cpp | obj
-	$(CC) $(CPPFLAGS) -c -o $@ "$<"
+# The rhythm-mode drum kit (src/runtime/PORT.md): rendered at start from a table the shared
+# tools/fm-drum-kit makes from the reference's OPL traces of the game's songs (make
+# opl-traces); generated from the game's music, never committed.
+OPL_TRACES ?= $(REPO)/tmp/dos/opl/title.csv $(REPO)/tmp/dos/opl/menu.csv $(REPO)/tmp/dos/opl/drive.csv
+$(GEN)/td3_drums.h: $(OPL_TRACES) $(RUNTIME)/tools/fm-drum-kit $(RUNTIME)/tools/fm_drum_kit.c $(RUNTIME)/audio/fm_paula.c $(PORT)/port_config.h
+	@for t in $(OPL_TRACES); do test -f "$$t" || { echo "no OPL trace $$t: run make opl-traces"; exit 1; }; done
+	bash "$(RUNTIME)/tools/fm-drum-kit" -c "$(PORT)" -n td3_drums -o "$@" $(OPL_TRACES)
+
+obj/Audio.o: $(AMIGA_SRC)/Audio.cpp $(GEN)/td3_drums.h | obj
+	$(CC) $(CPPFLAGS) -DTD3_DRUM_KIT -I"$(GEN)" -c -o $@ "$<"
 
 obj/Input.o: $(AMIGA_SRC)/Input.cpp | obj
 	$(CC) $(CPPFLAGS) -c -o $@ "$<"
@@ -132,6 +140,9 @@ obj/file_buffer.o: $(RUNTIME)/audio/file_buffer.c | obj
 obj/fm_paula.o: $(RUNTIME)/audio/fm_paula.c | obj
 	$(CC) $(CCFLAGS) $(RTFLAGS) -c -o $@ "$<"
 
+obj/paula_out.o: $(RUNTIME)/audio/paula_out.c | obj
+	$(CC) $(CCFLAGS) $(RTFLAGS) -c -o $@ "$<"
+
 obj/amiga_run.o: $(AMIGA_SRC)/amiga_run.s | obj
 	$(VASM) $(VASMFLAGS) -o $@ "$<"
 
@@ -163,12 +174,16 @@ $(OUT).elf: $(OBJECTS) | out verify-runtime
 	$(CC) $(CCFLAGS) $(LDFLAGS) $(OBJECTS) -o $@
 	@test "$$($(OBJDUMP) -t $@ | awk '$$NF == "_start" && $$4 == ".text" { print $$1 }')" = 00000000 || \
 		{ echo "_start is not at the hunk start" >&2; rm -f $@; exit 1; }
-	@# A restart's DMA-off window polls VHPOSR between the two DMACON writes
-	@# (a non-volatile poll compiled to nothing: Ultima Underworld measured 0.91 on a 68040).
-	@$(OBJDUMP) -d -C --no-show-raw-insn $@ | awk '/<Audio::verticalBlank\(\)>:/ { f = 1; next } \
-		f && /^$$/ { exit } f && /dff096/ { d++ } f && d == 1 && /dff006/ { w = 1 } \
-		END { exit !(d >= 2 && w) }' || \
-		{ echo "Audio::verticalBlank: no VHPOSR wait between the DMACON writes" >&2; rm -f $@; exit 1; }
+	@# A restart's DMA-off window (paula_out.c, between its two plat_paula_dma calls) polls
+	@# VHPOSR in plat_paula_wait (a non-volatile poll compiled to nothing: Ultima Underworld
+	@# measured 0.91 on a 68040), and plat_paula_dma writes DMACON.
+	@$(OBJDUMP) -d -C --no-show-raw-insn $@ | awk '/<plat_paula_wait>:/ { f = 1; next } \
+		f && /^$$/ { exit } f && /dff006/ { w++ } f && /^ *[0-9a-f]+:\tb[a-z]+/ { b++ } \
+		END { exit !(w >= 1 && b >= 1) }' || \
+		{ echo "plat_paula_wait: no VHPOSR poll in a loop" >&2; rm -f $@; exit 1; }
+	@$(OBJDUMP) -d -C --no-show-raw-insn $@ | awk '/<plat_paula_dma>:/ { f = 1; next } \
+		f && /^$$/ { exit } f && /dff096/ { d++ } END { exit !d }' || \
+		{ echo "plat_paula_dma: no DMACON write" >&2; rm -f $@; exit 1; }
 
 $(OUT).exe: $(OUT).elf
 	elf2hunk $< $@

@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play opl-traces pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -13,6 +13,7 @@ help:
 	@echo 'make pace           measure the driving loop pacing on the reference (CYCLES=fixed 1800)'
 	@echo 'make entry          the memory at the game entry against the image rebuilt from the files'
 	@echo 'make ref            the reference loop: two runs, milestones, equal captures (CYCLES=fixed 1800)'
+	@echo 'make opl-traces     the reference'"'"'s OPL traces of the songs (the title, the drive route) into tmp/dos/opl/, for the Amiga build'"'"'s drum kit'
 	@echo 'make vendor-check   the vendored AmigaXDev translator and runtime are unedited copies of their pins'
 	@echo 'make price          instructions of work a driving pass, inputs on pass counts (CYCLES=fixed 1800)'
 	@echo 'make joy            joystick steering on the reference: calibration, left, right, centre'
@@ -77,6 +78,12 @@ pace:
 entry:
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
 	@$(ENV) nice -n 10 python3 tools/entry_check.py --plant
+
+# The reference's OPL traces of the game's songs (tools/opl_traces.py): the title left alone
+# for 120 s, Enter early into the menus, and the reference loop's route, DOSREF_OPL=1, into tmp/dos/opl/ for the Amiga
+# build's drum kit (amiga/Makefile td3_drums.h; never committed).
+opl-traces:
+	@$(ENV) ulimit -t 3600; nice -n 10 python3 tools/opl_traces.py
 
 ref:
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }

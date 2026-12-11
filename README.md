@@ -33,6 +33,7 @@ make read-watch     # the copy-protection flag reads on the third-car and play-d
 make quit           # the quit route on the reference: the exit's INT 21h functions to the terminate, a control answering N; prints QUIT PASS
 make dos-probe      # the launch's INT 21h AH=1Bh/36h and INT 10h AX=1009h answers on the reference, by a probe of our own, with planted defects; prints PROBE PASS
 make port-check     # src/port/ against the reference at the entry, every runtime module built on the host against it and linted, with planted defects; prints PORT PASS
+make opl-traces     # the reference's OPL traces of the songs into tmp/dos/opl/ (the Amiga build's drum kit)
 make amiga          # the Amiga image amiga/out/Td3.exe from the generated program, the runtime and src/platform/amiga/, with the fixed step (the world a tenth of a pass a run)
 make amiga-pass     # the Amiga image with the original's pacing, a whole pass a frame, build/amiga-pass/out/Td3.exe
 make smoke          # gate 5's smoke: headless on the a1200-030 preset into the drive, the screen against the guest's frame, with planted defects; prints AMIGA SMOKE PASS
