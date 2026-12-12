@@ -556,6 +556,40 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    camera's distance along the road grows every frame, no step back at a tick or a
    segment crossing); the frame rate (frames shown a second on each preset over one
    route, against 50 on `a1200-030`, reported, not a pass condition; the display check at a frame between ticks); the owner's drive.
-   Then the speed work: towards the drawing and the present within a field on `a1200-030`,
-   each change under these gates (profiled, native routines through the replacement table,
-   the copy to VRAM and the c2p as seams).
+3. The speed work, biggest win first: towards the drawing and the present within a field on
+   `a1200-030`, each change under item 2's gates. The basis (MEASURED, 2026-12-12): two aprof
+   profiles of the owner's drive, 500 fields each, `a1200-030` with `--uae_mmu_model=0` (aprof
+   refuses an MMU model); the first on the road: 79 frames drawn (0E0A:76D4, TD3.EXE 15774) in
+   500 fields, 7.9 a second; the world's 503 steps (TD3.EXE 1568B) about 22% of the time
+   without the calls made only on drawn steps, the rest about 76% on the drawn frames, 4.8
+   fields a frame; the second with a crash (the crash's 40 one-tick delays at 078C:0124, the
+   original's pause, 19%). Shares below are of all the time in the first; savings are
+   INFERRED. Each step is measured before and after on a matched workload: a scripted drive
+   (fixed keys, `a1200-030` with the MMU off, the same fields) profiled on both images, not
+   the owner's drives. A native routine goes through the replacement table with its oracle,
+   in native 68k code (the rules), with a smoke check and its plant.
+   a. The frame routine's retrace wait, 7.0%: 0C15:13D6 (TD3.EXE 0D526) calls 0C15:17CB, which
+      polls 3DAh bit 3 at 0C15:17D7-17DD (TD3.EXE 0D927-0D92D) until the vertical retrace,
+      69,345 reads in 500 fields, about half a field a frame. The copper shows a frame at the
+      vertical blank anyway: skip the loop (a hook, as the start waits).
+   b. The present, 13.4%: the c2p 7.9%, the rest of `present` 4%; 119 presents for 79 frames,
+      the extra ones from the dashboard's redraw (078C:15BC, TD3.EXE 08E7C, 2.8%). Fold those
+      into the next frame's present, name the 4% outside the c2p, convert only changed rows.
+      Saving 5-8%.
+   c. The span fill, 12.7%, the hottest single routine: 0E0A:40D3 (TD3.EXE 12173), about
+      12,300 calls in 500 fields. Native, the same VRAM byte for byte; saving 6-8%.
+   d. The depth sort, 5.7%: 0E0A:7A05 (TD3.EXE 15AA5), a sort of 16-bit keys once a drawn
+      frame. Native with the same resulting order; saving about 4%.
+   e. The projection, 5.0%: 0E0A:384B (TD3.EXE 118EB), a divide an object, once a drawn
+      frame. Native, its tables (DGROUP 4A38-5100) the same; saving 2-3%.
+   f. The fixed step's bookkeeping, about 5%: `port_substep_hook`, `save_once`,
+      `put_back_once`, `substep`. Profile per call, save only what a step changes; saving 2-3%.
+   g. The world's own costs, about 8%: 0E0A:59D3, 0E0A:4F9A and 0E0A:7552 (TD3.EXE 13A73,
+      1303A, 155F2; 155F2 also heavy in the crash). After a-f, from a new profile.
+   h. The sound, about 7%: `fm_field` 3.1%, `channel_levels` 1.1%, the music driver 2.4% and its
+      OPL writes 1%: measurements to AmigaXDev (shared code).
+   i. The translation's own overhead in the drawing, about 9%: the object loop's own
+      instructions (0E0A:313D and 0E0A:397B, TD3.EXE 111DD and 11A1B) 7.6%, `rt_vram_mark` 1.3%:
+      to AmigaXDev with the profile.
+   If a-e deliver, a drawn frame costs about 3.3 fields: about 11-12 frames a second on the same
+   drive (INFERRED).
