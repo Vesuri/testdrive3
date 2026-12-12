@@ -101,6 +101,49 @@ static void counters()
     amiga_audio_drum_renders = fm_drum_renders;
 }
 
+#ifdef TD3_TEMPO_PROBE
+// Measurement only (tmp/work/title.gdb): each tick's run count, owed count and beam time; at
+// each key-on, the time each count maps it to (paula_out key_time's rule: the newest tick whose
+// count is below the stamp), and whether the ticks between consecutive key-ons by that time
+// equal the stamps' difference (a mismatch: a note off its beat by the stamping).
+#define TP_RING 64
+static uint32_t tp_runs[TP_RING], tp_owed[TP_RING], tp_time[TP_RING], tp_ticks;
+extern "C" {
+volatile uint32_t td3_tp_keyons, td3_tp_differ, td3_tp_miss_runs, td3_tp_miss_owed, td3_tp_pairs;
+}
+static uint32_t tp_map(const uint32_t* count, uint32_t stamp, uint32_t* t)
+{
+    for (uint32_t k = 1; k < TP_RING && k <= tp_ticks; ++k) {
+        uint32_t i = (tp_ticks - k) % TP_RING;
+        if ((int32_t)(stamp - count[i]) > 0) { *t = tp_time[i]; return 1; }
+    }
+    return 0;
+}
+static void tp_keyons(const uint32_t* at)
+{
+    static uint32_t prev[FM_SOURCES], last_s, last_r, last_o;
+    static bool have;
+    for (uint16_t k = 0; k < FM_SOURCES; ++k) {
+        uint32_t s = at[k], tr, to;
+        if (s == prev[k]) continue;
+        prev[k] = s;
+        if (!tp_map(tp_runs, s, &tr) || !tp_map(tp_owed, s, &to)) continue;
+        ++td3_tp_keyons;
+        if (tr != to) ++td3_tp_differ;
+        if (have && s != last_s) {
+            uint32_t den = 15650u * rt_pit_divisor / 1000u;     // lines a tick x 1193 (PIT clock / 1000)
+            int32_t ds = (int32_t)(s - last_s);
+            int32_t nr = (int32_t)(((int32_t)(tr - last_r) * 1193 + (int32_t)den / 2) / (int32_t)den);
+            int32_t no = (int32_t)(((int32_t)(to - last_o) * 1193 + (int32_t)den / 2) / (int32_t)den);
+            ++td3_tp_pairs;
+            if (nr != ds) ++td3_tp_miss_runs;
+            if (no != ds) ++td3_tp_miss_owed;
+        }
+        have = true; last_s = s; last_r = tr; last_o = to;
+    }
+}
+#endif
+
 bool Audio::begin()
 {
     pool = (int8_t*)AllocMem(CHIP_BYTES, MEMF_CHIP | MEMF_CLEAR);
@@ -152,6 +195,9 @@ void Audio::service()
     for (uint16_t k = 0; k < FM_KEYS; ++k) keyon[k] = rt_opl_keyon[k];
     for (uint16_t k = 0; k < FM_SOURCES; ++k) keyon_at[k] = rt_opl_keyon_at[k];
     Enable();
+#ifdef TD3_TEMPO_PROBE
+    tp_keyons(keyon_at);
+#endif
 #ifdef TD3_PLANT_FIELD_ONSETS   // the note timing's plant (tests/amiga_smoke.py): no key-on's tick kept
     for (uint16_t k = 0; k < FM_SOURCES; ++k) keyon_at[k] = 0xffffffffu;
 #endif
@@ -178,11 +224,27 @@ void Audio::service()
 }
 
 // Each CIA tick's entry, before the game's IRQ0 runs (amiga_platform.c cia_tick): the tick's
-// time for the key-ons it delivers, and the restarts and steps due.
+// time for the key-ons it delivers, and the restarts and steps due. The count is the deliveries
+// owed (run, and posted and not yet taken: AmigaXDev 24e7d5e), so a tick posted while a service
+// holds it (the delay at 16D31 polling INT 1Ah) and run at the next keeps its own time.
 void Audio::tick()
 {
     if (!running) return;
+#ifdef TD3_TEMPO_PROBE
+    tp_runs[tp_ticks % TP_RING] = rt_irq0_runs;
+    tp_owed[tp_ticks % TP_RING] = rt_irq0_owed();
+    {   // at the tick's level the vertical blank may not have counted the field yet
+        uint32_t t = beamTime();
+        if ((*(volatile uint16_t*)0xdff01e & 0x0020) && (t % 313) < 156) t += 313;
+        tp_time[tp_ticks % TP_RING] = t;
+    }
+    ++tp_ticks;
+#endif
+#ifdef TD3_PLANT_TICK_RUNS      // the owed count's plant (measurement): the deliveries run, as before
     po_tick(rt_irq0_runs, beamLine());
+#else
+    po_tick(rt_irq0_owed(), beamLine());    // a delivery posted at tick N and run later: N's time
+#endif
 }
 
 // The vertical blank (Td3.cpp; at its level, the tick held off for the backend).
