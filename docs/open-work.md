@@ -119,7 +119,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    re-hoster takes a write at once): the port reads' functions 34.1% of the time on a1200-fast
    before, 2.3% after (aprof, the same scripted 1500 fields, MEASURED); the smoke counts the
    hooks (TD3_SMOKE_OPL_DELAYS) with a plant.
-   The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev 9525cac;
+   The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev afdbe11;
    `paula_out.c` at delay 1 and steps off, the owner's decisions), with the rhythm-mode drums
    from a kit the build makes from the reference's OPL traces (`make opl-traces`: the title,
    the menus, the drive route; 2133 strikes, 14 sounds, 55,148 bytes). `fm-render` on the
@@ -146,8 +146,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    key-on field's level a power mean; the title renders byte-identical there): `a1200-fast` 58.90
    against 58.39 lines, 441 and 481 restarts (MEASURED). The drums were quiet (the owner, the
    same in images on 9e626d8 and now; the drum voice's volume and kit equal in both, MEASURED):
-   AmigaXDev 9525cac renders a rhythm drum at its doubled level (twice a channel's on the
-   chip; 10.0 dB under the chip before, 4.7 after on the title trace, AmigaXDev), drums only. On
+   AmigaXDev renders a rhythm drum at four times its peak through the soft clip (f1ed9a7,
+   the owner's choice by ear; afdbe11 the drum code only with FM_RHYTHM), at first doubled (9525cac,
+   twice a channel's on the chip; 10.0 dB under the chip before, 4.7 after on the title trace, AmigaXDev), drums only. On
    the `a1200-030` title over 1500 fields the drum voice's mean volume 45.9 against 50.8 (the
    level moved into the sample), the melodic 38.6 at both; `a1200-fast` 61.37 against 57.43
    lines a field, 509 and 501 restarts (MEASURED). The title music's tempo was uneven (the owner): on the
