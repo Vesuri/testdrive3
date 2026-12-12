@@ -25,8 +25,8 @@ while $visits < 200 && !$settled
     printf "TD3_DISPLAY_FAIL stopped outside the probes after %d visits, pc=0x%x\n", $visits, $pc
     quit 1
   end
-  if $want_shake
-    finish
+  if $want_shake && $visits >= 1
+    monitor fields 1
   end
   set $visits = $visits + 1
   if rt_vram_top >= rt_vram_bottom && $d->queue.pending < 0 && (!$want_shake || 'vga.c'::rt_vga_regs.start != 0) && 'vga.c'::rt_vga_regs.start == 'video.c'::presented_start

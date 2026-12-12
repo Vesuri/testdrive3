@@ -112,7 +112,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    screen; with the waits, frames off the road with the shake stopped for whole windows of 250
    fields (an interrupt over the 4-line retrace pulse missing it), now 100-248 frames in each
    such window against 139-140 on the road before it (a1200-030, MEASURED, scratch fixture). The
-   shake check stops at the returns of those delays (amiga/shake.gdb; the driving loop's head
+   shake check stops a field into those delays (amiga/shake.gdb; the driving loop's head
    does not come during the crash's loop); its plants (the start unshown, the waits run) caught.
    The OPL write (T_1BAC2) reads the status port 6 and 35 times a write as its delays; the
    hooks opl_delay_index and opl_delay_data make each count 1 in the Amiga image (the
