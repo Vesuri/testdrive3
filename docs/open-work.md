@@ -626,3 +626,22 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       to AmigaXDev with the profile.
    If a-e deliver, a drawn frame costs about 3.3 fields: about 11-12 frames a second on the same
    drive (INFERRED).
+
+4. The sound effects from Amiga Test Drive II (design "Sound", owner 2026-12-12), with TD3's FM
+   effects kept as a choice. The donor is the owner's Amiga release, its archives pinned in
+   `manifest/donor-sound.sha256` (the WHDLoad installs of the Test Drive II project there).
+   No code comparison helps (MEASURED): DOS Test Drive II (Distinctive Software; CGA, EGA and
+   Tandy only, no Ad Lib) shares with `TD3.EXE` only the Microsoft C runtime (TD3 image
+   19100-1AA00), 37 12-byte runs with TD3's sound segment 1AA1; DOS 4D Sports Driving's Ad Lib
+   driver `AD15.DRV` 1 of 2,753 8-byte runs. So TD3's effects map to the donor's by what they are:
+   a. TD3's effect events from its own translated driver (segment 1AA1: tick 1AA1:03DA, device
+      hooks DS:C8BA-C8C2, event table DS:C929, command table DS:CAF0): which event is the engine,
+      the skid, the crash, the horn, the police, and the engine's pitch input (RPM or speed),
+      each MEASURED on the reference drive.
+   b. The donor's samples and playback rules from the Amiga Test Drive II files (the engine's
+      Paula period follows the RPM, found at `duel` 0D156 in that project's notes): the sample
+      for each event, loops, volumes, the period curve; extracted at build time into `build/`.
+   c. A Paula effect mode in the re-hoster's effect slots as Secret Weapons of the Luftwaffe
+      does (AmigaXDev for any shared change), the FM effects as the other mode; a smoke gate
+      with a plant (an effect event that plays nothing).
+
