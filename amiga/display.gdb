@@ -25,7 +25,7 @@ while $visits < 200 && !$settled
     printf "TD3_DISPLAY_FAIL stopped outside the probes after %d visits, pc=0x%x\n", $visits, $pc
     quit 1
   end
-  if $want_shake && $visits >= 1
+  if $want_shake
     monitor fields 1
   end
   set $visits = $visits + 1

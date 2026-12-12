@@ -55,7 +55,7 @@ break amiga_start_return
 td3_probe
 set $return_at = $td3_addr
 # The probe: the native tick delay's entry (port_tick_delay), then one field (display.gdb with
-# $want_shake, from the second visit). The shake is the crash's: 40 rounds of a one-tick delay
+# $want_shake, every visit: the start already seen nonzero, a shake step came after a delay). The shake is the crash's: 40 rounds of a one-tick delay
 # and a shake step (078C:0120-014D), no world step and no driving-loop head among them; the
 # start written presents at once (RT_FRAME_CRTC_START), so at a delay's entry its frame is
 # queued; a delay after a shake step starts just after a tick and lasts about 2.7 fields, so
