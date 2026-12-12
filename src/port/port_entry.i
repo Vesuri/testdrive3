@@ -54,6 +54,12 @@ PORT_HLE_XDEF	macro
 	xdef	rt_hle_frame_wait
 	xdef	port_frame_wait_skip
 	xdef	port_frame_waits
+	xdef	rt_hle_depth_sort
+	xdef	port_sort_native
+	xdef	port_sorts
+	ifd	TD3_SYNC
+	xdef	port_sort_plant
+	endif
 	endm
 PORT_HLE_XREF	macro
 	xref	port_frames_draw
@@ -165,6 +171,119 @@ rt_hle_frame_wait:
 	moveq	#1,d7
 .frame_wait_run:
 	rts
+; The depth sort (annotations/hle.csv depth_sort, 0E0A:7A05, open work 3d): native with
+; port_sort_native. The original sorts the words ES:[start..end] ([SP+4], [SP+2]) ascending,
+; unsigned, by bubble passes, each pass's bound the last swap's element, swapping the words
+; 0C80h below each pair alongside, and stops when that bound leaves two elements or fewer (so
+; a pair left behind the last swap stays as it is). Guest RAM is reversed, so a key is a native
+; word and the next element lies two bytes lower: the pass walks it with -(a4); a swapped pair's
+; companions are adjacent, one long swapped. The range leaves AX, CX, DX, SI, DI and BX as the
+; original's two exits do (no swap in a pass: DX the last key, AX the one before or ES with
+; one element, SI past the last, DI the bound, CX the caller's on the first pass else the
+; bound; a swap's bound of two or fewer: AX start+4, SI start, DI and CX the bound, DX the last
+; key); BP, DS and the stack as before. Declined (EQ, the original) when ES is VRAM (its writes
+; marked), start is below 0C80h, end+2 is 8000h or more (the first loop's signed compare), the
+; range is empty or odd, or SP lies within 6 of its segment's end.
+rt_hle_depth_sort:
+	tst.b	port_sort_native
+	beq	.ds_run
+	cmpi.w	#$a000,G_ES(a6)
+	beq	.ds_run
+	move.w	d4,d7			; SP mirrored: d4 = SP ^ 7FFFh
+	subi.w	#$8000,d7
+	cmpi.w	#6,d7
+	bcs	.ds_run
+	moveq	#0,d6
+	move.w	-5(a2,d4.w),d6		; start, [SP+4]
+	moveq	#0,d7
+	move.w	-3(a2,d4.w),d7		; end, [SP+2]
+	cmpi.w	#$c80,d6
+	bcs	.ds_run
+	addq.l	#2,d7			; the bound, end+2
+	cmpi.l	#$8000,d7
+	bcc	.ds_run
+	sub.l	d6,d7			; 2m, m the elements
+	ble	.ds_run
+	btst	#0,d7
+	bne	.ds_run
+	move.l	d1,-(a7)		; the caller's CX
+	move.w	#$7fff,d3
+	sub.w	d6,d3
+	lea	1(a1,d3.w),a0		; key 0's address + 2
+	movea.l	a0,a5
+	suba.l	d7,a5			; the last key's address
+	moveq	#1,d3			; the first pass
+.ds_pass:
+	moveq	#0,d1			; the last swap's key address
+	movea.l	a0,a4
+	move.w	-(a4),d2		; DX: the pass's largest so far
+	bra.s	.ds_test
+.ds_loop:
+	move.w	-(a4),d0
+	cmp.w	d0,d2
+	bhi.s	.ds_swap
+	move.w	d0,d2
+.ds_test:
+	cmpa.l	a5,a4
+	bhi.s	.ds_loop
+	tst.l	d1
+	beq.s	.ds_sorted
+	movea.l	d1,a4
+	lea	-6(a0),a5		; key 2's address
+	cmpa.l	a5,a4
+	bcc.s	.ds_stop		; the bound two elements or fewer
+	lea	2(a4),a5		; the next pass's last key: the one before the last swap's
+	moveq	#0,d3
+	bra.s	.ds_pass
+.ds_swap:
+	move.w	d0,2(a4)
+	move.w	d2,(a4)
+	ifd	TD3_SYNC
+	tst.b	port_sort_plant		; the native check's plant (tools/native_check.py)
+	bne.s	.ds_swapped
+	endif
+	move.l	$c80(a4),d7		; the companions, 0C80h lower in the guest
+	swap	d7
+	move.l	d7,$c80(a4)
+.ds_swapped:
+	move.l	a4,d1
+	bra.s	.ds_test
+.ds_stop:
+	move.l	a0,d1
+	sub.l	a4,d1
+	subq.l	#2,d1
+	add.w	d6,d1			; CX = DI: start + 2 * the last swap's element
+	move.w	d6,d0
+	addq.w	#4,d0			; AX
+	movea.w	d1,a5
+	movea.w	d6,a4			; SI
+	addq.l	#4,a7
+	bra.s	.ds_out
+.ds_sorted:
+	move.l	a0,d7
+	sub.l	a5,d7			; 2m
+	move.w	G_ES(a6),d0		; AX: ES with one element
+	cmpi.l	#4,d7
+	bcs.s	.ds_one
+	move.w	2(a5),d0		; else the key before the last
+.ds_one:
+	move.l	d7,d1
+	add.w	d6,d1
+	movea.w	d1,a4			; SI: past the last key
+	add.w	d6,d7
+	movea.w	d7,a5			; DI: the bound
+	move.l	(a7)+,d1
+	tst.b	d3
+	bne.s	.ds_out
+	move.w	d7,d1			; CX: the last pass's bound, the swap before it
+.ds_out:
+	moveq	#2,d3			; BX
+	addq.l	#1,port_sorts
+	moveq	#1,d7			; NE: the range skipped
+	rts
+.ds_run:
+	cmp.w	d7,d7			; EQ: the original
+	rts
 	section	.data,data
 port_copy_bypass:
 	dc.b	1
@@ -218,6 +337,21 @@ port_frame_wait_skip:
 	dc.b	0
 	else
 	dc.b	1
+	endif
+	even
+port_sorts:
+	dc.l	0
+; The depth sort native (depth_sort): on in the Amiga image, off in the host image (a sync build
+; takes interrupts at the original's poll points; tools/native_check.py turns it on call by call).
+port_sort_native:
+	ifd	TD3_SYNC
+	dc.b	0
+	else
+	dc.b	1
+	endif
+	ifd	TD3_SYNC
+port_sort_plant:
+	dc.b	0
 	endif
 	even
 	section	.text,code

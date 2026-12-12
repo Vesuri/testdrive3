@@ -218,6 +218,9 @@ extern "C" volatile uint8_t port_start_wait_skip;
 #ifdef TD3_PLANT_FRAME_WAIT
 extern "C" volatile uint8_t port_frame_wait_skip;
 #endif
+#ifdef TD3_PLANT_SORT
+extern "C" volatile uint8_t port_sort_native;
+#endif
 Td3::Td3() :
     display(0),
     oldActiView(0),
@@ -237,6 +240,9 @@ Td3::Td3() :
 #endif
 #ifdef TD3_PLANT_FRAME_WAIT  /* the frame routine's retrace wait's plant (tests/amiga_smoke.py): the hook declines */
     port_frame_wait_skip = 0;
+#endif
+#ifdef TD3_PLANT_SORT  /* the depth sort's plant (tests/amiga_smoke.py): the native hook declines */
+    port_sort_native = 0;
 #endif
     GfxBase = (struct GfxBase*)OpenLibrary("graphics.library", 39);
     if (!GfxBase || !(GfxBase->ChipRevBits0 & GFXF_AA_LISA)) {

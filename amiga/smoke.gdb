@@ -103,6 +103,14 @@ if *(unsigned int *)&port_frame_waits == 0
   printf "TD3_SMOKE_FAIL at %d passes: the frame routine's retrace wait, no hook run\n", $passes
   quit 1
 end
+# The depth sort native (annotations/hle.csv depth_sort, open work 3d; its equality with the
+# original is tools/native_check.py's): the native runs counted (port_sorts; the plant, the hook
+# declining, counts none).
+printf "TD3_SMOKE_SORTS %u\n", *(unsigned int *)&port_sorts
+if *(unsigned int *)&port_sorts == 0
+  printf "TD3_SMOKE_FAIL at %d passes: the depth sort, no native run\n", $passes
+  quit 1
+end
 printf "TD3_SMOKE_OPL_DELAYS %u\n", *(unsigned int *)&port_opl_delays
 if *(unsigned int *)&port_opl_delays == 0
   printf "TD3_SMOKE_FAIL at %d passes: the OPL delays, no hook run\n", $passes

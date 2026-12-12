@@ -588,10 +588,12 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    scripted drive 81 frames in both runs against 72 and 75, presents 151 to 82 (MEASURED).
    The shake check holds the presents to the frames (`frameend` plant) and waits for the
    crash's loop.
+   Done: the depth sort (0E0A:7A05, hle.csv depth_sort) native in 68k: on the scripted drive 86
+   frames in both runs against 81 (MEASURED); `make native-check` (tools/native_check.py) runs
+   every call on the host drive the original's way, then the native's from the same state, and
+   needs them equal in the registers and guest RAM (814 calls, both exits; its plant caught).
    c. The span fill, 12.7%, the hottest single routine: 0E0A:40D3 (TD3.EXE 12173), about
       12,300 calls in 500 fields. Native, the same VRAM byte for byte; saving 6-8%.
-   d. The depth sort, 5.7%: 0E0A:7A05 (TD3.EXE 15AA5), a sort of 16-bit keys once a drawn
-      frame. Native with the same resulting order; saving about 4%.
    e. The projection, 5.0%: 0E0A:384B (TD3.EXE 118EB), a divide an object, once a drawn
       frame. Native, its tables (DGROUP 4A38-5100) the same; saving 2-3%.
    f. The fixed step's bookkeeping, about 5%: `port_substep_hook`, `save_once`,

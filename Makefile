@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play opl-traces pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price speed-profile amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play opl-traces pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price speed-profile native-check amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -591,6 +591,16 @@ amiga-price: amiga-pass
 # the world's steps and the routines' inclusive shares. An instrument, not a gate.
 speed-profile: amiga
 	@$(ENV) ulimit -t 1800; nice -n 10 python3 tools/speed_profile.py
+
+# A native replacement against the original call by call (tools/native_check.py; open work 3): on
+# the host drive (host-play's keys, steering left and right) every call of the hle.csv row's range
+# runs the original, then the native path from the same state, equal in the guest registers and
+# guest RAM; then its plant (the native path's own defect) must part. Bounded by CPU time.
+native-check: host
+	@$(ENV) ulimit -t 1800; for s in depth_sort; do \
+		nice -n 10 python3 tools/native_check.py --service $$s --keys '$(HOST_PLAY_KEYS)$(NATIVE_KEYS)' || exit 1; \
+		nice -n 10 python3 tools/native_check.py --service $$s --keys '$(HOST_PLAY_KEYS)$(NATIVE_KEYS)' --plant || exit 1; done
+NATIVE_KEYS := ,T_0794A\#150=left+,T_0794A\#175=left-,T_0794A\#200=right+,T_0794A\#225=right-
 
 # The pre-alpha archive for owners of the DOS game (tools/package_release.py, release/ReadMe):
 # the image with its symbols left out (elf2hunk -s: the same sections as amiga/out/Td3.exe),

@@ -91,3 +91,6 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `frameend` plant (`TD3_PLANT_FRAME_END`) with the shake run |
 | `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | `$td3_here` cleared before the display phase (amiga/display.gdb checks the shake's current visit first) |
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `still` plant expects a pixel's failure, not any display failure |
+| `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the `sort` plant: the depth sort's native hook declining |
+| `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the depth sort's native runs counted (`TD3_SMOKE_SORTS`) |
+| `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `sort` plant (`TD3_PLANT_SORT`) |
