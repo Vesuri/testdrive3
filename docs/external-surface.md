@@ -10,7 +10,7 @@ TD3.EXE's calls into DOS and the BIOS, its interrupts, ports and display memory,
 | INT 10h AH=00h AL=13h | `video.c` | set mode 13h, 320 x 200 x 256 chained (the game) | MEASURED |
 | INT 10h AH=0Fh | `video.c` | read the current mode | MEASURED |
 | INT 10h AH=1Ah | `video.c` | read the display combination | MEASURED |
-| INT 1Ah AH=00h | `machine.c` | read the BIOS tick count: the delay routine at 16D31 polls it, ticks from the game's IRQ0 chaining the BIOS every eighth tick | MEASURED |
+| INT 1Ah AH=00h | `machine.c` | read the BIOS tick count: the delay routine at 16D30 polls it (in the Amiga image a native wait on the count instead, `src/port/port_delay.c`), ticks from the game's IRQ0 chaining the BIOS every eighth tick | MEASURED |
 | INT 21h AH=19h | `dos.c` | current drive | MEASURED |
 | INT 21h AH=25h | `dos.c` | set the vectors 00h, 08h, 09h and 24h | MEASURED |
 | INT 21h AH=30h | `dos.c` | DOS version | MEASURED |

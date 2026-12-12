@@ -42,6 +42,7 @@ PORT_HLE_XDEF	macro
 	xdef	port_frame_cap
 	xdef	port_frames
 	xdef	port_frames_waited
+	xdef	port_delay_native
 	endm
 PORT_HLE_XREF	macro
 	xref	port_frames_draw
@@ -128,6 +129,14 @@ port_frames:
 	endif
 port_frames_waited:
 	dc.b	0
+; The tick delay native (port_delay.c): on in the Amiga image, off in the host image (a sync
+; build: no tick arrives while a native wait spins, so the original's INT 1Ah polls run).
+port_delay_native:
+	ifd	TD3_SYNC
+	dc.b	0
+	else
+	dc.b	1
+	endif
 	even
 	section	.text,code
 	endm
@@ -163,6 +172,8 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_scenery
 	xdef	rt_hle_substep_near
 	xref	port_substep_hook
+	xdef	rt_hle_tick_delay
+	xref	port_tick_delay
 	endm
 PORT_HLE_CALL_CODE	macro
 rt_hle_frame_site_project:
@@ -276,4 +287,19 @@ substep:
 	rts
 .run:	cmp.w	d7,d7
 	rts
+
+; The tick delay (annotations/hle.csv tick_delay, src/port/port_delay.c): with
+; port_delay_native the guest registers saved into rt_r, port_tick_delay() waits and sets rt_r's
+; AX, CX, DX and BX as the original's range leaves them; they are loaded back (sign-extended,
+; as load_regs does) and NE skips the range. Without it: EQ, the original's polls.
+rt_hle_tick_delay:
+	tst.b	port_delay_native
+	beq.s	.run
+	movem.l	d0-d6/a0-a5,-(a7)
+	bsr	save_regs
+	jsr	port_tick_delay
+	movem.l	(a7)+,d0-d6/a0-a5
+	movem.w	rt_r,d0-d3
+	moveq	#1,d7
+.run:	rts
 	endm

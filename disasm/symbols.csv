@@ -23,7 +23,7 @@ TD3.EXE,0x0eabc,race_clock_update,code,MEASURED,"0EA0:00BC, called at 156B0 ever
 TD3.EXE,0x120a4,view_patcher,code,MEASURED,"0E0A:4004, patches 24 immediates from the table DS:BA98 (self-modifying.csv)"
 TD3.EXE,0x1568b,drive_pass_a,code,MEASURED,"0E0A:75EB, called at 07AFA: the race clock, the steering and 0E0A:33C2, about 88,000 instructions a pass (make pass-map)"
 TD3.EXE,0x15774,drive_pass_b,code,MEASURED,"0E0A:76D4, called at 07B09: 0E0A:313D and 0E0A:45BF, about 167,000 instructions a pass (make pass-map)"
-TD3.EXE,0x16d31,tick_delay,code,MEASURED,polls INT 1Ah until a number of BIOS ticks passes
+TD3.EXE,0x16d30,tick_delay,code,MEASURED,polls INT 1Ah until a number of BIOS ticks passes (its callers' callf 16D3:0000)
 TD3.EXE,0x18d90,gfx_set_mode,code,DERIVED,"18D9:0000, mode 0-14h through the table cs:0260; stores 2 x the mode to DS:BCF8"
 TD3.EXE,0x1914c,mz_entry,code,MEASURED,the unpacked entry 1913:001C (make entry)
 TD3.EXE,0x192d6,crt_exit,code,DERIVED,"1913:01A6, the C run-time terminator (noreturn.csv)"

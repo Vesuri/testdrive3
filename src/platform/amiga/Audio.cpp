@@ -226,7 +226,7 @@ void Audio::service()
 // Each CIA tick's entry, before the game's IRQ0 runs (amiga_platform.c cia_tick): the tick's
 // time for the key-ons it delivers, and the restarts and steps due. The count is the deliveries
 // owed (run, and posted and not yet taken: AmigaXDev 24e7d5e), so a tick posted while a service
-// holds it (the delay at 16D31 polling INT 1Ah) and run at the next keeps its own time.
+// holds it (the delay at 16D30 polling INT 1Ah) and run at the next keeps its own time.
 void Audio::tick()
 {
     if (!running) return;

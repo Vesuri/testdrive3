@@ -136,7 +136,7 @@
 #define RT_EXEC_BUFFERED 1
 #define RT_BIOS_DATA 1
 #define RT_BIOS_CONFIG 0           /* no INT 15h, no ROM read */
-#define RT_INT1A_TICKS 1           /* the delay at 16D31 polls INT 1Ah AH=00h */
+#define RT_INT1A_TICKS 1           /* the delay at 16D30 polls INT 1Ah AH=00h (native in the Amiga image) */
 #define RT_KEY_DRAIN_FIRST 1
 #define RT_IRQ_HOLD 1
 #define RT_OVERLAYS_PLINK 0

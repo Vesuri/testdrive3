@@ -161,7 +161,7 @@ RT_CFLAGS = -m68020 -O2 -ffreestanding -nostdlib -fomit-frame-pointer \
 	-ffunction-sections -fdata-sections
 RUNTIME_C = $(filter-out src/runtime/snapshot.c,$(wildcard src/runtime/*.c))
 HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o \
-	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/port_frames.o build/host/port_substep.o build/host/program.o
+	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/port_frames.o build/host/port_substep.o build/host/port_delay.o build/host/program.o
 
 # The frame scheduler's tables (tools/frame_tables.py, open work 2c): from the annotations the
 # host gate make frames reads too.
@@ -178,6 +178,11 @@ build/gen/port_substep.h: tools/substep_tables.py annotations/substep-state.csv
 build/host/port_substep.o: src/port/port_substep.c build/gen/port_substep.h src/runtime/runtime.h Makefile
 	@mkdir -p $(dir $@)
 	$(CROSS)gcc $(RT_CFLAGS) -Ibuild/gen -c -o $@ $<
+
+# The tick delay native (annotations/hle.csv tick_delay; off in the host image).
+build/host/port_delay.o: src/port/port_delay.c src/runtime/runtime.h Makefile
+	@mkdir -p $(dir $@)
+	$(CROSS)gcc $(RT_CFLAGS) -c -o $@ $<
 
 build/host/program.o: build/gen/program.s $(wildcard build/gen/*.s)
 	@mkdir -p $(dir $@)

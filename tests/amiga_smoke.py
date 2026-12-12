@@ -39,6 +39,8 @@ names its failure:
   backend, so every restart untimed, at the vertical blank): TD3_SMOKE_FAIL naming the note timing;
 - kit: an image built with TD3_PLANT_NO_KIT (the drum kit not loaded, so every rhythm-mode drum
   sound rendered at its strike): TD3_SMOKE_FAIL naming the drums;
+- delay: an image built with TD3_PLANT_DELAY (the native tick delay ends at once, port_delay.c):
+  TD3_DELAY_FAIL from amiga/delay.gdb;
 - bplcon4: an image built with TD3_PLANT_BPLCON4 (BPLCON4's XOR mask 01h: every shown pen
   flipped in bit 0, which the copper decoding does not model): TD3_DISPLAY_FAIL from the real
   video.
@@ -49,6 +51,9 @@ steering bits with the stick left and right (TD3_JOY_OK), and its plant:
 
 - stick: an image built with TD3_PLANT_NO_STICK (port 2 unread, the axes centred): no
   TD3_JOY_OK.
+
+Then the tick delay (amiga/delay.gdb): the introduction left 600 fields without a key, delays
+run natively and each ending at its target (TD3_DELAY_OK), with the delay plant above.
 
 Then the quit (amiga/quit.gdb; --no-quit leaves it out): Esc and Y in the drive, Esc and Y at
 the select screen, then the exit's string (amiga_console_bytes), the runtime's TD3_EXIT
@@ -87,8 +92,9 @@ REPO = Path(__file__).resolve().parent.parent
 FIXTURE = REPO / "amiga/smoke.gdb"
 JOYSTICK = REPO / "amiga/joystick.gdb"
 QUIT = REPO / "amiga/quit.gdb"
+DELAY = REPO / "amiga/delay.gdb"
 SHAKE = REPO / "amiga/shake.gdb"
-TOKENS = {JOYSTICK: ("TD3_JOY_OK ",), QUIT: ("TD3_QUIT_OK ",), SHAKE: ("TD3_SHAKE ", "TD3_DISPLAY_OK ")}
+TOKENS = {JOYSTICK: ("TD3_JOY_OK ",), QUIT: ("TD3_QUIT_OK ",), DELAY: ("TD3_DELAY_OK ",), SHAKE: ("TD3_SHAKE ", "TD3_DISPLAY_OK ")}
 PLANTS = {
     "missing": {"remove": "SCENE01.DAT"},
     "stop": {"cflags": "-DTD3_PLANT_STOP", "expect": "TD3_PLANT_STOP"},
@@ -99,6 +105,7 @@ PLANTS = {
     "silent": {"cflags": "-DTD3_PLANT_SILENT", "expect": "passes: the sound"},
     "onsets": {"cflags": "-DTD3_PLANT_FIELD_ONSETS", "expect": "passes: the note timing"},
     "kit": {"cflags": "-DTD3_PLANT_NO_KIT", "expect": "passes: the drums"},
+    "delay": {"cflags": "-DTD3_PLANT_DELAY", "fixture": DELAY, "expect": "TD3_DELAY_FAIL"},
     "withdraw": {"cflags": "-DTD3_PLANT_WITHDRAW", "expect": "passes: the frames"},
     "stick": {"cflags": "-DTD3_PLANT_NO_STICK", "fixture": JOYSTICK, "expect": "TD3_JOY_FAIL"},
     "still": {"cflags": "-DTD3_PLANT_SHAKE_STILL", "fixture": SHAKE, "expect": "TD3_DISPLAY_FAIL"},
@@ -274,7 +281,7 @@ def real_video(out: str, guest: bytes, dac: bytes) -> str:
 
 def lines(out: str) -> list[str]:
     return [l for l in out.splitlines()
-            if l.startswith(("TD3_SMOKE", "TD3_SHAKE", "TD3_JOY", "TD3_PLANT", "TD3_DISPLAY", "TD3_QUIT", "Gate emulator"))]
+            if l.startswith(("TD3_SMOKE", "TD3_SHAKE", "TD3_JOY", "TD3_PLANT", "TD3_DISPLAY", "TD3_QUIT", "TD3_DELAY", "Gate emulator"))]
 
 
 def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
@@ -293,7 +300,7 @@ def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,kit,bplcon4", help="the plants to run ('' none)")
+    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,kit,delay,bplcon4", help="the plants to run ('' none)")
     ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
     ap.add_argument("--no-quit", action="store_true", help="leave out the quit run and its plant")
     ap.add_argument("--no-shake", action="store_true", help="leave out the shake run and its plant")
@@ -306,7 +313,7 @@ def main() -> int:
     if not a.no_good:
         runs = [(FIXTURE, ("TD3_SMOKE_OK ", "TD3_DISPLAY_OK "))] + (
             [(JOYSTICK, TOKENS[JOYSTICK])] if not a.no_joystick else []) + (
-            [(QUIT, TOKENS[QUIT])] if not a.no_quit else []) + (
+            [(QUIT, TOKENS[QUIT])] if not a.no_quit else []) + [(DELAY, TOKENS[DELAY])] + (
             [(SHAKE, TOKENS[SHAKE])] if not a.no_shake else [])
         for fixture, tokens in runs:
             out = smoke(REPO / "amiga/out/Td3.elf", a.exe.resolve(), fixture)
@@ -338,7 +345,7 @@ def main() -> int:
                   TOKENS.get(fixture, ("TD3_SMOKE_OK", "TD3_DISPLAY_OK")))
         passed = all(any(l.startswith(t) for l in out.splitlines()) for t in tokens)
         named = plant.get("expect", "TD3_SMOKE_") in "\n".join(
-            l for l in out.splitlines() if l.startswith(("TD3_SMOKE_", "TD3_SHAKE", "TD3_JOY", "TD3_DISPLAY_", "TD3_QUIT")))
+            l for l in out.splitlines() if l.startswith(("TD3_SMOKE_", "TD3_SHAKE", "TD3_JOY", "TD3_DISPLAY_", "TD3_QUIT", "TD3_DELAY")))
         caught = not passed and named
         print(f"plant {name}:", "caught" if caught else "MISSED")
         ok &= caught

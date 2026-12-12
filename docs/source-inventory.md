@@ -673,7 +673,7 @@ marked). Image offsets of `TD3.EXE`.
   AL=00h (19332). The control route, N at the second prompt, makes no terminate. These
   routes alone call AH=09h, INT 10h AH=03h and AH=4Ch.
 - **BIOS**: INT 10h AX=0003h and 0013h, AH=0Fh and AX=1A00h (display combination), and INT
-  1Ah AH=00h. The INT 1Ah calls are a delay routine at 16D31 that polls the BIOS tick count
+  1Ah AH=00h. The INT 1Ah calls are a delay routine at 16D30 that polls the BIOS tick count
   until a given number of 18.2 Hz ticks has passed (317 calls, 66.9 million polls on the long
   route): the runtime's INT 1Ah time has to come from the BIOS ticks the game's IRQ0 handler
   chains every eighth tick (DERIVED). No INT 16h, INT 15h, INT 33h (no mouse), INT 67h or
