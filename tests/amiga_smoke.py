@@ -41,6 +41,8 @@ names its failure:
   sound rendered at its strike): TD3_SMOKE_FAIL naming the drums;
 - opl: an image built with TD3_PLANT_OPL_DELAY (the OPL write's delay hooks decline, so its 6
   and 35 status reads run): TD3_SMOKE_FAIL naming the OPL delays;
+- frame: an image built with TD3_PLANT_FRAME_WAIT (the frame routine's retrace wait's hook
+  declines, so its 3DAh polls run): TD3_SMOKE_FAIL naming the frame routine's retrace wait;
 - delay: an image built with TD3_PLANT_DELAY (the native tick delay ends at once, port_delay.c):
   TD3_DELAY_FAIL from amiga/delay.gdb;
 - bplcon4: an image built with TD3_PLANT_BPLCON4 (BPLCON4's XOR mask 01h: every shown pen
@@ -111,6 +113,7 @@ PLANTS = {
     "kit": {"cflags": "-DTD3_PLANT_NO_KIT", "expect": "passes: the drums"},
     "delay": {"cflags": "-DTD3_PLANT_DELAY", "fixture": DELAY, "expect": "TD3_DELAY_FAIL"},
     "opl": {"cflags": "-DTD3_PLANT_OPL_DELAY", "expect": "passes: the OPL delays"},
+    "frame": {"cflags": "-DTD3_PLANT_FRAME_WAIT", "expect": "the frame routine's retrace wait"},
     "withdraw": {"cflags": "-DTD3_PLANT_WITHDRAW", "expect": "passes: the frames"},
     "stick": {"cflags": "-DTD3_PLANT_NO_STICK", "fixture": JOYSTICK, "expect": "TD3_JOY_FAIL"},
     "still": {"cflags": "-DTD3_PLANT_SHAKE_STILL", "fixture": SHAKE, "expect": "TD3_DISPLAY_FAIL"},
@@ -306,7 +309,7 @@ def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,kit,delay,opl,bplcon4", help="the plants to run ('' none)")
+    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,kit,delay,opl,frame,bplcon4", help="the plants to run ('' none)")
     ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
     ap.add_argument("--no-quit", action="store_true", help="leave out the quit run and its plant")
     ap.add_argument("--no-shake", action="store_true", help="leave out the shake run and its plant")

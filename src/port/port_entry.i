@@ -51,6 +51,9 @@ PORT_HLE_XDEF	macro
 	xdef	rt_hle_start_wait_pel
 	xdef	port_start_wait_skip
 	xdef	port_start_waits
+	xdef	rt_hle_frame_wait
+	xdef	port_frame_wait_skip
+	xdef	port_frame_waits
 	endm
 PORT_HLE_XREF	macro
 	xref	port_frames_draw
@@ -150,6 +153,18 @@ start_wait_skip:
 	moveq	#1,d7
 start_wait_run:
 	rts
+; The frame routine's retrace wait (annotations/hle.csv frame_wait): with port_frame_wait_skip
+; skipped (NE), DX 3DAh and AL 09h as the loop leaves them, port_frame_waits counting them;
+; without it EQ, the original's wait.
+rt_hle_frame_wait:
+	tst.b	port_frame_wait_skip
+	beq.s	.frame_wait_run
+	move.w	#$3da,d2
+	move.b	#9,d0
+	addq.l	#1,port_frame_waits
+	moveq	#1,d7
+.frame_wait_run:
+	rts
 	section	.data,data
 port_copy_bypass:
 	dc.b	1
@@ -188,6 +203,17 @@ port_start_waits:
 ; The display start's retrace waits skipped (start_wait*): on in the Amiga image, off in the
 ; host image.
 port_start_wait_skip:
+	ifd	TD3_SYNC
+	dc.b	0
+	else
+	dc.b	1
+	endif
+	even
+port_frame_waits:
+	dc.l	0
+; The frame routine's retrace wait skipped (frame_wait): on in the Amiga image, off in the host
+; image.
+port_frame_wait_skip:
 	ifd	TD3_SYNC
 	dc.b	0
 	else

@@ -215,6 +215,9 @@ void Td3::restoreVectors()
 #ifdef TD3_PLANT_START_WAIT
 extern "C" volatile uint8_t port_start_wait_skip;
 #endif
+#ifdef TD3_PLANT_FRAME_WAIT
+extern "C" volatile uint8_t port_frame_wait_skip;
+#endif
 Td3::Td3() :
     display(0),
     oldActiView(0),
@@ -231,6 +234,9 @@ Td3::Td3() :
 {
 #ifdef TD3_PLANT_START_WAIT  /* the shake's retrace waits' plant (tests/amiga_smoke.py): the hooks decline */
     port_start_wait_skip = 0;
+#endif
+#ifdef TD3_PLANT_FRAME_WAIT  /* the frame routine's retrace wait's plant (tests/amiga_smoke.py): the hook declines */
+    port_frame_wait_skip = 0;
 #endif
     GfxBase = (struct GfxBase*)OpenLibrary("graphics.library", 39);
     if (!GfxBase || !(GfxBase->ChipRevBits0 & GFXF_AA_LISA)) {

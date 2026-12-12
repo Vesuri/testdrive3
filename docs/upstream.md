@@ -85,3 +85,6 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `opl` and `waits` plants (`TD3_PLANT_OPL_DELAY`, `TD3_PLANT_START_WAIT`) |
 | `src/platform/amiga/Audio.cpp` | Ultima Underworld `src/platform/amiga/Audio.cpp` at be7b027 | the `opl` plant: the OPL delays' hooks declining |
 | `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the `waits` plant: the start's retrace waits' hooks declining |
+| `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the frame routine's retrace wait: the hook counted (`TD3_SMOKE_FRAME_WAITS`) |
+| `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `frame` plant (`TD3_PLANT_FRAME_WAIT`) |
+| `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the `frame` plant: the retrace wait's hook declining |

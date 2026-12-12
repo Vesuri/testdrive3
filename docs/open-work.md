@@ -578,10 +578,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    (fixed keys, `a1200-030` with the MMU off, the same fields) profiled on both images, not
    the owner's drives. A native routine goes through the replacement table with its oracle,
    in native 68k code (the rules), with a smoke check and its plant.
-   a. The frame routine's retrace wait, 7.0%: 0C15:13D6 (TD3.EXE 0D526) calls 0C15:17CB, which
-      polls 3DAh bit 3 at 0C15:17D7-17DD (TD3.EXE 0D927-0D92D) until the vertical retrace,
-      69,345 reads in 500 fields, about half a field a frame. The copper shows a frame at the
-      vertical blank anyway: skip the loop (a hook, as the start waits).
+   Done: the frame routine's retrace wait (0C15:17CB polling 3DAh bit 3 once a drawn frame, 7.0%)
+   skipped (hle.csv frame_wait): on the scripted drive 72 frames drawn in 450 fields against
+   66, 58,286 status reads gone (MEASURED, aprof, a1200-030 without the MMU).
    b. The present, 13.4%: the c2p 7.9%, the rest of `present` 4%; 119 presents for 79 frames,
       the extra ones from the dashboard's redraw (078C:15BC, TD3.EXE 08E7C, 2.8%). Fold those
       into the next frame's present, name the 4% outside the c2p, convert only changed rows.

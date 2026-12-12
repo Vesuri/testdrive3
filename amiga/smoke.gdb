@@ -95,6 +95,14 @@ end
 # The OPL write's delays (annotations/hle.csv opl_delay_*): one status read, not 6 and 35, the
 # hooks counted (port_opl_delays); the music's gates above and below show the card found and
 # the OPL written (the plant, the hooks declining, counts none).
+# The frame routine's retrace wait skipped (annotations/hle.csv frame_wait, open work 3a): the
+# hook counted (port_frame_waits; the plant, the hook declining, counts none); the display
+# checks below show the frames still reach the screen.
+printf "TD3_SMOKE_FRAME_WAITS %u\n", *(unsigned int *)&port_frame_waits
+if *(unsigned int *)&port_frame_waits == 0
+  printf "TD3_SMOKE_FAIL at %d passes: the frame routine's retrace wait, no hook run\n", $passes
+  quit 1
+end
 printf "TD3_SMOKE_OPL_DELAYS %u\n", *(unsigned int *)&port_opl_delays
 if *(unsigned int *)&port_opl_delays == 0
   printf "TD3_SMOKE_FAIL at %d passes: the OPL delays, no hook run\n", $passes
