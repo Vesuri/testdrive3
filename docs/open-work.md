@@ -110,7 +110,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    start left unshown no display settles there, so (INFERRED) the game leaves the driving
    loop after the collision and gdb waits for a visit that never comes until the CPU limit
    ends the run. The display check needs a stop that does not depend on the loop.
-   The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev bf41cd6;
+   The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev 01dcf2b;
    `paula_out.c` at delay 1 and steps off, the owner's decisions), with the rhythm-mode drums
    from a kit the build makes from the reference's OPL traces (`make opl-traces`: the title,
    the menus, the drive route; 2133 strikes, 14 sounds, 55,148 bytes). `fm-render` on the
@@ -133,7 +133,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    bf41cd6 against 9e626d8 (delay 1, matched windows): `a1200-fast` 58.06 and 59.71 lines, 49 of
    483 and 60 of 468 late; `a1200-030` 3.20 and 3.11 against 2.48 and 2.49, 38 restarts each
    (MEASURED, the new image possibly with two tick counters outside the field task; other
-   windows unmatched, 34 against 180 restarts; reported to AmigaXDev). Open: the title music's tempo is uneven (the owner): on
+   windows unmatched, 34 against 180 restarts; reported to AmigaXDev). AmigaXDev 01dcf2b (a noise patch's loop of several periods, a
+   key-on field's level a power mean; the title renders byte-identical there): `a1200-fast` 58.90
+   against 58.39 lines, 441 and 481 restarts (MEASURED). Open: the title music's tempo is uneven (the owner): on
    the title (`a1200-030`, 1500 fields) 3166 of 4376 ticks are run by the next CIA tick, not
    their own, because the delay at 16D31 polls INT 1Ah and each poll is a service holding the
    tick (`rt_irq_mask`, 3154 of 3162 posts; production has no poll points); `paula_out` stamps
