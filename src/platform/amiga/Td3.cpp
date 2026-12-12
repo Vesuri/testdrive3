@@ -212,6 +212,9 @@ void Td3::restoreVectors()
     SysBase->IntVects[INTB_SOFTINT] = oldSoftwareVector;
 }
 
+#ifdef TD3_PLANT_START_WAIT
+extern "C" volatile uint8_t port_start_wait_skip;
+#endif
 Td3::Td3() :
     display(0),
     oldActiView(0),
@@ -226,6 +229,9 @@ Td3::Td3() :
     vectorTaken(false),
     runnable(false)
 {
+#ifdef TD3_PLANT_START_WAIT  /* the shake's retrace waits' plant (tests/amiga_smoke.py): the hooks decline */
+    port_start_wait_skip = 0;
+#endif
     GfxBase = (struct GfxBase*)OpenLibrary("graphics.library", 39);
     if (!GfxBase || !(GfxBase->ChipRevBits0 & GFXF_AA_LISA)) {
         return;

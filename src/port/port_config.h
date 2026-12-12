@@ -94,9 +94,13 @@
 /* The frame: the copy of the conventional-memory frame to A000h publishes it (VRAM_MODULES
  * and the annotated frame call). The CRTC start (1749:000D, start = x/4 + y*80) is 0 but in
  * the collision shake (0E0A:0EA0: F0h, 50h, 50h, 0; nonzero on every longer reference drive,
- * MEASURED, ports.csv), shown at the next present (vga.c). */
+ * MEASURED, ports.csv), presented at once (RT_FRAME_CRTC_START): the shake's steps come in the
+ * crash's loop of one-tick delays (078C:0120), where nothing else presents; shown only at the next
+ * present, the start back at 0 stayed unshown for 18 of its delays (about 50 fields, until the
+ * unflipped fields' present, MEASURED 2026-12-12). The start is written only while the countdown
+ * DS:9432 runs, so a drive without a shake presents no more often. */
 #define RT_FRAME_MOUSE_POLL 0
-#define RT_FRAME_CRTC_START 0
+#define RT_FRAME_CRTC_START 1
 #define RT_FRAME_UNFLIPPED_FIELDS 50   /* TUNING, not yet measured */
 #define RT_VIDEO_PLANAR 0          /* chained mode 13h */
 #define RT_POINTER_SPRITE 0

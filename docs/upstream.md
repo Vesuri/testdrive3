@@ -81,3 +81,7 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the drums: none rendered at a strike (`amiga_audio_drum_misses`) |
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `kit` plant (`TD3_PLANT_NO_KIT`) |
 | `src/platform/amiga/amiga_platform.c` | Ultima Underworld `src/platform/amiga/amiga_platform.c` at be7b027 | the CIA tick's audio call is paula_out's tick (comment) |
+| `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the OPL write's delays: the hooks counted (`TD3_SMOKE_OPL_DELAYS`) |
+| `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `opl` and `waits` plants (`TD3_PLANT_OPL_DELAY`, `TD3_PLANT_START_WAIT`) |
+| `src/platform/amiga/Audio.cpp` | Ultima Underworld `src/platform/amiga/Audio.cpp` at be7b027 | the `opl` plant: the OPL delays' hooks declining |
+| `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the `waits` plant: the start's retrace waits' hooks declining |

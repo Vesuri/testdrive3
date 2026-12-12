@@ -25,6 +25,9 @@ while $visits < 200 && !$settled
     printf "TD3_DISPLAY_FAIL stopped outside the probes after %d visits, pc=0x%x\n", $visits, $pc
     quit 1
   end
+  if $want_shake
+    finish
+  end
   set $visits = $visits + 1
   if rt_vram_top >= rt_vram_bottom && $d->queue.pending < 0 && (!$want_shake || 'vga.c'::rt_vga_regs.start != 0) && 'vga.c'::rt_vga_regs.start == 'video.c'::presented_start
     set $k = 0
@@ -40,7 +43,7 @@ while $visits < 200 && !$settled
   end
 end
 if !$settled
-  printf "TD3_DISPLAY_FAIL no settled display in %d visits of T_0794A\n", $visits
+  printf "TD3_DISPLAY_FAIL no settled display in %d visits of the probe\n", $visits
   quit 1
 end
 set $b = $d->queue.shown

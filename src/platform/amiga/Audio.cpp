@@ -144,8 +144,14 @@ static void tp_keyons(const uint32_t* at)
 }
 #endif
 
+#ifdef TD3_PLANT_OPL_DELAY     // the OPL delays' plant (tests/amiga_smoke.py): the hooks decline
+extern "C" volatile uint8_t port_opl_delay_short;
+#endif
 bool Audio::begin()
 {
+#ifdef TD3_PLANT_OPL_DELAY
+    port_opl_delay_short = 0;
+#endif
     pool = (int8_t*)AllocMem(CHIP_BYTES, MEMF_CHIP | MEMF_CLEAR);
     if (!pool) return false;
     po_init((volatile struct po_channel*)aud0ptrPointer, pool + POOL_BYTES, PO_DELAY, PO_STEPS);

@@ -39,6 +39,8 @@ names its failure:
   backend, so every restart untimed, at the vertical blank): TD3_SMOKE_FAIL naming the note timing;
 - kit: an image built with TD3_PLANT_NO_KIT (the drum kit not loaded, so every rhythm-mode drum
   sound rendered at its strike): TD3_SMOKE_FAIL naming the drums;
+- opl: an image built with TD3_PLANT_OPL_DELAY (the OPL write's delay hooks decline, so its 6
+  and 35 status reads run): TD3_SMOKE_FAIL naming the OPL delays;
 - delay: an image built with TD3_PLANT_DELAY (the native tick delay ends at once, port_delay.c):
   TD3_DELAY_FAIL from amiga/delay.gdb;
 - bplcon4: an image built with TD3_PLANT_BPLCON4 (BPLCON4's XOR mask 01h: every shown pen
@@ -72,6 +74,8 @@ and its plant:
 
 - still: an image built with TD3_PLANT_SHAKE_STILL (plat_crtc_start leaves the start unshown,
   so the screen keeps the unshaken picture): TD3_DISPLAY_FAIL.
+- waits: an image built with TD3_PLANT_START_WAIT (the display start's retrace-wait hooks
+  decline, annotations/hle.csv start_wait): TD3_DISPLAY_FAIL naming the retrace waits.
 
 Plants are built in build/amiga-plant-NAME from amiga/Makefile (PLANT_CFLAGS). Each run is
 bounded by the emulated fields of the fixture's first phase and by the fs-uae CPU time limit
@@ -106,9 +110,11 @@ PLANTS = {
     "onsets": {"cflags": "-DTD3_PLANT_FIELD_ONSETS", "expect": "passes: the note timing"},
     "kit": {"cflags": "-DTD3_PLANT_NO_KIT", "expect": "passes: the drums"},
     "delay": {"cflags": "-DTD3_PLANT_DELAY", "fixture": DELAY, "expect": "TD3_DELAY_FAIL"},
+    "opl": {"cflags": "-DTD3_PLANT_OPL_DELAY", "expect": "passes: the OPL delays"},
     "withdraw": {"cflags": "-DTD3_PLANT_WITHDRAW", "expect": "passes: the frames"},
     "stick": {"cflags": "-DTD3_PLANT_NO_STICK", "fixture": JOYSTICK, "expect": "TD3_JOY_FAIL"},
     "still": {"cflags": "-DTD3_PLANT_SHAKE_STILL", "fixture": SHAKE, "expect": "TD3_DISPLAY_FAIL"},
+    "waits": {"cflags": "-DTD3_PLANT_START_WAIT", "fixture": SHAKE, "expect": "retrace waits ran"},
     "bplcon4": {"cflags": "-DTD3_PLANT_BPLCON4", "expect": "TD3_DISPLAY_FAIL"},
     "answer": {"fixture": REPO / "amiga/quit_no.gdb", "expect": "TD3_QUIT_FAIL"},
 }
@@ -300,7 +306,7 @@ def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,kit,delay,bplcon4", help="the plants to run ('' none)")
+    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,kit,delay,opl,bplcon4", help="the plants to run ('' none)")
     ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
     ap.add_argument("--no-quit", action="store_true", help="leave out the quit run and its plant")
     ap.add_argument("--no-shake", action="store_true", help="leave out the shake run and its plant")
@@ -325,7 +331,7 @@ def main() -> int:
                 print(out[-3000:])
             ok &= passed
     plants = [p for p in a.plants.split(",") if p] + (["stick"] if not a.no_joystick else []) + (
-        ["answer"] if not a.no_quit else []) + (["still"] if not a.no_shake else [])
+        ["answer"] if not a.no_quit else []) + (["still", "waits"] if not a.no_shake else [])
     for name in plants:
         plant = PLANTS[name]
         elf, exe = REPO / "amiga/out/Td3.elf", REPO / "amiga/out/Td3.exe"

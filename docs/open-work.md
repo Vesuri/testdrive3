@@ -104,12 +104,21 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    is to the reference's OPL is the shared re-hoster's own check (AmigaXDev), not yet heard
    against the reference by the owner. Next, after P5 (`docs/phases.md`): whole-game
    lockstep with the bypass validated against the right-answer run, then the speed work.
-   Open: the shake's `still` plant run ends after `TD3_SHAKE start` without a verdict in
-   about half the runs (3 of 6 on 2026-12-08, alone as with other gates running), so the
-   plant counts as missed: amiga/display.gdb stops only at visits of T_0794A, and with the
-   start left unshown no display settles there, so (INFERRED) the game leaves the driving
-   loop after the collision and gdb waits for a visit that never comes until the CPU limit
-   ends the run. The display check needs a stop that does not depend on the loop.
+   The shake costs no conversion and no wait (owner, 2026-12-12: the shake on the Amiga's
+   registers only): the start's retrace waits (1749:0085 and 00C0) are skipped by hooks
+   (annotations/hle.csv start_wait, start_wait_pel), as the copper takes a start at the next
+   vertical blank, and a start write presents at once (`RT_FRAME_CRTC_START`), so the steps of
+   the crash's loop of one-tick delays (078C:0120), where nothing else presents, each reach the
+   screen; with the waits, frames off the road with the shake stopped for whole windows of 250
+   fields (an interrupt over the 4-line retrace pulse missing it), now 100-248 frames in each
+   such window against 139-140 on the road before it (a1200-030, MEASURED, scratch fixture). The
+   shake check stops at the returns of those delays (amiga/shake.gdb; the driving loop's head
+   does not come during the crash's loop); its plants (the start unshown, the waits run) caught.
+   The OPL write (T_1BAC2) reads the status port 6 and 35 times a write as its delays; the
+   hooks opl_delay_index and opl_delay_data make each count 1 in the Amiga image (the
+   re-hoster takes a write at once): the port reads' functions 34.1% of the time on a1200-fast
+   before, 2.3% after (aprof, the same scripted 1500 fields, MEASURED); the smoke counts the
+   hooks (TD3_SMOKE_OPL_DELAYS) with a plant.
    The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev 9525cac;
    `paula_out.c` at delay 1 and steps off, the owner's decisions), with the rhythm-mode drums
    from a kit the build makes from the reference's OPL traces (`make opl-traces`: the title,

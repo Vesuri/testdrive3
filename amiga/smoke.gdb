@@ -92,6 +92,14 @@ if !($snd * 2 >= $fields && $audible * 4 >= $snd * 3 && amiga_audio_restarts > $
   printf "TD3_SMOKE_FAIL at %d passes: the sound\n", $passes
   quit 1
 end
+# The OPL write's delays (annotations/hle.csv opl_delay_*): one status read, not 6 and 35, the
+# hooks counted (port_opl_delays); the music's gates above and below show the card found and
+# the OPL written (the plant, the hooks declining, counts none).
+printf "TD3_SMOKE_OPL_DELAYS %u\n", *(unsigned int *)&port_opl_delays
+if *(unsigned int *)&port_opl_delays == 0
+  printf "TD3_SMOKE_FAIL at %d passes: the OPL delays, no hook run\n", $passes
+  quit 1
+end
 # The drums: the rhythm-mode drum sounds the route strikes from the kit rendered at start
 # (Audio.cpp fm_drum_kit, from the reference's OPL traces, make opl-traces), none rendered at
 # a strike (fm_drum_renders: the kit has none of that drum, a song missing from the traces;

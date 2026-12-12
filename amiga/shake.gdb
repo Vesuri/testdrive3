@@ -2,7 +2,7 @@
 # the drive (amiga/drive.gdb), then the reference route's Up taps (raw 4Ch, ten taps of 2
 # fields each, then 100 fields) until the CRTC start goes nonzero (rt_vga_regs.start, sampled
 # every 4 fields; the game's shake, 0E0A:0EA0, reached at the 29th to 32nd step on a1200-030,
-# MEASURED 2026-12-06 and 07), at most 60 steps. Then at visits of the driving loop's head a settled
+# MEASURED 2026-12-06 and 07), at most 60 steps. Then at the crash loop's tick delays' returns a settled
 # display (amiga/display.gdb's conditions) with the start still nonzero, at most 200 visits,
 # and the dumps and the real video (amiga/display.gdb), which tests/amiga_smoke.py compares
 # with the frame shown from VGA memory at the start x 4, colour 0 past its end.
@@ -35,6 +35,14 @@ if !$seen
   quit 1
 end
 printf "TD3_SHAKE start %x at step %d\n", 'vga.c'::rt_vga_regs.start, $k
+# The display start written without its retrace waits (annotations/hle.csv start_wait: the copper
+# takes the start at the next vertical blank; the waits stalled the frames for whole fields):
+# the hooks counted (port_start_waits; the plant, the hooks declining, counts none).
+printf "TD3_SHAKE_WAITS skipped %u\n", *(unsigned int *)&port_start_waits
+if *(unsigned int *)&port_start_waits == 0
+  printf "TD3_DISPLAY_FAIL the display start's retrace waits ran (none skipped)\n"
+  quit 1
+end
 define td3_probe
   set $td3_bp = $bpnum
   info breakpoints $bpnum
@@ -46,7 +54,13 @@ set $exit_at = $td3_addr
 break amiga_start_return
 td3_probe
 set $return_at = $td3_addr
-break T_0794A
+# The probe: the return of the native tick delay (port_tick_delay; display.gdb finishes it with
+# $want_shake). The shake is the crash's: 40 rounds of a one-tick delay and a shake step
+# (078C:0120-014D), no world step and no driving-loop head among them; with the start written
+# without its retrace waits (start_wait), the start's present was still queued at every loop
+# head (41 of 41 visits, MEASURED 2026-12-12). A delay's tick spans about 2.7 fields, in which
+# the field task presents the start and a vertical blank shows it.
+break port_tick_delay
 td3_probe
 set $loop_at = $td3_addr
 define td3_ended

@@ -43,6 +43,14 @@ PORT_HLE_XDEF	macro
 	xdef	port_frames
 	xdef	port_frames_waited
 	xdef	port_delay_native
+	xdef	rt_hle_opl_delay_index
+	xdef	rt_hle_opl_delay_data
+	xdef	port_opl_delay_short
+	xdef	port_opl_delays
+	xdef	rt_hle_start_wait
+	xdef	rt_hle_start_wait_pel
+	xdef	port_start_wait_skip
+	xdef	port_start_waits
 	endm
 PORT_HLE_XREF	macro
 	xref	port_frames_draw
@@ -114,6 +122,34 @@ rt_hle_frame_cap:
 	addq.l	#4,a7
 	movem.l	(a7)+,d0-d6/a0-a5
 	rts
+; The OPL write's delays (annotations/hle.csv opl_delay_*): with port_opl_delay_short the
+; count of status reads is 1 (CX = 1, the guest's mov skipped: NE) and port_opl_delays counts
+; the hooks run; without it EQ, the original's count.
+rt_hle_opl_delay_index:
+rt_hle_opl_delay_data:
+	tst.b	port_opl_delay_short
+	beq.s	.opl_run
+	move.w	#1,d1
+	addq.l	#1,port_opl_delays
+	moveq	#1,d7
+.opl_run:
+	rts
+; The display start's retrace waits (annotations/hle.csv start_wait*): with port_start_wait_skip
+; skipped (NE), DL raised by 6 as the skipped add leaves it (start_wait), port_start_waits
+; counting them; without it EQ, the original's waits.
+rt_hle_start_wait:
+	tst.b	port_start_wait_skip
+	beq.s	start_wait_run
+	addq.b	#6,d2
+	bra.s	start_wait_skip
+rt_hle_start_wait_pel:
+	tst.b	port_start_wait_skip
+	beq.s	start_wait_run
+start_wait_skip:
+	addq.l	#1,port_start_waits
+	moveq	#1,d7
+start_wait_run:
+	rts
 	section	.data,data
 port_copy_bypass:
 	dc.b	1
@@ -132,6 +168,26 @@ port_frames_waited:
 ; The tick delay native (port_delay.c): on in the Amiga image, off in the host image (a sync
 ; build: no tick arrives while a native wait spins, so the original's INT 1Ah polls run).
 port_delay_native:
+	ifd	TD3_SYNC
+	dc.b	0
+	else
+	dc.b	1
+	endif
+; The OPL write's delays short (opl_delay_*): on in the Amiga image, off in the host image.
+port_opl_delay_short:
+	ifd	TD3_SYNC
+	dc.b	0
+	else
+	dc.b	1
+	endif
+	even
+port_opl_delays:
+	dc.l	0
+port_start_waits:
+	dc.l	0
+; The display start's retrace waits skipped (start_wait*): on in the Amiga image, off in the
+; host image.
+port_start_wait_skip:
 	ifd	TD3_SYNC
 	dc.b	0
 	else
