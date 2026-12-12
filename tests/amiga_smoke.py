@@ -43,6 +43,8 @@ names its failure:
   and 35 status reads run): TD3_SMOKE_FAIL naming the OPL delays;
 - frame: an image built with TD3_PLANT_FRAME_WAIT (the frame routine's retrace wait's hook
   declines, so its 3DAh polls run): TD3_SMOKE_FAIL naming the frame routine's retrace wait;
+- frameend: an image built with TD3_PLANT_FRAME_END (the fixed step tells the runtime no frame
+  end, so every driver return presents): TD3_DISPLAY_FAIL naming the presents (the shake run);
 - delay: an image built with TD3_PLANT_DELAY (the native tick delay ends at once, port_delay.c):
   TD3_DELAY_FAIL from amiga/delay.gdb;
 - bplcon4: an image built with TD3_PLANT_BPLCON4 (BPLCON4's XOR mask 01h: every shown pen
@@ -69,13 +71,13 @@ plant:
   fixture's field bound ends the run with TD3_QUIT_FAIL.
 
 Then the shake (amiga/shake.gdb; --no-shake leaves it out): the reference route's Up taps
-into the collision shake (TD3_SHAKE, the CRTC start nonzero), then the display check at a
+into a crash's loop with a shake (TD3_SHAKE, the CRTC start nonzero), then the display check at a
 settled display with the start still nonzero: every pixel equal to VGA memory from byte
 start x 4 on, colour 0 past its end, in the decoding and the real video (TD3_DISPLAY_OK),
 and its plant:
 
 - still: an image built with TD3_PLANT_SHAKE_STILL (plat_crtc_start leaves the start unshown,
-  so the screen keeps the unshaken picture): TD3_DISPLAY_FAIL.
+  so the screen keeps the unshaken picture): TD3_DISPLAY_FAIL naming a pixel.
 - waits: an image built with TD3_PLANT_START_WAIT (the display start's retrace-wait hooks
   decline, annotations/hle.csv start_wait): TD3_DISPLAY_FAIL naming the retrace waits.
 
@@ -114,9 +116,10 @@ PLANTS = {
     "delay": {"cflags": "-DTD3_PLANT_DELAY", "fixture": DELAY, "expect": "TD3_DELAY_FAIL"},
     "opl": {"cflags": "-DTD3_PLANT_OPL_DELAY", "expect": "passes: the OPL delays"},
     "frame": {"cflags": "-DTD3_PLANT_FRAME_WAIT", "expect": "the frame routine's retrace wait"},
+    "frameend": {"cflags": "-DTD3_PLANT_FRAME_END", "fixture": SHAKE, "expect": "the presents, more than one a frame"},
     "withdraw": {"cflags": "-DTD3_PLANT_WITHDRAW", "expect": "passes: the frames"},
     "stick": {"cflags": "-DTD3_PLANT_NO_STICK", "fixture": JOYSTICK, "expect": "TD3_JOY_FAIL"},
-    "still": {"cflags": "-DTD3_PLANT_SHAKE_STILL", "fixture": SHAKE, "expect": "TD3_DISPLAY_FAIL"},
+    "still": {"cflags": "-DTD3_PLANT_SHAKE_STILL", "fixture": SHAKE, "expect": "TD3_DISPLAY_FAIL pixel"},
     "waits": {"cflags": "-DTD3_PLANT_START_WAIT", "fixture": SHAKE, "expect": "retrace waits ran"},
     "bplcon4": {"cflags": "-DTD3_PLANT_BPLCON4", "expect": "TD3_DISPLAY_FAIL"},
     "answer": {"fixture": REPO / "amiga/quit_no.gdb", "expect": "TD3_QUIT_FAIL"},
@@ -334,7 +337,7 @@ def main() -> int:
                 print(out[-3000:])
             ok &= passed
     plants = [p for p in a.plants.split(",") if p] + (["stick"] if not a.no_joystick else []) + (
-        ["answer"] if not a.no_quit else []) + (["still", "waits"] if not a.no_shake else [])
+        ["answer"] if not a.no_quit else []) + (["still", "waits", "frameend"] if not a.no_shake else [])
     for name in plants:
         plant = PLANTS[name]
         elf, exe = REPO / "amiga/out/Td3.elf", REPO / "amiga/out/Td3.exe"

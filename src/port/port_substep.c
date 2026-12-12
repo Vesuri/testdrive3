@@ -58,6 +58,7 @@ uint8_t port_substep_alone = 1;  /* 0 (a harness's control): every fixed step dr
 uint16_t port_substep_long = PS_LONG; /* PS_TICKS (a harness's plant): a frame of a pass or more not caught up */
 uint8_t port_substep_level = 1;  /* 0 (a harness's plant): the drawn run's wait not held to the steps taken */
 uint16_t port_substep_scaled = 0xFFFF; /* bit n clear (a harness's plant): hook n not taken f */
+uint32_t port_substep_frames;    /* drawn runs ended (the frame end told the runtime: rt_video_frame) */
 extern uint8_t port_frames;
 
 static uint8_t once_saved[PS_ONCE_BYTES];
@@ -198,6 +199,18 @@ static void slope_step(void)
 static void head_fixed(void)
 {
     uint16_t now = (uint16_t)get16(0x00A0);
+    /* The last run drew: its frame (the 3D view, the dashboard and the wheel, each through its
+     * own driver calls) is finished here, at the loop's head, so the runtime presents it once
+     * (rt_video_frame; frames at most a second apart, its driver returns present nothing
+     * meanwhile). Without it every driver return of the run published a present, the dashboard's
+     * included, and each present converts the rows changed since its own buffer's last
+     * conversion: the 3D view twice a frame (open work 3b). */
+    if (started && !port_substep_skip) {
+#ifndef TD3_PLANT_FRAME_END   /* the frames' check's plant (tests/amiga_smoke.py): no frame end */
+        rt_video_frame();
+#endif
+        ++port_substep_frames;
+    }
     if (!started) {
         started = 1;
         port_frames = 0;

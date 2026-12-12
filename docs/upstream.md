@@ -88,3 +88,6 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the frame routine's retrace wait: the hook counted (`TD3_SMOKE_FRAME_WAITS`) |
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `frame` plant (`TD3_PLANT_FRAME_WAIT`) |
 | `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the `frame` plant: the retrace wait's hook declining |
+| `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `frameend` plant (`TD3_PLANT_FRAME_END`) with the shake run |
+| `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | `$td3_here` cleared before the display phase (amiga/display.gdb checks the shake's current visit first) |
+| `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `still` plant expects a pixel's failure, not any display failure |

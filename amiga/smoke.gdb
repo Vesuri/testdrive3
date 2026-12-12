@@ -141,4 +141,5 @@ end
 printf "TD3_SMOKE_OK passes=%d fields=%u ticks=%u divisor=%u\n", $passes, $fields, $cia, rt_pit_divisor
 # Then the display phase: the shown buffer dumped against the guest's frame and DAC.
 set $want_shake = 0
+set $td3_here = 0
 source display.gdb

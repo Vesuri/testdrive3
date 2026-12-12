@@ -31,6 +31,11 @@ static uint16_t ticks(void)
 void port_tick_delay(void)
 {
     int16_t n = (int16_t)rd16(lin(G_SS, (uint16_t)(rt_r.bp + 6)));
+    /* A frame boundary: the game waits with what it drew finished (the crash's cracks and
+     * message between its shake steps, the introduction's pictures), so the runtime presents it
+     * now; after a drawn run's frame end (port_substep.c) its driver returns present nothing
+     * for up to a second, which held the crash's drawing back until a shake step (open work 3b). */
+    rt_video_frame();
     uint16_t start = ticks(), since = start;
     if (n > 0) {
 #ifdef TD3_PLANT_DELAY      /* the delay's plant (tests/amiga_smoke.py): it ends at once */

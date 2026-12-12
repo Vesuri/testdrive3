@@ -582,10 +582,12 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    Done: the frame routine's retrace wait (0C15:17CB polling 3DAh bit 3 once a drawn frame, 7.0%)
    skipped (hle.csv frame_wait): on the scripted drive 72 frames drawn in 450 fields against
    66, 58,286 status reads gone (MEASURED, aprof, a1200-030 without the MMU).
-   b. The present, 13.4%: the c2p 7.9%, the rest of `present` 4%; 119 presents for 79 frames,
-      the extra ones from the dashboard's redraw (078C:15BC, TD3.EXE 08E7C, 2.8%). Fold those
-      into the next frame's present, name the 4% outside the c2p, convert only changed rows.
-      Saving 5-8%.
+   Done: the present once a frame: each drawn step's head (port_substep.c) and each tick delay
+   (port_delay.c) end a frame for the runtime (rt_video_frame), so the dashboard's redraws and
+   the world's writes are presented with the next frame, not converted on their own; on the
+   scripted drive 81 frames in both runs against 72 and 75, presents 151 to 82 (MEASURED).
+   The shake check holds the presents to the frames (`frameend` plant) and waits for the
+   crash's loop.
    c. The span fill, 12.7%, the hottest single routine: 0E0A:40D3 (TD3.EXE 12173), about
       12,300 calls in 500 fields. Native, the same VRAM byte for byte; saving 6-8%.
    d. The depth sort, 5.7%: 0E0A:7A05 (TD3.EXE 15AA5), a sort of 16-bit keys once a drawn

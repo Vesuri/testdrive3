@@ -7,7 +7,8 @@
 # present (rt_vram_top >= rt_vram_bottom), no buffer queued and not yet shown
 # (queue.pending < 0, so queue.shown holds the last queued buffer, the one the VBI put on
 # the screen) and no DAC write unseen (rt_dac equal to the platform's copy, display->dac);
-# with $want_shake (amiga/shake.gdb) the CRTC start nonzero as well; and the start the
+# with $want_shake (amiga/shake.gdb) the CRTC start nonzero as well (and with $td3_here, the visit the
+# caller stopped at and stepped a field into checked first); and the start the
 # shared runtime last presented (video.c presented_start) the guest's. Then these are dumped
 # into ../tmp/work/amiga-display/ (from amiga/, gdb's directory): VGA memory (linear A0000h,
 # all 64 KiB, the shown frame from byte start x 4 on, wrapping; guest memory reversed,
@@ -19,14 +20,18 @@ set $visits = 0
 set $settled = 0
 set $unsettled = 0
 while $visits < 200 && !$settled
-  continue
-  td3_ended
-  if (long) $pc != $loop_at
-    printf "TD3_DISPLAY_FAIL stopped outside the probes after %d visits, pc=0x%x\n", $visits, $pc
-    quit 1
-  end
-  if $want_shake
-    monitor fields 1
+  if $td3_here
+    set $td3_here = 0
+  else
+    continue
+    td3_ended
+    if (long) $pc != $loop_at
+      printf "TD3_DISPLAY_FAIL stopped outside the probes after %d visits, pc=0x%x\n", $visits, $pc
+      quit 1
+    end
+    if $want_shake
+      monitor fields 1
+    end
   end
   set $visits = $visits + 1
   if rt_vram_top >= rt_vram_bottom && $d->queue.pending < 0 && (!$want_shake || 'vga.c'::rt_vga_regs.start != 0) && 'vga.c'::rt_vga_regs.start == 'video.c'::presented_start
