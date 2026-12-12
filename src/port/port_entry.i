@@ -388,6 +388,8 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_scenery
 	xdef	rt_hle_substep_near
 	xref	port_substep_hook
+	xref	port_rem_obj
+	xref	port_substep_scaled
 	xdef	rt_hle_tick_delay
 	xref	port_tick_delay
 	endm
@@ -440,52 +442,108 @@ frame_site:
 ; does); NE (it returned nonzero) skips the guest instruction(s). Without port_substep: EQ.
 rt_hle_substep_head:
 	moveq	#0,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_position:
 	moveq	#1,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_steer_ticks:
 	moveq	#2,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_target_add:
 	moveq	#3,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_target_sub:
 	moveq	#4,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_heading_sub:
 	moveq	#5,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_heading_add:
 	moveq	#6,d7
-	bra.s	substep
+	bra	substep
+; The objects' steps taken f (annotations/hle.csv substep_objects, port_substep.c case 7), the
+; fixed step's most frequent hook (an object a call, about 30 a step): native here, not through
+; save_regs and the C dispatch. DX, CX and AX each take a tenth with its remainder carried in
+; port_rem_obj[(BX >> 1) % 160][0..2] (int16), as part(): q = (v + rem) / 10 truncated, rem the
+; rest with the dividend's sign (divs). EQ: the guest instruction runs with the new DX, CX, AX.
+; Without port_substep, or with its scaled bit 7 clear (a harness's plant): EQ, unchanged.
 rt_hle_substep_objects:
+	tst.b	port_substep
+	beq.s	.obj_run
+	btst	#7,port_substep_scaled+1
+	beq.s	.obj_run
+	cmpi.b	#2,port_substep
+	bne.s	.obj_c			; the 25-a-second build: part() by the ticks, through C
+	movem.l	d4-d6/a0,-(a7)
+	moveq	#0,d7
+	move.w	d3,d7
+	lsr.w	#1,d7
+	divu.w	#160,d7
+	swap	d7			; (BX >> 1) % 160
+	mulu.w	#6,d7
+	lea	port_rem_obj,a0
+	adda.l	d7,a0
+	move.w	d2,d6			; DX
+	ext.l	d6
+	move.w	(a0),d4
+	ext.l	d4
+	add.l	d4,d6
+	divs.w	#10,d6
+	move.w	d6,d2
+	ext.l	d2
+	swap	d6
+	move.w	d6,(a0)+
+	move.w	d1,d6			; CX
+	ext.l	d6
+	move.w	(a0),d4
+	ext.l	d4
+	add.l	d4,d6
+	divs.w	#10,d6
+	move.w	d6,d1
+	ext.l	d1
+	swap	d6
+	move.w	d6,(a0)+
+	move.w	d0,d6			; AX
+	ext.l	d6
+	move.w	(a0),d4
+	ext.l	d4
+	add.l	d4,d6
+	divs.w	#10,d6
+	move.w	d6,d0
+	ext.l	d0
+	swap	d6
+	move.w	d6,(a0)
+	movem.l	(a7)+,d4-d6/a0
+.obj_run:
+	cmp.w	d7,d7			; EQ
+	rts
+.obj_c:
 	moveq	#7,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_pitch_rate:
 	moveq	#8,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_pitch_filter:
 	moveq	#9,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_fall:
 	moveq	#10,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_spring:
 	moveq	#11,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_dash:
 	moveq	#12,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_keys:
 	moveq	#13,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_wheel:
 	moveq	#14,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_scenery:
 	moveq	#15,d7
-	bra.s	substep
+	bra	substep
 rt_hle_substep_near:
 	moveq	#16,d7
 substep:

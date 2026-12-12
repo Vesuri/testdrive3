@@ -3,13 +3,15 @@
 scripted drive on a1200-030 with the MMU off, 450 fields profiled by aprof, then the frames
 drawn (the drawing 0E0A:76D4, T_15774, a call a drawn frame), the world's steps (T_1568B) and
 the routines' inclusive shares (each call tree node counted at its outermost instance of the
-symbol). An instrument, not a gate: it fails only when the run does not complete or a crash
-(the crash's tick delays) falls in the window.
+symbol), then their own (self) shares. An instrument, not a gate: it fails only when the run
+does not complete or a crash (the crash's tick delays) falls in the window.
 
   tools/speed_profile.py [--exe DIR] [--name NAME] [--top N]
+  tools/speed_profile.py --profile FILE --off HEX [--exe DIR] [--top N]
 
 DIR holds Td3.exe and Td3.elf (default amiga/out); the profile is kept as
-tmp/work/speed-NAME.txt (default speed.txt)."""
+tmp/work/speed-NAME.txt (default speed.txt), and the run prints its relocation (TD3_SPEED_OFF,
+po_tick's address) for a later --profile reading of it."""
 import argparse
 import collections
 import os
@@ -51,18 +53,19 @@ def inclusive(profile, elf, off):
         order.extend(children[n])
     for n in reversed(order):
         incl[n] = nodes[n][3] + sum(incl[c] for c in children[n])
-    agg, calls = collections.Counter(), collections.Counter()
+    agg, calls, own = collections.Counter(), collections.Counter(), collections.Counter()
     stack = [(0, frozenset())]
     while stack:
         n, above = stack.pop()
         name = name_at.get(nodes[n][1], '?%x' % nodes[n][1]) if n else 'ROOT'
         if n:
             calls[name] += nodes[n][4]
+            own[name] += nodes[n][3]
             if name not in above:
                 agg[name] += incl[n]
         for c in children[n]:
             stack.append((c, above | {name}))
-    return header['units'], agg, calls
+    return header['units'], agg, calls, own
 
 
 def main():
@@ -70,8 +73,13 @@ def main():
     ap.add_argument('--exe', type=Path, default=REPO / 'amiga/out')
     ap.add_argument('--name', default='')
     ap.add_argument('--top', type=int, default=30)
+    ap.add_argument('--profile', type=Path, help='a saved profile, read without a run')
+    ap.add_argument('--off', help="with --profile, its run's TD3_SPEED_OFF")
     a = ap.parse_args()
     exe, elf = (a.exe / 'Td3.exe').resolve(), (a.exe / 'Td3.elf').resolve()
+    if a.profile:
+        report(a.profile, elf, int(a.off, 16), a.top)
+        return 0
     out = REPO / 'tmp/work/speed.txt'
     out.parent.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
@@ -92,13 +100,21 @@ def main():
         return 1
     if a.name:
         shutil.copy(out, REPO / f'tmp/work/speed-{a.name}.txt')
-    total, agg, calls = inclusive(out, elf, int(m.group(1), 16))
+    print(f'TD3_SPEED_OFF {m.group(1)}')
+    report(out, elf, int(m.group(1), 16), a.top)
+    return 0
+
+
+def report(profile, elf, off, top):
+    total, agg, calls, own = inclusive(profile, elf, off)
     drawn, steps = calls['T_15774'], calls['T_1568B']
     print(f'TD3_SPEED frames {drawn} in {FIELDS} fields ({drawn * 50 / FIELDS:.2f} a second), '
           f'world steps {steps}, units {total}')
-    for name, u in agg.most_common(a.top):
+    for name, u in agg.most_common(top):
         print(f'{100 * u / total:6.2f}%  {calls[name]:8d} calls  {name}')
-    return 0
+    print('self:')
+    for name, u in own.most_common(top):
+        print(f'{100 * u / total:6.2f}%  {calls[name]:8d} calls  {name}')
 
 
 if __name__ == '__main__':

@@ -548,7 +548,14 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       (MEASURED). Open: the fixed step with right held against the
       original (reported, not gated): 769 off and heading 526 at bee49db, now 1,320 and 1,062; that
       comparison has moved with changes away from the steering before (1,343, 818, 769), the
-      route amplifying small differences off the road; not yet understood. Open: the owner's drive again (the
+      route amplifying small differences off the road; not yet understood. Open, the same for
+      `substep-check`'s gated --scenery and --near with right held: each compares two runs of one
+      image, and those part by when the ticks fall (posted every 40,000 instructions): with 3a's
+      port files and the rest at 3d both fail (heading 97 and 512 off), 3d passes both (28 and
+      28), and open work 3f, the same values from fewer instructions, fails both (550 and 496)
+      (MEASURED, 2026-12-12); their pass or failure follows the instruction counts, not the
+      change. A check of the off-road world that holds the steps' drawn and undrawn pattern equal
+      between its two runs is the fix. Open: the owner's drive again (the
       opponent and the shaking are not reproduced on the host, only their causes' kind; the
       wheel's mark with the joystick); the 3D drawing's own counters a drawn frame (BC82-BC83, a blink, and
       BC85, 0E0A:4C7D-4C99) run at the frame rate, not the pass rate; the generator DS:00D2
@@ -592,12 +599,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    frames in both runs against 81 (MEASURED); `make native-check` (tools/native_check.py) runs
    every call on the host drive the original's way, then the native's from the same state, and
    needs them equal in the registers and guest RAM (814 calls, both exits; its plant caught).
+   Done: the fixed step's bookkeeping: the objects' hook (12,177 calls on the scripted drive) in
+   68k in port_entry.i, without save_regs and the C dispatch (divs as part() divides, the
+   remainders in port_rem_obj), and the once-a-pass spans found once and copied a move each
+   (save_once, put_back_once); their own time from 4.2% to under 2.9% and 91 frames in both runs
+   against 86 (MEASURED, `make speed-profile`, which now lists own shares).
    c. The span fill, 12.7%, the hottest single routine: 0E0A:40D3 (TD3.EXE 12173), about
       12,300 calls in 500 fields. Native, the same VRAM byte for byte; saving 6-8%.
    e. The projection, 5.0%: 0E0A:384B (TD3.EXE 118EB), a divide an object, once a drawn
       frame. Native, its tables (DGROUP 4A38-5100) the same; saving 2-3%.
-   f. The fixed step's bookkeeping, about 5%: `port_substep_hook`, `save_once`,
-      `put_back_once`, `substep`. Profile per call, save only what a step changes; saving 2-3%.
    g. The world's own costs, about 8%: 0E0A:59D3, 0E0A:4F9A and 0E0A:7552 (TD3.EXE 13A73,
       1303A, 155F2; 155F2 also heavy in the crash). After a-f, from a new profile.
    h. The sound, about 7%: `fm_field` 3.1%, `channel_levels` 1.1%, the music driver 2.4% and its

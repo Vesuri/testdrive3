@@ -76,7 +76,9 @@ static uint8_t slope_known;
 static uint8_t dashed, dash_owed; /* the dashboard ran in this run; owed by a long run */
 static int8_t dash_run = -1;    /* this run draws the dashboard and the wheel (dash_now) */
 static int32_t rem_pos[3], rem_target, rem_heading, rem_pitch, rem_filter, rem_fall, rem_spring;
-static int16_t rem_obj[160][3];
+/* The objects' remainders by slot (BX >> 1) % 160: port_entry.i's fast path for hook 7 (the
+ * fixed step's most frequent, about 30 a step) works on them as part() does here. */
+int16_t port_rem_obj[160][3];
 
 /* Guest linear L of n bytes: a pointer to its big-endian image (guest RAM is reversed). */
 static uint8_t *at(uint32_t lin, uint32_t n) { return rt_guest - (lin + n - 1); }
@@ -110,23 +112,56 @@ static int32_t part(int32_t v, int32_t *rem)
     return q;
 }
 
+/* The once-a-pass spans' host bytes, found once for the guest RAM in use (rt_guest is set again
+ * only by a restart); a span of 1, 2 or 4 bytes is one move (unaligned word and long moves are
+ * the 68020's), the rest bytes (open work 3f: 120 spans of 262 bytes a step, 63 of one byte). */
+static uint8_t *once_at[PS_ONCE_COUNT];
+static const uint8_t *once_base;
+
+static void once_find(void)
+{
+    if (once_base == rt_guest)
+        return;
+    for (uint32_t k = 0; k < PS_ONCE_COUNT; k++)
+        once_at[k] = at(ps_once[k].lin, ps_once[k].n);
+    once_base = rt_guest;
+}
+
+static inline void span_copy(uint8_t *d, const uint8_t *s, uint16_t n)
+{
+    switch (n) {
+    case 1:
+        *d = *s;
+        break;
+    case 2:
+        __asm__ volatile("move.w %1,%0" : "=m"(*(rt_u16 *)d) : "m"(*(const rt_u16 *)s));
+        break;
+    case 4:
+        __asm__ volatile("move.l %1,%0" : "=m"(*(rt_u32 *)d) : "m"(*(const rt_u32 *)s));
+        break;
+    default:
+        for (uint16_t j = 0; j < n; j++)
+            d[j] = s[j];
+    }
+}
+
 static void save_once(void)
 {
     uint8_t *d = once_saved;
+    once_find();
     for (uint32_t k = 0; k < PS_ONCE_COUNT; k++) {
-        const uint8_t *s = at(ps_once[k].lin, ps_once[k].n);
-        for (uint16_t j = 0; j < ps_once[k].n; j++)
-            *d++ = s[j];
+        span_copy(d, once_at[k], ps_once[k].n);
+        d += ps_once[k].n;
     }
 }
 
 static void put_back_once(void)
 {
     const uint8_t *s = once_saved;
+    once_find();
     for (uint32_t k = 0; k < PS_ONCE_COUNT; k++) {
-        uint8_t *d = at(ps_once[k].lin, ps_once[k].n);
-        for (uint16_t j = 0; j < ps_once[k].n; j++)
-            d[j] = *s++;
+        span_copy(once_at[k], s, ps_once[k].n);
+        s += ps_once[k].n;
     }
 }
 
@@ -329,9 +364,9 @@ int port_substep_hook(uint32_t id)
     case 7: {                   /* 0E0A:50BA: the object's steps DX, CX, AX taken f */
         uint32_t s = (rt_r.bx >> 1) % 160;
         int32_t r;
-        r = rem_obj[s][0]; rt_r.dx = (uint16_t)part((int16_t)rt_r.dx, &r); rem_obj[s][0] = (int16_t)r;
-        r = rem_obj[s][1]; rt_r.cx = (uint16_t)part((int16_t)rt_r.cx, &r); rem_obj[s][1] = (int16_t)r;
-        r = rem_obj[s][2]; rt_r.ax = (uint16_t)part((int16_t)rt_r.ax, &r); rem_obj[s][2] = (int16_t)r;
+        r = port_rem_obj[s][0]; rt_r.dx = (uint16_t)part((int16_t)rt_r.dx, &r); port_rem_obj[s][0] = (int16_t)r;
+        r = port_rem_obj[s][1]; rt_r.cx = (uint16_t)part((int16_t)rt_r.cx, &r); port_rem_obj[s][1] = (int16_t)r;
+        r = port_rem_obj[s][2]; rt_r.ax = (uint16_t)part((int16_t)rt_r.ax, &r); port_rem_obj[s][2] = (int16_t)r;
         return 0;
     }
     case 8:                     /* 096F:0763 add ax,[9443]: the pitch plus f of its rate */
