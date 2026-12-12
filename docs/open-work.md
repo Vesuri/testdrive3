@@ -110,7 +110,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    start left unshown no display settles there, so (INFERRED) the game leaves the driving
    loop after the collision and gdb waits for a visit that never comes until the CPU limit
    ends the run. The display check needs a stop that does not depend on the loop.
-   The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev 24e7d5e;
+   The sound is the shared re-hoster and Paula backend (`src/runtime/audio/`, AmigaXDev 9525cac;
    `paula_out.c` at delay 1 and steps off, the owner's decisions), with the rhythm-mode drums
    from a kit the build makes from the reference's OPL traces (`make opl-traces`: the title,
    the menus, the drive route; 2133 strikes, 14 sounds, 55,148 bytes). `fm-render` on the
@@ -135,7 +135,13 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    (MEASURED, the new image possibly with two tick counters outside the field task; other
    windows unmatched, 34 against 180 restarts; reported to AmigaXDev). AmigaXDev 01dcf2b (a noise patch's loop of several periods, a
    key-on field's level a power mean; the title renders byte-identical there): `a1200-fast` 58.90
-   against 58.39 lines, 441 and 481 restarts (MEASURED). The title music's tempo was uneven (the owner): on the
+   against 58.39 lines, 441 and 481 restarts (MEASURED). The drums were quiet (the owner, the
+   same in images on 9e626d8 and now; the drum voice's volume and kit equal in both, MEASURED):
+   AmigaXDev 9525cac renders a rhythm drum at its doubled level (twice a channel's on the
+   chip; 10.0 dB under the chip before, 4.7 after on the title trace, AmigaXDev), drums only. On
+   the `a1200-030` title over 1500 fields the drum voice's mean volume 45.9 against 50.8 (the
+   level moved into the sample), the melodic 38.6 at both; `a1200-fast` 61.37 against 57.43
+   lines a field, 509 and 501 restarts (MEASURED). The title music's tempo was uneven (the owner): on the
    title (`a1200-030`, 1500 fields) 3166 of 4376 ticks ran at the next CIA tick, not their own,
    because the delay at 16D30 polls INT 1Ah and each poll is a service holding the tick
    (`rt_irq_mask`, 3154 of 3162 posts; production has no poll points), and `paula_out` stamped a
