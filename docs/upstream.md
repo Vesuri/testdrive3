@@ -94,3 +94,6 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the `sort` plant: the depth sort's native hook declining |
 | `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the depth sort's native runs counted (`TD3_SMOKE_SORTS`) |
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `sort` plant (`TD3_PLANT_SORT`) |
+| `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the `proj` plant: the projection's native hook declining |
+| `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the projection's native runs counted (`TD3_SMOKE_PROJS`) |
+| `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `proj` plant (`TD3_PLANT_PROJ`) |

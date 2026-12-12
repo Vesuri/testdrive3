@@ -34,6 +34,7 @@ from host_play import U  # noqa: E402
 # service: (the byte that turns the native path on, its counter, the plant byte)
 NATIVE = {
     'depth_sort': ('port_sort_native', 'port_sorts', 'port_sort_plant'),
+    'projection': ('port_proj_native', 'port_projs', 'port_proj_plant'),
 }
 REGS = ['d0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7']
 GUEST16 = {'d0': 'AX', 'd1': 'CX', 'd2': 'DX', 'd3': 'BX', 'd4': 'SP^7FFF', 'd5': 'BP^7FFF',
@@ -151,8 +152,8 @@ def main() -> int:
                 if diff:
                     st['bad'] = f'call {st["calls"]}: ' + ', '.join(diff)
             ro = st['out'][0]
-            # which exit (depth_sort): SI back at the start and AX start+4 is the bound's
-            st['exits'][(ro[REGS.index('a4')] - ro[REGS.index('d0')] + 4) & 0xFFFF == 0] += 1
+            if a.service == 'depth_sort':   # which exit: SI back at the start, AX start+4: the bound's
+                st['exits'][(ro[REGS.index('a4')] - ro[REGS.index('d0')] + 4) & 0xFFFF == 0] += 1
             regs, mem = st['out']
             e.write(LO, mem)
             for n, v in zip(REGS, regs):
@@ -212,8 +213,8 @@ def main() -> int:
         return 1
     print(f'NATIVE CHECK PASS {tag}: {st["calls"]} calls, the native path equal to the original '
           f'in every register and guest byte ({st["pending"]} with an interrupt pending at entry '
-          f'left to the original; {st["exits"][False]} left by a pass without a swap, '
-          f'{st["exits"][True]} by the bound)')
+          f'left to the original' + (f'; {st["exits"][False]} left by a pass without a swap, '
+          f'{st["exits"][True]} by the bound' if a.service == 'depth_sort' else '') + ')')
     return 0
 
 

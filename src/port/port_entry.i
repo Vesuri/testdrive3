@@ -57,8 +57,13 @@ PORT_HLE_XDEF	macro
 	xdef	rt_hle_depth_sort
 	xdef	port_sort_native
 	xdef	port_sorts
+	xdef	rt_hle_projection
+	xdef	port_proj_native
+	xdef	port_projs
+	xref	load_segment
 	ifd	TD3_SYNC
 	xdef	port_sort_plant
+	xdef	port_proj_plant
 	endif
 	endm
 PORT_HLE_XREF	macro
@@ -284,6 +289,166 @@ rt_hle_depth_sort:
 .ds_run:
 	cmp.w	d7,d7			; EQ: the original
 	rts
+; The projection (annotations/hle.csv projection, 0E0A:384C-3897, open work 3e): native with
+; port_proj_native. For each of the n points ([BA8Eh]) at SI = 0, 2, ..: the offsets
+; |[3138h+SI] - [9457h]| and |[3DB8h+SI] - [9459h]| (their signs and which is larger an octant in
+; DI 0-14), the smaller over the larger an angle (a divide, its quotient's top 9 bits; 1FFh when
+; equal), from the code segment's tables at 11F5h and [B753h+DI] the heading [4A38h+SI] (plus
+; [B763h+DI], less [944Eh]); the larger over a table at 0FF5h (indexed by the angle's word / 16)
+; the depth [6FB8h+SI], [6338h+SI] the depth plus |[24B8h+SI] - [9454h]|, and 8000h into
+; [56B8h+SI] and [7C38h+SI]. Leaves SI 2n and AX, BX, CX, DX, DI as the last point leaves them
+; (n 0: AX and SI 0, the rest as they were). The loop writes only those five lists and reads
+; none of them, so a decline after some points (a divide that would fault, as the original's
+; would at the same point) runs the original over all of them again with the same result.
+; Declined (EQ) when DS is VRAM (the writes marked) or n is above 600h.
+rt_hle_projection:
+	tst.b	port_proj_native
+	beq	.pj_run
+	cmpi.w	#$a000,G_DS(a6)
+	beq	.pj_run
+	lea	$7ffe(a3),a0		; DS:o's word at a0 - o
+	movea.l	a0,a4
+	suba.l	#$ba8e,a4
+	moveq	#0,d6
+	move.w	(a4),d6			; n
+	bne.s	.pj_some
+	moveq	#0,d0			; AX = n * 2
+	suba.l	a4,a4			; SI
+	bra	.pj_done
+.pj_some:
+	cmpi.w	#$600,d6
+	bhi	.pj_run
+	movem.l	d4-d5/a1-a3,-(a7)
+	lea	-32(a7),a7
+	movea.l	a7,a2
+	movea.l	a0,a4
+	suba.l	#$b763,a4		; [B763h+DI] at 0(a7), [B753h+DI] at 16(a7)
+	moveq	#7,d7
+.pj_t1:	move.w	(a4),(a2)+
+	subq.l	#2,a4
+	dbra	d7,.pj_t1
+	movea.l	a0,a4
+	suba.l	#$b753,a4
+	moveq	#7,d7
+.pj_t2:	move.w	(a4),(a2)+
+	subq.l	#2,a4
+	dbra	d7,.pj_t2
+	movea.l	a0,a4
+	suba.l	#$9457,a4
+	movea.w	(a4),a2			; [9457h]
+	movea.l	a0,a4
+	suba.l	#$9459,a4
+	movea.w	(a4),a3			; [9459h]
+	movea.l	a0,a4
+	suba.l	#$9454,a4
+	move.w	(a4),d7			; [9454h]
+	movea.l	a0,a4
+	suba.l	#$944e,a4
+	move.w	(a4),d5			; [944Eh]
+	move.l	load_segment,d0
+	addi.l	#$e0a,d0
+	lsl.l	#4,d0
+	movea.l	a6,a1
+	suba.l	d0,a1
+	subq.l	#1,a1			; CS:o's word at a1 - o
+	movea.l	a0,a5			; point SI's lists at -list(a5)
+	move.w	d6,-(a7)		; n, for SI at the end
+.pj_loop:
+	moveq	#0,d3			; the octant
+	move.w	-$3138(a5),d2
+	sub.w	a2,d2
+	bpl.s	.pj_x
+	neg.w	d2
+	moveq	#6,d3
+.pj_x:	move.w	-$3db8(a5),d1
+	sub.w	a3,d1
+	bpl.s	.pj_y
+	neg.w	d1
+	eori.w	#2,d3
+.pj_y:	cmp.w	d1,d2
+	bcs.s	.pj_lt
+	bne.s	.pj_gt
+	move.w	#$1ff,d0		; equal: the angle 1FFh
+	bra.s	.pj_ang
+.pj_gt:	exg	d1,d2
+	eori.w	#8,d3
+.pj_lt:	moveq	#0,d0			; the smaller over the larger (never 0, never past)
+	move.w	d2,d0
+	swap	d0
+	divu.w	d1,d0
+	lsr.w	#7,d0			; its top 9 bits
+.pj_ang:
+	exg	d1,d2			; DX the larger
+	move.w	2(a7,d3.w),d1		; CX = [B763h+DI] (the n word above the tables)
+	moveq	#0,d4
+	move.w	d0,d4
+	add.w	d4,d4
+	addi.w	#$11f5,d4		; BX: the angle's word
+	move.w	18(a7,d3.w),d3
+	add.w	d4,d3			; DI = [B753h+DI] + BX
+	andi.l	#$ffff,d3
+	movea.l	a1,a4
+	suba.l	d4,a4
+	move.w	(a4),d4			; BX = CS:[BX]
+	movea.l	a1,a4
+	suba.l	d3,a4
+	add.w	(a4),d1			; CX += CS:[DI]
+	sub.w	d5,d1
+	move.w	d1,-$4a38(a5)
+	moveq	#0,d0
+	move.w	d4,d0
+	lsr.w	#4,d0
+	addi.w	#$ff5,d0
+	movea.l	a1,a4
+	suba.l	d0,a4
+	move.w	(a4),d4			; BX = CS:[BX / 16 + 0FF5h]
+	cmp.w	d4,d2			; the original's divide would fault (0, or DX not below)
+	bcc.s	.pj_fault
+	moveq	#0,d0
+	move.w	d2,d0
+	swap	d0
+	divu.w	d4,d0			; AX = DX:0 / BX
+	move.w	d0,-$6fb8(a5)
+	move.w	-$24b8(a5),d2
+	sub.w	d7,d2
+	bpl.s	.pj_z
+	neg.w	d2
+.pj_z:	add.w	d0,d2
+	move.w	d2,-$6338(a5)
+	ifd	TD3_SYNC
+	tst.b	port_proj_plant		; the native check's plant (tools/native_check.py)
+	bne.s	.pj_planted
+	endif
+	move.w	#$8000,-$56b8(a5)
+.pj_planted:
+	move.w	#$8000,-$7c38(a5)
+	subq.l	#2,a5
+	subq.w	#1,d6
+	bne	.pj_loop
+	moveq	#0,d6
+	move.w	(a7)+,d6
+	add.w	d6,d6			; SI = n * 2
+	movea.l	d3,a0			; DI
+	move.w	d4,d3			; BX
+	ext.l	d3
+	lea	32(a7),a7
+	movem.l	(a7)+,d4-d5/a1-a3
+	movea.w	d6,a4
+	movea.w	a0,a5
+	ext.l	d1
+	ext.l	d2
+.pj_done:
+	ext.l	d0
+	addq.l	#1,port_projs
+	moveq	#1,d7			; NE: the range skipped
+	rts
+.pj_fault:
+	addq.l	#2,a7
+	lea	32(a7),a7
+	movem.l	(a7)+,d4-d5/a1-a3
+.pj_run:
+	cmp.w	d7,d7			; EQ: the original
+	rts
 	section	.data,data
 port_copy_bypass:
 	dc.b	1
@@ -351,6 +516,20 @@ port_sort_native:
 	endif
 	ifd	TD3_SYNC
 port_sort_plant:
+	dc.b	0
+	endif
+	even
+port_projs:
+	dc.l	0
+; The projection native (projection): on in the Amiga image, off in the host image (as the sort).
+port_proj_native:
+	ifd	TD3_SYNC
+	dc.b	0
+	else
+	dc.b	1
+	endif
+	ifd	TD3_SYNC
+port_proj_plant:
 	dc.b	0
 	endif
 	even

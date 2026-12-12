@@ -604,10 +604,11 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    remainders in port_rem_obj), and the once-a-pass spans found once and copied a move each
    (save_once, put_back_once); their own time from 4.2% to under 2.9% and 91 frames in both runs
    against 86 (MEASURED, `make speed-profile`, which now lists own shares).
+   Done: the projection (0E0A:384B, hle.csv projection) native in 68k: its own time 6.9% to
+   2.9% and 94 and 97 frames against 91 (MEASURED); `make native-check` 466 calls equal, its
+   plant caught.
    c. The span fill, 12.7%, the hottest single routine: 0E0A:40D3 (TD3.EXE 12173), about
       12,300 calls in 500 fields. Native, the same VRAM byte for byte; saving 6-8%.
-   e. The projection, 5.0%: 0E0A:384B (TD3.EXE 118EB), a divide an object, once a drawn
-      frame. Native, its tables (DGROUP 4A38-5100) the same; saving 2-3%.
    g. The world's own costs, about 8%: 0E0A:59D3, 0E0A:4F9A and 0E0A:7552 (TD3.EXE 13A73,
       1303A, 155F2; 155F2 also heavy in the crash). After a-f, from a new profile.
    h. The sound, about 7%: `fm_field` 3.1%, `channel_levels` 1.1%, the music driver 2.4% and its

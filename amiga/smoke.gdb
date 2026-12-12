@@ -111,6 +111,13 @@ if *(unsigned int *)&port_sorts == 0
   printf "TD3_SMOKE_FAIL at %d passes: the depth sort, no native run\n", $passes
   quit 1
 end
+# The projection native (annotations/hle.csv projection, open work 3e; its equality with the
+# original is tools/native_check.py's): the native runs counted (port_projs; the plant counts none).
+printf "TD3_SMOKE_PROJS %u\n", *(unsigned int *)&port_projs
+if *(unsigned int *)&port_projs == 0
+  printf "TD3_SMOKE_FAIL at %d passes: the projection, no native run\n", $passes
+  quit 1
+end
 printf "TD3_SMOKE_OPL_DELAYS %u\n", *(unsigned int *)&port_opl_delays
 if *(unsigned int *)&port_opl_delays == 0
   printf "TD3_SMOKE_FAIL at %d passes: the OPL delays, no hook run\n", $passes
