@@ -574,9 +574,10 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    without the calls made only on drawn steps, the rest about 76% on the drawn frames, 4.8
    fields a frame; the second with a crash (the crash's 40 one-tick delays at 078C:0124, the
    original's pause, 19%). Shares below are of all the time in the first; savings are
-   INFERRED. Each step is measured before and after on a matched workload: a scripted drive
-   (fixed keys, `a1200-030` with the MMU off, the same fields) profiled on both images, not
-   the owner's drives. A native routine goes through the replacement table with its oracle,
+   INFERRED. Each step is measured before and after on a matched workload, `make speed-profile`
+   (tools/speed_profile.py, amiga/speed.gdb: fixed keys, the throttle held, 450 fields of driving
+   profiled on `a1200-030` with the MMU off), on both images, not the owner's drives; the same
+   image draws 72 and 75 frames in two runs (MEASURED), so each side is run twice. A native routine goes through the replacement table with its oracle,
    in native 68k code (the rules), with a smoke check and its plant.
    Done: the frame routine's retrace wait (0C15:17CB polling 3DAh bit 3 once a drawn frame, 7.0%)
    skipped (hle.csv frame_wait): on the scripted drive 72 frames drawn in 450 fields against

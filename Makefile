@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play opl-traces pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play opl-traces pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price speed-profile amiga-play package dos-oracle check
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -585,6 +585,12 @@ world-alone: host
 # beam), the pass's parts and the conversion in fields; the plant (two marks swapped) must be caught.
 amiga-price: amiga-pass
 	@$(ENV) ulimit -t 1800; nice -n 10 python3 tools/amiga_price.py --plant
+
+# The speed work's matched workload (tools/speed_profile.py, amiga/speed.gdb, open work 3): the
+# scripted drive on a1200-030 without the MMU, 450 fields profiled by aprof; the frames drawn,
+# the world's steps and the routines' inclusive shares. An instrument, not a gate.
+speed-profile: amiga
+	@$(ENV) ulimit -t 1800; nice -n 10 python3 tools/speed_profile.py
 
 # The pre-alpha archive for owners of the DOS game (tools/package_release.py, release/ReadMe):
 # the image with its symbols left out (elf2hunk -s: the same sections as amiga/out/Td3.exe),
