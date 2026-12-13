@@ -60,10 +60,14 @@ PORT_HLE_XDEF	macro
 	xdef	rt_hle_projection
 	xdef	port_proj_native
 	xdef	port_projs
+	xdef	rt_hle_span_fill
+	xdef	port_span_native
+	xdef	port_spans
 	xref	load_segment
 	ifd	TD3_SYNC
 	xdef	port_sort_plant
 	xdef	port_proj_plant
+	xdef	port_span_plant
 	endif
 	endm
 PORT_HLE_XREF	macro
@@ -72,6 +76,8 @@ PORT_HLE_XREF	macro
 	xref	port_substep_cap
 	xref	port_substep_skip
 	xref	port_substep_omit
+	xref	smc_lo
+	xref	smc_hi
 	endm
 PORT_HLE_CODE	macro
 ; The code-wheel question's far call skipped, with its right-answer return: AX = 0.
@@ -755,4 +761,311 @@ rt_hle_tick_delay:
 	movem.w	rt_r,d0-d3
 	moveq	#1,d7
 .run:	rts
+
+; The span fill (annotations/hle.csv span_fill, open work 3c), native: a polygon's rows from
+; y = [BA50h] (BX, doubled for the row table [B887h + 2y]) filled with the pattern [BA65h] (its
+; bytes swapped where x and y differ in parity) into the frame buffer ES = [9086h] between the
+; left edge SI - 20h and the right edge BP + 20h (32nds of a pixel), each row the edges less
+; [BA67h] and [BA69h], [BA75h] rows, the count cut at the bottom [BA45h] ([BA77h] cleared) and
+; the rows above the top stepped over; then, while [BA77h] holds a second part's rows, its edges
+; from [BA7Bh]/[BA7Fh] and [BA7Dh]/[BA81h] by [BA63h]'s bits. A row is cut at the screen's
+; edges, the immediates the game writes into its own code (0E0A:411Fh, 4125h, 412Ah, 4133h,
+; 413Ch: 2800h, A800h, 27E0h, 2800h, 27E0h as loaded, 2000h wide in the drive's view, MEASURED),
+; read once a call; its count halved gives the words, an odd one or a count of 0 a byte after
+; them (the original's REP STOSW then STOSB), stored down the reversed guest RAM eight longs a
+; pass from a long boundary. AX, BX, CX, DX, SI, DI and BP and the words the range updates are
+; left as the original's 0E0A:40D4-418F leaves them. EQ (the original runs) when the buffer's
+; segment reaches VRAM or the program's code, when it meets the variables read here, or when a
+; row could take the OR fill ([BA4Eh] no more than the high byte of 2 * [BA45h]): decided
+; before any store. Off in the host image (port_span_native 0: its sync build takes interrupts at
+; the range's poll points); tools/native_check.py turns it on call by call.
+rt_hle_span_fill:
+	tst.b	port_span_native
+	beq	.sf_run
+	moveq	#0,d7
+	move.w	($7ffe-$9086,a3),d7	; ES
+	cmpi.w	#$9000,d7
+	bhi	.sf_run			; the segment reaching A0000h
+	lsl.l	#4,d7
+	cmp.l	smc_hi,d7
+	bhi.s	.sf_c1
+	move.l	d7,d6
+	addi.l	#$ffff,d6
+	cmp.l	smc_lo,d6
+	bcc	.sf_run
+.sf_c1:	moveq	#0,d6
+	move.w	G_DS(a6),d6
+	lsl.l	#4,d6
+	addi.l	#$c000,d6
+	cmp.l	d6,d7
+	bhi.s	.sf_c2			; the buffer above DS:C000h
+	subi.l	#$c000-$9000,d6
+	sub.l	d7,d6
+	cmpi.l	#$ffff,d6
+	ble	.sf_run			; it reaches DS:9000h-BFFFh
+.sf_c2:	move.w	($7ffe-$ba45,a3),d6
+	bmi	.sf_run
+	add.w	d6,d6
+	lsr.w	#8,d6
+	cmp.b	($7fff-$ba4e,a3),d6
+	bcc	.sf_run			; a row's 2y could match [BA4Eh]: the OR fill
+	movem.l	d4/a1-a2,-(a7)
+	lea	-20(a7),a7
+	movea.l	a6,a1
+	suba.l	d7,a1
+	addq.l	#1,a1			; above ES:di's byte at a1 - di
+	move.l	load_segment,d7
+	addi.l	#$e0a,d7
+	lsl.l	#4,d7
+	movea.l	a6,a0
+	suba.l	d7,a0
+	subq.l	#1,a0			; CS:o's word at a0 - o
+	move.w	(-$411f,a0),(a7)	; the right edge
+	move.w	(-$4125,a0),2(a7)	; past it, the row left out
+	move.w	(-$412a,a0),4(a7)	; the last x
+	move.w	(-$4133,a0),6(a7)	; the width
+	move.w	(-$413c,a0),8(a7)	; the last x again
+	move.w	d5,d6
+	eori.w	#$7fff,d6
+	addi.w	#$20,d6			; BP + 20h, plain
+	lea	(-$20,a4),a4		; SI - 20h
+	move.w	($7ffe-$ba50,a3),d3
+	move.w	#$ffe0,d2
+.sf_top:
+	tst.w	d3
+	bmi	.sf_neg
+.sf_chk:
+	cmp.w	($7ffe-$ba45,a3),d3
+	bcc	.sf_exit
+	move.w	d3,d0
+	add.w	($7ffe-$ba75,a3),d0
+	sub.w	($7ffe-$ba45,a3),d0
+	bmi.s	.sf_nocut
+	clr.w	($7ffe-$ba77,a3)
+	sub.w	d0,($7ffe-$ba75,a3)
+.sf_nocut:
+	add.w	d3,d3
+	move.w	($7ffe-$ba67,a3),10(a7)
+	move.w	($7ffe-$ba69,a3),12(a7)
+	move.w	($7ffe-$ba75,a3),14(a7)
+	move.w	($7ffe-$ba65,a3),d5	; the pattern
+	moveq	#0,d7
+	move.w	d3,d7
+	movea.l	a3,a2
+	suba.l	d7,a2
+	lea	($7ffe-$b887+2,a2),a2	; row bx's [B887h+bx] at -(a2)
+.sf_row:
+	move.w	a4,d0
+	and.w	d2,d0
+	move.w	d6,d1
+	and.w	d2,d1
+	cmp.w	(a7),d1
+	bls.s	.sf_sub
+	cmp.w	2(a7),d1
+	bhi	.sf_skip
+	cmp.w	4(a7),d0
+	bls.s	.sf_wid
+	cmp.w	d1,d0
+	bls	.sf_skip
+.sf_wid:
+	move.w	6(a7),d1
+.sf_sub:
+	sub.w	d0,d1
+	bpl.s	.sf_pos
+	moveq	#0,d1
+.sf_pos:
+	cmp.w	8(a7),d0
+	bls.s	.sf_conv
+	cmpi.w	#$8000,d0
+	bls	.sf_skip
+	add.w	d0,d1
+	bmi	.sf_skip
+	moveq	#0,d0
+.sf_conv:				; pixels as the original converts them
+	lsl.w	#2,d0
+	rol.w	#1,d0
+	rol.w	#8,d0
+	lsl.w	#2,d1
+	rol.w	#1,d1
+	rol.w	#8,d1
+	moveq	#0,d7
+	move.w	-(a2),d7
+	add.w	d0,d7			; DI
+	movea.l	a1,a0
+	suba.l	d7,a0			; above its byte
+	add.b	d0,d0
+	eor.b	d3,d0
+	btst	#1,d0
+	bne.s	.sf_nosw
+	move.w	d5,d0
+	rol.w	#8,d0
+	bra.s	.sf_pat
+.sf_nosw:
+	move.w	d5,d0
+.sf_pat:
+	cmpi.w	#2,d1
+	bcs	.sf_tiny
+	movea.l	d7,a5
+	adda.w	d1,a5			; DI past the row
+	cmpa.l	#$10000,a5
+	bhi	.sf_wrap
+	btst	#0,d1
+	beq.s	.sf_even
+	ifd	TD3_SYNC
+	tst.b	port_span_plant
+	bne.s	.sf_even
+	endif
+	move.w	d1,d4
+	neg.w	d4
+	move.b	d0,(a0,d4.w)		; the odd byte after the words
+.sf_even:
+	lsr.w	#1,d1			; words
+	move.l	a0,d4
+	btst	#1,d4
+	beq.s	.sf_al
+	move.w	d0,-(a0)
+	subq.w	#1,d1
+.sf_al:	move.w	d0,d4
+	swap	d0
+	move.w	d4,d0
+	lsr.w	#1,d1			; longs, C the odd word
+	scs	d7
+	moveq	#7,d4
+	and.w	d1,d4
+	lsr.w	#3,d1
+	neg.w	d4
+	jmp	.sf_e8(pc,d4.w*2)
+.sf_t8:	move.l	d0,-(a0)
+	move.l	d0,-(a0)
+	move.l	d0,-(a0)
+	move.l	d0,-(a0)
+	move.l	d0,-(a0)
+	move.l	d0,-(a0)
+	move.l	d0,-(a0)
+	move.l	d0,-(a0)
+.sf_e8:	dbra	d1,.sf_t8
+	tst.b	d7
+	beq.s	.sf_rowend
+	move.w	d0,-(a0)
+.sf_rowend:
+	moveq	#0,d1
+.sf_next:
+	addq.w	#2,d3
+	suba.w	10(a7),a4
+	sub.w	12(a7),d6
+	subq.w	#1,14(a7)
+	bne	.sf_row
+	lsr.w	#1,d3
+	clr.w	($7ffe-$ba75,a3)
+.sf_end:
+	tst.w	($7ffe-$ba77,a3)
+	beq	.sf_exit
+	move.w	($7ffe-$ba77,a3),d7	; the next part
+	move.w	($7ffe-$ba79,a3),($7ffe-$ba77,a3)
+	move.w	($7ffe-$ba75,a3),d0
+	move.w	d7,($7ffe-$ba75,a3)
+	clr.w	($7ffe-$ba79,a3)
+	move.b	($7fff-$ba63,a3),d7
+	move.b	($7fff-$ba64,a3),($7fff-$ba63,a3)
+	move.b	d7,d0
+	btst	#0,d0
+	beq.s	.sf_s2
+	move.w	($7ffe-$ba7b,a3),d7
+	move.w	($7ffe-$ba7f,a3),($7ffe-$ba7b,a3)
+	movea.w	d7,a4
+	lea	(-$20,a4),a4
+	move.w	($7ffe-$9416,a3),d1
+	move.w	($7ffe-$ba71,a3),($7ffe-$9416,a3)
+	move.w	d1,($7ffe-$ba67,a3)
+	suba.w	d1,a4
+.sf_s2:	btst	#1,d0
+	beq	.sf_top
+	move.w	($7ffe-$ba7d,a3),d6
+	move.w	($7ffe-$ba81,a3),($7ffe-$ba7d,a3)
+	addi.w	#$20,d6
+	move.w	($7ffe-$9418,a3),d1
+	move.w	($7ffe-$ba73,a3),($7ffe-$9418,a3)
+	move.w	d1,($7ffe-$ba69,a3)
+	sub.w	d1,d6
+	bra	.sf_top
+.sf_skip:
+	subq.l	#2,a2
+	bra	.sf_next
+.sf_tiny:				; a count of 0 or 1: one byte
+	move.b	d0,-1(a0)
+	addq.w	#1,d7
+	movea.l	d7,a5
+	moveq	#0,d1
+	bra	.sf_next
+.sf_wrap:				; past the segment's end: byte by byte, DI wrapping
+	move.w	d0,16(a7)
+	move.w	d1,d4
+	subq.w	#1,d4
+.sf_wl:	movea.l	a1,a0
+	suba.l	d7,a0
+	move.b	d0,-1(a0)
+	rol.w	#8,d0
+	addq.w	#1,d7
+	dbra	d4,.sf_wl
+	move.w	16(a7),d0
+	movea.l	d7,a5
+	moveq	#0,d1
+	bra	.sf_next
+.sf_neg:				; rows above the top stepped over
+	move.w	d3,d1
+	neg.w	d1			; CX
+	moveq	#0,d3
+	move.w	($7ffe-$ba67,a3),d0
+	move.w	($7ffe-$ba69,a3),d7
+	movea.w	d7,a5			; DI
+	sub.w	d1,($7ffe-$ba75,a3)
+	beq.s	.sf_nend
+	bpl.s	.sf_npos
+.sf_nend:				; the part ends above it
+	move.w	($7ffe-$ba75,a3),d3
+	add.w	d3,d1
+	bsr	.sf_steps
+	bra	.sf_end
+.sf_npos:
+	bsr	.sf_steps
+	bra	.sf_chk
+.sf_steps:				; CX steps (one for 0 or 1), CX 0
+	move.w	d1,d4
+	lsr.w	#1,d4
+	bne.s	.sf_k
+	moveq	#1,d1
+.sf_k:	move.w	d1,d4
+	mulu.w	d0,d4
+	suba.w	d4,a4
+	mulu.w	d7,d1
+	sub.w	d1,d6
+	moveq	#0,d1
+	rts
+.sf_exit:
+	move.w	d6,d5
+	eori.w	#$7fff,d5		; BP
+	lea	20(a7),a7
+	movem.l	(a7)+,d4/a1-a2
+	addq.l	#1,port_spans
+	moveq	#1,d7			; NE: the range skipped
+	rts
+.sf_run:
+	cmp.w	d7,d7			; EQ: the original
+	rts
+	section	.data,data
+port_spans:
+	dc.l	0
+; The span fill native (span_fill): on in the Amiga image, off in the host image (as the sort).
+port_span_native:
+	ifd	TD3_SYNC
+	dc.b	0
+	else
+	dc.b	1
+	endif
+	ifd	TD3_SYNC
+port_span_plant:
+	dc.b	0
+	endif
+	even
+	section	.text,code
 	endm

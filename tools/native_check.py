@@ -15,13 +15,15 @@ them at the original's poll points, which the native path has none of) and poste
 entered with one already pending is left to the original, counted.
 
 NATIVE CHECK PASS needs every call compared equal, the native path taken at each (its counter
-risen) and at least --min calls; with --plant (the plant byte set: the native path's own
+risen; for a service in DECLINES, which may decline a call before any store, a declined call is
+the original run again, still compared and counted) and at least --min calls; with --plant (the plant byte set: the native path's own
 defect) the check must part: exit 0 then only if it does (NATIVE CHECK PLANT CAUGHT).
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import os
 import struct
 import sys
 from pathlib import Path
@@ -35,7 +37,9 @@ from host_play import U  # noqa: E402
 NATIVE = {
     'depth_sort': ('port_sort_native', 'port_sorts', 'port_sort_plant'),
     'projection': ('port_proj_native', 'port_projs', 'port_proj_plant'),
+    'span_fill': ('port_span_native', 'port_spans', 'port_span_plant'),
 }
+DECLINES = {'span_fill'}   # declines the OR fill's calls (rt_hle_span_fill)
 REGS = ['d0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7']
 GUEST16 = {'d0': 'AX', 'd1': 'CX', 'd2': 'DX', 'd3': 'BX', 'd4': 'SP^7FFF', 'd5': 'BP^7FFF',
            'a4': 'SI', 'a5': 'DI'}
@@ -84,7 +88,7 @@ def main() -> int:
         print(f'NATIVE CHECK FAIL: {on} is not 0 in the host image')
         return 1
     e.write(s[plant], b'\1' if a.plant else b'\0')
-    st = dict(phase=0, calls=0, bad=None, sizes=[], held=[], pending=0, exits={False: 0, True: 0})
+    st = dict(phase=0, calls=0, bad=None, sizes=[], held=[], pending=0, declined=0, exits={False: 0, True: 0})
     post = host_play.Host.post
 
     def held_post(self, vector):
@@ -123,7 +127,7 @@ def main() -> int:
                         L = TOP - (k + LO)
                         what = f'L{L:05X}' if L >= 0 else f'state+{-L}'
                         diff.append(f'{what} {mo[k]:02X}/{mn[k]:02X}')
-                        if len(diff) > 12:
+                        if len(diff) > int(os.environ.get("NATIVE_DIFF_MAX", "12")):
                             return diff
         return diff
 
@@ -145,7 +149,12 @@ def main() -> int:
             got = snap()
             e.write(s[on], b'\0')
             st['calls'] += 1
-            if count() != st['count'] + 1:
+            if count() == st['count'] and a.service in DECLINES:
+                st['declined'] += 1
+                diff = compare(st['out'], got)
+                if diff:
+                    st['bad'] = f'call {st["calls"]} (declined): ' + ', '.join(diff)
+            elif count() != st['count'] + 1:
                 st['bad'] = f'call {st["calls"]}: the native path not taken'
             else:
                 diff = compare(st['out'], got)
@@ -186,6 +195,14 @@ def main() -> int:
                 es = struct.unpack('>H', mem[TOP + 5 - LO:TOP + 7 - LO])[0]
                 sp = (regs[REGS.index('d4')] & 0xFFFF) ^ 0x7FFF
                 g = lambda L: struct.unpack('>H', mem[TOP - L - 1 - LO:TOP - L + 1 - LO])[0]
+                if a.service == 'span_fill':
+                    ds = struct.unpack('>H', mem[TOP + 1 - LO:TOP + 3 - LO])[0]
+                    v = {o: g(ds * 16 + o) for o in (0x9086, 0xBA50, 0xBA45, 0xBA75, 0xBA77, 0xBA79,
+                                                    0xBA4E, 0xBA65, 0xBA67, 0xBA69, 0xBA63)}
+                    print(f'call {st["calls"] + 1}: si={regs[REGS.index("a4")] & 0xFFFF:04X} '
+                          f'bp={(regs[REGS.index("d5")] & 0xFFFF) ^ 0x7FFF:04X} '
+                          + ' '.join(f'[{o:04X}]={x:04X}' for o, x in v.items()))
+                    return
                 end, start = g(ss * 16 + sp + 2), g(ss * 16 + sp + 4)
                 keys = [g(es * 16 + o) for o in range(start, end + 2, 2)]
                 print(f'call {st["calls"] + 1}: es={es:04X} start={start:04X} end={end:04X} '
@@ -208,13 +225,14 @@ def main() -> int:
     if st['bad']:
         print(f'NATIVE CHECK FAIL {tag}: {st["bad"]}')
         return 1
-    if st['calls'] < a.min:
+    if st['calls'] - st['declined'] < a.min:
         print(f'NATIVE CHECK FAIL {tag}: {st["calls"]} calls, fewer than {a.min}')
         return 1
     print(f'NATIVE CHECK PASS {tag}: {st["calls"]} calls, the native path equal to the original '
           f'in every register and guest byte ({st["pending"]} with an interrupt pending at entry '
           f'left to the original' + (f'; {st["exits"][False]} left by a pass without a swap, '
-          f'{st["exits"][True]} by the bound' if a.service == 'depth_sort' else '') + ')')
+          f'{st["exits"][True]} by the bound' if a.service == 'depth_sort' else '')
+          + (f'; {st["declined"]} declined, the original run again' if a.service in DECLINES else '') + ')')
     return 0
 
 

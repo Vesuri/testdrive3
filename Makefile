@@ -597,7 +597,7 @@ speed-profile: amiga
 # runs the original, then the native path from the same state, equal in the guest registers and
 # guest RAM; then its plant (the native path's own defect) must part. Bounded by CPU time.
 native-check: host
-	@$(ENV) ulimit -t 1800; for s in depth_sort projection; do \
+	@$(ENV) ulimit -t 1800; for s in depth_sort projection span_fill; do \
 		nice -n 10 python3 tools/native_check.py --service $$s --keys '$(HOST_PLAY_KEYS)$(NATIVE_KEYS)' || exit 1; \
 		nice -n 10 python3 tools/native_check.py --service $$s --keys '$(HOST_PLAY_KEYS)$(NATIVE_KEYS)' --plant || exit 1; done
 NATIVE_KEYS := ,T_0794A\#150=left+,T_0794A\#175=left-,T_0794A\#200=right+,T_0794A\#225=right-

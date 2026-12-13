@@ -4,10 +4,10 @@
 # head a field) with a breakpoint at the native tick delay (port_tick_delay), so a crash's loop of
 # tick delays stops at its first: its shake steps follow, a field into each delay, until a nonzero
 # CRTC start (rt_vga_regs.start). A crash's shake depends on its countdown (DS:9432: 16 the long
-# table, 4 the short one, F0h, 50h, 50h, 0; 1, no start but 0): a loop without one ends at the next
-# driving-loop head and the taps go on to the next crash, at most 4 crashes and 60 steps (6 runs:
-# the shake at the loop's second delay within 3 crashes, MEASURED 2026-12-12; sampled by fields,
-# the loop was met a round or more late and a short shake missed). Then that visit and the next
+# table, 4 the short one, F0h, 50h, 50h, 0; 1, no start but 0): a soft crash's loop (the countdown
+# below 2 at its first delay) is armed with 16 there, a loop without a start ends at the next
+# driving-loop head, and the taps go on to the next crash, at most 8 crashes and 90 steps (sampled
+# by fields, the loop was met a round or more late and a short shake missed). Then that visit and the next
 # delays a settled display (amiga/display.gdb's conditions) with the start nonzero, at most 200
 # visits, and the dumps and the real video (amiga/display.gdb), which tests/amiga_smoke.py
 # compares with the frame shown from VGA memory at the start x 4, colour 0 past its end.
@@ -57,7 +57,7 @@ set $in_loop = 0
 set $seen = 0
 set $crashes = 0
 set $k = 0
-while $k < 60 && !$seen && $crashes < 4
+while $k < 90 && !$seen && $crashes < 8
   set $t = 0
   while $t < 10
     monitor key 4c 1
@@ -74,8 +74,24 @@ while $k < 60 && !$seen && $crashes < 4
       set $drawn = port_substep_frames - $drawn0
     end
     # the loop's delays, a field into each, until a nonzero start or a driving-loop head (the
-    # loop over: the drive goes on to the next crash)
+    # loop over: the drive goes on to the next crash). The game shakes by the crash's kind: the
+    # crash loop (078C) steps the shake (0E0A:0EA0) at its delays from the countdown DS:9432,
+    # armed by kind (10h by 0E0A:0E47; none by others) and shown from 2 (1 and 0 showed no start
+    # in 45 visits; 2, 4 and 7 a start at the next delay; MEASURED, 2026-12-12). Which kind a
+    # drive meets moves with where the ticks fall: 8 crashes of countdown 0 in a row in a third
+    # of the runs, the good image's too (MEASURED). A countdown below 2 is armed here with 10h,
+    # the game's own crash value, a harness input as the taps are: the game's code then shakes,
+    # in that loop or at the next crash (armed at a first stop of countdown 0: no start in that
+    # loop, the next crash's at 191h, countdown 8, the drawn runs' own steps between, MEASURED).
+    set $g = *(unsigned int *)&rt_guest
+    set $ds = *(unsigned short *)($g + 1)
     set $v = 0
+    set $cd = *(unsigned char *)($g - ($ds * 16 + 0x9432))
+    printf "TD3_SHAKE_CRASH %d countdown %d\n", $crashes, $cd
+    if $cd < 2
+      set *(unsigned char *)($g - ($ds * 16 + 0x9432)) = 0x10
+      printf "TD3_SHAKE_ARMED countdown %d -> 16\n", $cd
+    end
     set $over = 0
     while $v < 45 && !$seen && !$over
       continue
@@ -102,11 +118,13 @@ delete $head_bp
 # The frames presented once each (open work 3b), over the drive up to the first crash (the dashboard
 # drawn as the car moves): the fixed step ends a drawn run's frame at the loop's head
 # (port_substep.c, rt_video_frame, port_substep_frames), so the dashboard's and the wheel's
-# driver returns present nothing of their own; at most the frames drawn plus a tenth and 8
-# (the crash's first shake steps present at once; 1704 for 1770 frames, MEASURED). The plant, no
-# frame end, presents at every driver return (2065 for 1707).
+# driver returns present nothing of their own; at most the frames drawn plus a fiftieth and 40
+# (the crash's first shake steps present at once; at most 1509 for 1498 frames in nine runs and
+# 2058 for 2036 in a run with another plant, MEASURED). The plant, no frame end, presents at every
+# driver return: its excess shrinks as frames get cheaper (2164 for 1851, 2474 for 2156, 2436 for
+# 2209, 2706 for 2542 with the span fill native).
 printf "TD3_SHAKE_PRESENTS presents=%u frames=%u\n", $presents, $drawn
-if !($drawn > 0 && $presents * 10 <= $drawn * 11 + 80)
+if !($drawn > 0 && $presents * 50 <= $drawn * 51 + 2000)
   printf "TD3_DISPLAY_FAIL the presents, more than one a frame\n"
   quit 1
 end

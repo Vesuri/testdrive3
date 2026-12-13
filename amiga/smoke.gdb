@@ -118,6 +118,13 @@ if *(unsigned int *)&port_projs == 0
   printf "TD3_SMOKE_FAIL at %d passes: the projection, no native run\n", $passes
   quit 1
 end
+# The span fill native (annotations/hle.csv span_fill, open work 3c; its equality with the
+# original is tools/native_check.py's): the native runs counted (port_spans; the plant counts none).
+printf "TD3_SMOKE_SPANS %u\n", *(unsigned int *)&port_spans
+if *(unsigned int *)&port_spans == 0
+  printf "TD3_SMOKE_FAIL at %d passes: the span fill, no native run\n", $passes
+  quit 1
+end
 printf "TD3_SMOKE_OPL_DELAYS %u\n", *(unsigned int *)&port_opl_delays
 if *(unsigned int *)&port_opl_delays == 0
   printf "TD3_SMOKE_FAIL at %d passes: the OPL delays, no hook run\n", $passes

@@ -97,3 +97,6 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the `proj` plant: the projection's native hook declining |
 | `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the projection's native runs counted (`TD3_SMOKE_PROJS`) |
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `proj` plant (`TD3_PLANT_PROJ`) |
+| `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the `span` plant: the span fill's native hook declining |
+| `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the span fill's native runs counted (`TD3_SMOKE_SPANS`) |
+| `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `span` plant (`TD3_PLANT_SPAN`) |

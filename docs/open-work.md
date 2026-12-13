@@ -615,8 +615,21 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    Done: the projection (0E0A:384B, hle.csv projection) native in 68k: its own time 6.9% to
    2.9% and 94 and 97 frames against 91 (MEASURED); `make native-check` 466 calls equal, its
    plant caught.
-   c. The span fill, 12.7%, the hottest single routine: 0E0A:40D3 (TD3.EXE 12173), about
-      12,300 calls in 500 fields. Native, the same VRAM byte for byte; saving 6-8%.
+   Done: the span fill (0E0A:40D3, hle.csv span_fill) native in 68k: 103 frames in both runs
+   against 94 for the same image with it off (the `span` plant's build; MEASURED, `make
+   speed-profile`); a call now 0.68 of the original's time. Its cycles: 29% the call's entry
+   (the checks, the screen's edges read from the code, cold in the 68030's cache), 49% the rows'
+   clipping, pointers and pattern, 11% the stores (calls are short: 3.8 rows of about 26 bytes),
+   10% the parts and exit (MEASURED, aprof by instruction). The screen's edges are immediates the
+   game writes into its own code (2000h wide in the drive's view). The OR fill's calls (694 of
+   131,391 on the host drive) are declined before any store and run the original. `make
+   native-check` 131,391 calls equal, its plant caught; one path, a part ending above the top
+   (0E0A:41A8), never ran on the drive. A C version was slower than the translation (85 frames:
+   610 instructions a call against the original's 440, and the hook's register save).
+   The shake check arms a soft crash (the countdown DS:9432 below 2 at its loop's first delay)
+   with 10h, the crash's own value: which crash kind a drive meets moves with where the ticks
+   fall (8 crashes of countdown 0 in a row in a third of the runs, MEASURED); its presents bound
+   is a fiftieth and 40.
    g. The world's own costs, about 8%: 0E0A:59D3, 0E0A:4F9A and 0E0A:7552 (TD3.EXE 13A73,
       1303A, 155F2; 155F2 also heavy in the crash). After a-f, from a new profile.
    h. The sound, about 7%: `fm_field` 3.1%, `channel_levels` 1.1%, the music driver 2.4% and its
