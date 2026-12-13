@@ -663,7 +663,11 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    is its reads of unchanged groups: narrower marks from the stores would help more (port side).
    i. The translation's own overhead in the drawing, about 9%: the object loop's own
       instructions (0E0A:313D and 0E0A:397B, TD3.EXE 111DD and 11A1B) 7.6%, `rt_vram_mark` 1.3%:
-      to AmigaXDev with the profile.
+      to AmigaXDev with the profile. Done there: translator 693dde0's BP constant reads (after
+      `mov bp,imm16` the compares at 0E0A:39B4-39CB take the immediate, 32 fewer 68k
+      instructions); 397B's own time 6.75% and 6.76% against 6.87% and 6.80%, 107 and 109
+      frames against 105 and 108, within the runs' spread (MEASURED). Left there: `sub reg,bp`
+      after `mov bp,[mem]` (39DA) and SI/DI arithmetic on address registers.
    If a-e deliver, a drawn frame costs about 3.3 fields: about 11-12 frames a second on the same
    drive (INFERRED).
 
