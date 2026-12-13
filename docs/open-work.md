@@ -649,6 +649,14 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       until the translation's own costs (i) are lower.
    h. The sound, about 7%: `fm_field` 3.1%, `channel_levels` 1.1%, the music driver 2.4% and its
       OPL writes 1%: measurements to AmigaXDev (shared code).
+   The present without the frame's compare (AmigaXDev 385c16a: RT_PRESENT_PATCH with
+   RT_CRTC_START_PLATFORM, and its Kalms kernel for the reversed view) was tried and left out
+   (MEASURED, 2026-12-13): correct (host_play's view decode equal to guest VRAM in 9,024
+   presented rows) but 105 and 105 frames against 104 and 106: the compare and copy (`present`,
+   5.25%) went, the conversion went from 7.42% over 8,179 rectangles to 11.01% over 12,784,
+   since TD3 rewrites rows with the same pixels every frame (the dashboard) and the compare
+   kept them out. A compare against a shadow in guest order (no byte swap), converting only the
+   changed groups from the view, is with AmigaXDev.
    i. The translation's own overhead in the drawing, about 9%: the object loop's own
       instructions (0E0A:313D and 0E0A:397B, TD3.EXE 111DD and 11A1B) 7.6%, `rt_vram_mark` 1.3%:
       to AmigaXDev with the profile.
