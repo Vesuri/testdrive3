@@ -227,6 +227,9 @@ extern "C" volatile uint8_t port_proj_native;
 #ifdef TD3_PLANT_SPAN
 extern "C" uint8_t port_span_native;
 #endif
+#ifdef TD3_PLANT_PAIR
+extern "C" uint8_t port_pair_native;
+#endif
 Td3::Td3() :
     display(0),
     oldActiView(0),
@@ -255,6 +258,9 @@ Td3::Td3() :
 #endif
 #ifdef TD3_PLANT_SPAN  /* the span fill's plant (tests/amiga_smoke.py): the native hook declines */
     port_span_native = 0;
+#endif
+#ifdef TD3_PLANT_PAIR  /* the pair search's plant (tests/amiga_smoke.py): the native hook declines */
+    port_pair_native = 0;
 #endif
     GfxBase = (struct GfxBase*)OpenLibrary("graphics.library", 39);
     if (!GfxBase || !(GfxBase->ChipRevBits0 & GFXF_AA_LISA)) {

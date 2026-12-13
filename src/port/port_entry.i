@@ -63,11 +63,15 @@ PORT_HLE_XDEF	macro
 	xdef	rt_hle_span_fill
 	xdef	port_span_native
 	xdef	port_spans
+	xdef	rt_hle_pair_search
+	xdef	port_pair_native
+	xdef	port_pairs
 	xref	load_segment
 	ifd	TD3_SYNC
 	xdef	port_sort_plant
 	xdef	port_proj_plant
 	xdef	port_span_plant
+	xdef	port_pair_plant
 	endif
 	endm
 PORT_HLE_XREF	macro
@@ -1064,6 +1068,95 @@ port_span_native:
 	endif
 	ifd	TD3_SYNC
 port_span_plant:
+	dc.b	0
+	endif
+	even
+	section	.text,code
+; The near pair search (annotations/hle.csv pair_search, open work 3g), native: the objects'
+; collision pass 0E0A:59D3 walks every pair; for object BX it looks down SI = BX - 2, BX - 4, ...
+; for one near it: SI 0, or [B32Fh+SI] set, and |[A56Fh+SI] - [A56Fh+BX]|, |[A6AFh+SI] -
+; [A6AFh+BX]| and |[A7EFh+SI] / 8 - [A7EFh+BX] / 8| each below [9587h] (unsigned, the difference's
+; sign by its 16-bit result as the original's JNS/NEG); about 2.8% of the scripted drive. From
+; 0E0A:5A2D: NE at the first near one (0E0A:5A8B: SI, AX, CX, DX as the original's 0E0A:5A38
+; loads them, DI the last difference); when SI would go below 0, EQ with the registers as the
+; original's last step leaves them, so its own SUB SI,2 leaves the loop. Off in the host image
+; (port_pair_native 0, as the sort).
+rt_hle_pair_search:
+	tst.b	port_pair_native
+	beq	.ps_run
+	move.w	a4,d7
+	subq.w	#2,d7
+	bmi	.ps_run			; the original's own exit
+	moveq	#0,d6
+	move.w	d3,d6
+	lea	($7ffe-$a56f,a3),a0
+	suba.l	d6,a0			; BX's [A56Fh+BX] at (a0)
+	move.w	(a0),d0			; AX
+	move.w	(-$140,a0),d1		; CX: [A6AFh+BX]
+	move.w	(-$280,a0),d2		; DX: [A7EFh+BX] / 8
+	lsr.w	#3,d2
+	moveq	#0,d6
+	move.w	d7,d6
+	lea	($7ffe-$a56f,a3),a0
+	suba.l	d6,a0			; SI's at (a0), the next SI's at 2(a0)
+.ps_loop:
+	tst.w	d7
+	beq.s	.ps_zero
+	tst.w	(-($b32f-$a56f),a0)	; [B32Fh+SI]
+	beq.s	.ps_next
+.ps_zero:
+	move.w	(a0),d6
+	sub.w	d0,d6
+	bpl.s	.ps_x
+	neg.w	d6
+.ps_x:	cmp.w	($7ffe-$9587,a3),d6
+	bcc.s	.ps_far
+	move.w	(-$140,a0),d6
+	sub.w	d1,d6
+	bpl.s	.ps_z
+	neg.w	d6
+.ps_z:	cmp.w	($7ffe-$9587,a3),d6
+	bcc.s	.ps_far
+	move.w	(-$280,a0),d6
+	lsr.w	#3,d6
+	sub.w	d2,d6
+	bpl.s	.ps_y
+	neg.w	d6
+.ps_y:	cmp.w	($7ffe-$9587,a3),d6
+	bcc.s	.ps_far
+	ifd	TD3_SYNC
+	tst.b	port_pair_plant
+	bne.s	.ps_far
+	endif
+	movea.w	d7,a4			; SI
+	movea.w	d6,a5			; DI
+	addq.l	#1,port_pairs
+	moveq	#1,d7			; NE: on at 0E0A:5A8B
+	rts
+.ps_far:
+	movea.w	d6,a5			; DI, the difference that failed
+.ps_next:
+	addq.l	#2,a0
+	subq.w	#2,d7
+	bpl.s	.ps_loop
+	addq.w	#2,d7
+	movea.w	d7,a4			; SI, its SUB SI,2 then below 0
+	addq.l	#1,port_pairs
+.ps_run:
+	cmp.w	d7,d7			; EQ: the original from 0E0A:5A2D
+	rts
+	section	.data,data
+port_pairs:
+	dc.l	0
+; The pair search native (pair_search): on in the Amiga image, off in the host image (as the sort).
+port_pair_native:
+	ifd	TD3_SYNC
+	dc.b	0
+	else
+	dc.b	1
+	endif
+	ifd	TD3_SYNC
+port_pair_plant:
 	dc.b	0
 	endif
 	even

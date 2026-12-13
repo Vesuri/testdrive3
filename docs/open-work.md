@@ -630,8 +630,16 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    with 10h, the crash's own value: which crash kind a drive meets moves with where the ticks
    fall (8 crashes of countdown 0 in a row in a third of the runs, MEASURED); its presents bound
    is a fiftieth and 40.
-   g. The world's own costs, about 8%: 0E0A:59D3, 0E0A:4F9A and 0E0A:7552 (TD3.EXE 13A73,
-      1303A, 155F2; 155F2 also heavy in the crash). After a-f, from a new profile.
+   Done: the near pair search inside the collision pass (0E0A:5A2D, hle.csv pair_search) native
+   in 68k: the pass from 3.90% of the time to 1.98% (the native 1.01% over 9,758 calls) and 104
+   and 105 frames against 103 and 103 for the image before it (MEASURED, `make speed-profile`);
+   `make native-check` 471 calls of the pass equal, its plant caught. The range sits inside the
+   pass's loop, so with the native off the hook is entered at each step of the original's loop
+   (191,700 entries; the `pair` plant's build draws 96 and 97 frames, more than its 0.8% share
+   of the time would explain, cause not traced: no claim rests on it).
+   g. The world's own costs left (MEASURED on the scripted drive after the pair search):
+      0E0A:4F9A (TD3.EXE 1303A) 2.6% own, 10.5% with its calls, once a step; 0E0A:7552
+      (TD3.EXE 155F2) 2.7% own over 59,947 calls, also heavy in the crash.
    h. The sound, about 7%: `fm_field` 3.1%, `channel_levels` 1.1%, the music driver 2.4% and its
       OPL writes 1%: measurements to AmigaXDev (shared code).
    i. The translation's own overhead in the drawing, about 9%: the object loop's own

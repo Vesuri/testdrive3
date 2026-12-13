@@ -100,3 +100,6 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the `span` plant: the span fill's native hook declining |
 | `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the span fill's native runs counted (`TD3_SMOKE_SPANS`) |
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `span` plant (`TD3_PLANT_SPAN`) |
+| `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the `pair` plant: the pair search's native hook declining |
+| `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the pair search's native runs counted (`TD3_SMOKE_PAIRS`) |
+| `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `pair` plant (`TD3_PLANT_PAIR`) |

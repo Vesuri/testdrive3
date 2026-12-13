@@ -16,7 +16,8 @@ entered with one already pending is left to the original, counted.
 
 NATIVE CHECK PASS needs every call compared equal, the native path taken at each (its counter
 risen; for a service in DECLINES, which may decline a call before any store, a declined call is
-the original run again, still compared and counted) and at least --min calls; with --plant (the plant byte set: the native path's own
+the original run again, still compared and counted; for one in MULTI, a range inside its
+routine's loop entered again before the caller's return, risen by one or more) and at least --min calls; with --plant (the plant byte set: the native path's own
 defect) the check must part: exit 0 then only if it does (NATIVE CHECK PLANT CAUGHT).
 """
 from __future__ import annotations
@@ -38,8 +39,12 @@ NATIVE = {
     'depth_sort': ('port_sort_native', 'port_sorts', 'port_sort_plant'),
     'projection': ('port_proj_native', 'port_projs', 'port_proj_plant'),
     'span_fill': ('port_span_native', 'port_spans', 'port_span_plant'),
+    'pair_search': ('port_pair_native', 'port_pairs', 'port_pair_plant'),
 }
-DECLINES = {'span_fill'}   # declines the OR fill's calls (rt_hle_span_fill)
+DECLINES = {'span_fill', 'pair_search'}   # the OR fill's calls; an object with no lower one
+# Entered more than once to the caller's return (a range inside its routine's loop): the
+# counter rises by at least one, or not at all for a call whose every entry declined.
+MULTI = {'pair_search'}
 REGS = ['d0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7']
 GUEST16 = {'d0': 'AX', 'd1': 'CX', 'd2': 'DX', 'd3': 'BX', 'd4': 'SP^7FFF', 'd5': 'BP^7FFF',
            'a4': 'SI', 'a5': 'DI'}
@@ -154,7 +159,7 @@ def main() -> int:
                 diff = compare(st['out'], got)
                 if diff:
                     st['bad'] = f'call {st["calls"]} (declined): ' + ', '.join(diff)
-            elif count() != st['count'] + 1:
+            elif count() != st['count'] + 1 and not (a.service in MULTI and count() > st['count']):
                 st['bad'] = f'call {st["calls"]}: the native path not taken'
             else:
                 diff = compare(st['out'], got)

@@ -49,6 +49,8 @@ names its failure:
   TD3_SMOKE_FAIL naming the projection;
 - span: an image built with TD3_PLANT_SPAN (the span fill's native hook declines):
   TD3_SMOKE_FAIL naming the span fill;
+- pair: an image built with TD3_PLANT_PAIR (the pair search's native hook declines):
+  TD3_SMOKE_FAIL naming the pair search;
 - frameend: an image built with TD3_PLANT_FRAME_END (the fixed step tells the runtime no frame
   end, so every driver return presents): TD3_DISPLAY_FAIL naming the presents (the shake run);
 - delay: an image built with TD3_PLANT_DELAY (the native tick delay ends at once, port_delay.c):
@@ -125,6 +127,7 @@ PLANTS = {
     "sort": {"cflags": "-DTD3_PLANT_SORT", "expect": "passes: the depth sort"},
     "proj": {"cflags": "-DTD3_PLANT_PROJ", "expect": "passes: the projection"},
     "span": {"cflags": "-DTD3_PLANT_SPAN", "expect": "passes: the span fill"},
+    "pair": {"cflags": "-DTD3_PLANT_PAIR", "expect": "passes: the pair search"},
     "frameend": {"cflags": "-DTD3_PLANT_FRAME_END", "fixture": SHAKE, "expect": "the presents, more than one a frame"},
     "withdraw": {"cflags": "-DTD3_PLANT_WITHDRAW", "expect": "passes: the frames"},
     "stick": {"cflags": "-DTD3_PLANT_NO_STICK", "fixture": JOYSTICK, "expect": "TD3_JOY_FAIL"},
@@ -321,7 +324,7 @@ def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,kit,delay,opl,frame,sort,proj,span,bplcon4", help="the plants to run ('' none)")
+    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,kit,delay,opl,frame,sort,proj,span,pair,bplcon4", help="the plants to run ('' none)")
     ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
     ap.add_argument("--no-quit", action="store_true", help="leave out the quit run and its plant")
     ap.add_argument("--no-shake", action="store_true", help="leave out the shake run and its plant")
