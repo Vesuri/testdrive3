@@ -702,8 +702,18 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       16 is not 0 (0E0A:0CD5, the counter DS:B6C5; a beeper by its period, INFERRED), 14h every
       pass while DS:9421 is set, 13h about every ten passes at speed (096F:0608), 10h, 0Fh and
       11h with their stops 8Fh and 90h from the road-surface code (096F:12E5-135D), 4 at a jolt
-      (0E0A:4491, with the shake's countdown armed). Still to name: what DS:9421, DS:B6C4 and
-      13h are, the effects not yet seen (3, 6-0Dh, 12h), and the engine's pitch input.
+      (0E0A:4491, with the shake's countdown armed). From the code (DERIVED): 0E0A:5F11-6086
+      walks the objects of kind 11h or 30h (flag 2000h) each pass; DS:B6C4 takes the strongest
+      of their signals by distance (21h within 800h, 11h within C00h, else from the table
+      DS:6338), and DS:9421 counts those with flag 4000h within range, so 0Eh is the radar
+      detector's beep (its rate from DS:B6C4) and 14h the siren of a chasing car, stopped
+      (94h) when none is near (police INFERRED from the radar). The engine's pitch: after
+      asking for 1, 0E0A:2313-235E writes the engine channel's pitch word itself (the driver's
+      DS:C821 + 2 x channel, channel DS:912D): (DS:1298, at most 5DCh) x 4 + 1300h, + 400h
+      unless DS:943C bit 20h, low 7 bits cleared; DS:1298 is the engine speed. MEASURED on the
+      host with the accelerator held: the channel's OPL frequency follows the driver's DS:C82B
+      (rank correlation 1.000), rising through each gear and falling at each change. Still to
+      name: 13h, the effects not yet seen (3, 6-0Dh, 12h) and DS:943C bit 20h.
    b. The donor's samples and playback rules from the Amiga Test Drive II files (the engine's
       Paula period follows the RPM, found at `duel` 0D156 in that project's notes): the sample
       for each event, loops, volumes, the period curve; extracted at build time into `build/`.
