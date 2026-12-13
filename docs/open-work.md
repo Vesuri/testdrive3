@@ -638,8 +638,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    (191,700 entries; the `pair` plant's build draws 96 and 97 frames, more than its 0.8% share
    of the time would explain, cause not traced: no claim rests on it).
    g. The world's own costs left (MEASURED on the scripted drive after the pair search):
-      0E0A:4F9A (TD3.EXE 1303A) 2.6% own, 10.5% with its calls, once a step; 0E0A:7552
-      (TD3.EXE 155F2) 2.7% own over 59,947 calls, also heavy in the crash.
+      0E0A:4F9A (TD3.EXE 1303A) 2.6% own, 10.5% with its calls, once a step: the objects'
+      update, long and branchy over a dozen tables, its time spread through it. 0E0A:7552
+      (TD3.EXE 155F2, the point rotation) 2.7% own over 59,947 calls: a 68k native was tried
+      and left out (equal to the original in 71,297 calls of `make native-check`): its own time
+      2.28% against the original's 2.68%, plus 0.71% for the hook's entry and the original's
+      POP DX, RET, so 104 and 105 frames against 105 and 102 (MEASURED); its cycles spread over
+      about 45 instructions, the four multiplies 13%, the rest the same loads, branches and
+      stack store the translation already makes one to one. Neither is a native candidate
+      until the translation's own costs (i) are lower.
    h. The sound, about 7%: `fm_field` 3.1%, `channel_levels` 1.1%, the music driver 2.4% and its
       OPL writes 1%: measurements to AmigaXDev (shared code).
    i. The translation's own overhead in the drawing, about 9%: the object loop's own
