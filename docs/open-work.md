@@ -665,7 +665,17 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    a. TD3's effect events from its own translated driver (segment 1AA1: tick 1AA1:03DA, device
       hooks DS:C8BA-C8C2, event table DS:C929, command table DS:CAF0): which event is the engine,
       the skid, the crash, the horn, the police, and the engine's pitch input (RPM or speed),
-      each MEASURED on the reference drive.
+      each MEASURED on the reference drive. The seam (DERIVED from the code): every effect is
+      asked for at 0C15:111B with AX (0C15:110E its far wrapper taking the number on the stack):
+      0 stops them all (1AA1:1076, the busy table DS:912C set to FFh), N + 80h stops effect N if
+      its channel (DS:912C+N) still plays it (DS:CAA9 by channel; 1AA1:00F0), N up to 17h starts
+      it from DS:9114+N and the data at the word DS:9144+2N (14h becomes 17h with DS:954C set);
+      nothing while DS:009C is not 1 or DS:008F is set, nor with DS:9441 set but for 2 and 6.
+      Callers by number: 2 078C:1BFD, 3 0E0A:334E, 4 0E0A:4491, 6 078C:1A14, 7 0E0A:5E01,
+      8 0E0A:5E2A, 9 0E0A:4F7C, 0Ah 0E0A:0D9C, 0Bh 0E0A:01C2, 0DB2 and 0E1E, 0Ch 0E0A:0E08,
+      0Dh 0E0A:3391, 0Eh 0E0A:0CD5, 0Fh, 10h, 8Fh and 90h 096F:12E5-135D, 11h 096F:0893, 08ED
+      and 12F4 (the rough-ground bumps that arm the shake), 12h 0E0A:459D, 13h 096F:0608, a
+      computed one with 80h added at 0E0A:6086, and the stops (0) at eight sites.
    b. The donor's samples and playback rules from the Amiga Test Drive II files (the engine's
       Paula period follows the RPM, found at `duel` 0D156 in that project's notes): the sample
       for each event, loops, volumes, the period curve; extracted at build time into `build/`.
