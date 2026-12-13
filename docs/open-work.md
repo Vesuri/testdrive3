@@ -692,6 +692,18 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       0Dh 0E0A:3391, 0Eh 0E0A:0CD5, 0Fh, 10h, 8Fh and 90h 096F:12E5-135D, 11h 096F:0893, 08ED
       and 12F4 (the rough-ground bumps that arm the shake), 12h 0E0A:459D, 13h 096F:0608, a
       computed one with 80h added at 0E0A:6086, and the stops (0) at eight sites.
+      Measured so far, on the reference (call probes at the driver start 0C15:11C8, its stops
+      0C15:1187 and 1128, and every request site): 0 stops all at the drive's start, 1 starts
+      there and is asked for every pass after (0E0A:230D; started again only when stopped:
+      the engine, INFERRED), 94h every pass while DS:9421 is 0 (0E0A:6086), and 2 at a crash
+      (078C:1BFD; the accelerator held from pass 30, the crash at pass 98). On the host image
+      (the translation that host-run holds in lockstep with the reference), over a straight
+      drive, left and right holds and a held accelerator: 0Eh every 16th pass while DS:B6C4 /
+      16 is not 0 (0E0A:0CD5, the counter DS:B6C5; a beeper by its period, INFERRED), 14h every
+      pass while DS:9421 is set, 13h about every ten passes at speed (096F:0608), 10h, 0Fh and
+      11h with their stops 8Fh and 90h from the road-surface code (096F:12E5-135D), 4 at a jolt
+      (0E0A:4491, with the shake's countdown armed). Still to name: what DS:9421, DS:B6C4 and
+      13h are, the effects not yet seen (3, 6-0Dh, 12h), and the engine's pitch input.
    b. The donor's samples and playback rules from the Amiga Test Drive II files (the engine's
       Paula period follows the RPM, found at `duel` 0D156 in that project's notes): the sample
       for each event, loops, volumes, the period curve; extracted at build time into `build/`.
