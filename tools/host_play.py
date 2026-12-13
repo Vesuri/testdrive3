@@ -221,8 +221,8 @@ class Host:
             for i in range(k):
                 x0, y0, x1, y1 = struct.unpack('>HHHH', self.mem(rects + 8 * i, 8))
                 for y in range(y0, y1):
-                    if reversed_:
-                        row = self.mem(frame - (y * 320 + x1 - 1), x1 - x0)[::-1]
+                    if reversed_:   # RT_PRESENT_PATCH's view: pixel o at view[-1 - o]
+                        row = self.mem(frame - (y * 320 + x1), x1 - x0)[::-1]
                     else:
                         row = self.mem(frame + y * 320 + x0, x1 - x0)
                     self.frame[y * 320 + x0:y * 320 + x1] = row

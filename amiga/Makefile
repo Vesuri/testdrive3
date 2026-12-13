@@ -54,7 +54,7 @@ OBJECTS = obj/start.o obj/main.o obj/Td3.o obj/Input.o obj/Audio.o obj/GCCRuntim
 	obj/framework_amiga_hardware.o obj/framework_bitmap.o \
 	obj/framework_copper_list.o obj/framework_palette24.o \
 	obj/gcc8_c_support.o obj/gcc8_a_support.o obj/memory.o obj/version.o \
-	obj/amiga_platform.o obj/file_buffer.o obj/fm_paula.o obj/paula_out.o obj/amiga_run.o obj/c2p1x1_8_c5_bm.o obj/rt_entry.o \
+	obj/amiga_platform.o obj/file_buffer.o obj/fm_paula.o obj/paula_out.o obj/amiga_run.o obj/DisplayC2P.o obj/rt_entry.o \
 	$(patsubst $(RUNTIME)/%.c,obj/rt_%.o,$(RUNTIME_C)) obj/port_frames.o obj/port_substep.o obj/port_delay.o obj/program.o
 
 # The world's pacing (docs/design.md, "Frame rate"): the fixed step, a tenth of a pass a run with
@@ -146,8 +146,12 @@ obj/paula_out.o: $(RUNTIME)/audio/paula_out.c | obj
 obj/amiga_run.o: $(AMIGA_SRC)/amiga_run.s | obj
 	$(VASM) $(VASMFLAGS) -o $@ "$<"
 
-obj/c2p1x1_8_c5_bm.o: $(AMIGA_SRC)/c2p1x1_8_c5_bm.s | obj
-	$(VASM) $(VASMFLAGS) -o $@ "$<"
+# AmigaXDev's Kalms adapter for the reversed view (src/platform/amiga/kalms), its files and
+# the NDK include it takes pinned (manifest/kalms-c2p.sha256, kalms-ndk.sha256).
+obj/DisplayC2P.o: $(AMIGA_SRC)/DisplayC2P.s $(AMIGA_SRC)/kalms/KalmsC2PRectReversed.s $(AMIGA_SRC)/kalms/c2p1x1_8_c5_030_2_rev.s $(REPO)/manifest/kalms-c2p.sha256 $(REPO)/manifest/kalms-ndk.sha256 | obj
+	@cd "$(SDKDIR)" && shasum -a 256 -c "$(abspath $(REPO)/manifest/kalms-ndk.sha256)" >/dev/null
+	@cd "$(REPO)" && shasum -a 256 -c manifest/kalms-c2p.sha256 >/dev/null
+	$(VASM) $(VASMFLAGS) -I"$(AMIGA_SRC)/kalms" -o $@ "$<"
 
 obj/rt_%.o: $(RUNTIME)/%.c | obj
 	$(CC) $(CCFLAGS) $(RTFLAGS) -c -o $@ "$<"

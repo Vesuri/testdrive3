@@ -41,6 +41,11 @@
 RT_ALIGNED uint8_t rt_dac[768];            /* 6-bit R, G, B per entry */
 #if !RT_VIDEO_PLANAR && !RT_PRESENT_WINDOW && !RT_PRESENT_PATCH
 static uint8_t whole;           /* chained: the next present passes every marked group on */
+#elif RT_PRESENT_PATCH_COMPARE
+/* The view's last presented pixels in its own byte-reversed order (no swap), for the
+ * compare: shadow long j is the view's long at view - 64000 + 4j. */
+RT_ALIGNED static uint32_t shadow[16000];
+static uint8_t shadow_whole;    /* the next present passes every marked group on */
 #endif
 
 /* IBM VGA BIOS default 256-colour palette, entries 0-247; mode 13h set leaves
@@ -189,6 +194,8 @@ static void set_mode(void)
 #endif
 #if !RT_VIDEO_PLANAR && !RT_PRESENT_WINDOW && !RT_PRESENT_PATCH
     whole = 1;
+#elif RT_PRESENT_PATCH_COMPARE
+    shadow_whole = 1;
 #endif
     for (int k = 0; k < 248 * 3; ++k) {
         rt_dac[k] = default_palette[k];
@@ -606,14 +613,44 @@ static void present_rows(void)
 }
 
 #elif RT_PRESENT_PATCH
+#if RT_DEV_VGA && RT_CRTC_START_PLATFORM
+static uint16_t presented_start;    /* the start of the last present (plat_crtc_start) */
+
+/* vga.c: the CRTC start changed in chained mode 13h; shown at the next present. No row is
+ * marked: rows due with none marked bring a present, which takes the start. */
+void rt_video_start_moved(void)
+{
+    rt_vram_top = 0;
+    rt_vram_bottom = rt_vram_bottom ? rt_vram_bottom : 1;
+}
+#endif
+
 /* The changed rows as rectangles of whole 32-pixel groups (the c2p's unit; in mode 0Eh
  * whole words of plane bytes), rows with equal columns merged; the marks are cleared.
  * Mode 13h passes the view (guest memory itself) and the masked pointer's box as a patch
- * in guest order; mode 0Eh copies page 0's changed bytes into the frame's planes. */
+ * in guest order (with RT_CRTC_START_PLATFORM a changed start to plat_crtc_start first,
+ * then a present even with no rows); mode 0Eh copies page 0's changed bytes into the
+ * frame's planes. */
 static void present_rows(void)
 {
     int32_t n = 0;
     int ega = EGA_MODE();
+#if RT_DEV_DAC
+    if (dac_changed) {          /* DAC port writes reach the platform at a present */
+        dac_changed = 0;
+        plat_palette(rt_dac);
+    }
+#endif
+#if RT_DEV_VGA && RT_CRTC_START_PLATFORM
+    uint16_t start = rt_vga_regs.start;
+    int moved = rd8(BDA_MODE) == 0x13 && start != presented_start;
+    if (moved) {
+        presented_start = start;
+        plat_crtc_start(start);
+    }
+#else
+    const int moved = 0;
+#endif
     uint16_t group = ega ? 2 : 32;
 #if RT_POINTER_SPRITE
     /* The pointer masked at the last present: from video memory again
@@ -634,6 +671,13 @@ static void present_rows(void)
         rt_pointer.masked_y1 = 0;
     }
 #endif
+#if RT_PRESENT_PATCH_COMPARE
+    int compare = !ega && rd8(BDA_MODE) == 0x13;
+    const uint8_t *view = rt_span(0xa0000, 1) + 1;
+    int last = -2;
+    uint16_t last_mask = 0;
+    int32_t first = 0;
+#endif
     for (int r = rt_vram_top; r < rt_vram_bottom; ++r) {
         RT_FIELD_POINT();
         struct vram_row *row = &rt_vram_rows[r];
@@ -642,6 +686,56 @@ static void present_rows(void)
         }
         uint16_t x0 = row->lo & (uint16_t)-group, x1 = (row->hi + group - 1) & (uint16_t)-group;
         row->hi = 0;
+#if RT_PRESENT_PATCH_COMPARE
+        if (compare) {
+            /* The row's 32-pixel groups whose pixels differ from the shadow, copied into
+             * it: group k's 32 bytes lie at view - (r * 320 + 32k) - 32, ascending. */
+            uint16_t mask = 0;
+            for (uint16_t k = x0 / 32; k < x1 / 32; ++k) {
+                uint32_t below = (uint32_t)r * 320u + 32u * k + 32u;
+                const uint32_t *v = (const uint32_t *)(view - below);
+                uint32_t *h = shadow + (64000u - below) / 4u;
+                int i = 0;
+                if (!shadow_whole) {
+                    while (i < 8 && v[i] == h[i]) {
+                        ++i;
+                    }
+                }
+                if (i < 8) {
+                    for (i = 0; i < 8; ++i) {
+                        h[i] = v[i];
+                    }
+                    mask |= (uint16_t)(1u << k);
+                }
+            }
+            if (!mask) {
+                continue;
+            }
+            if (mask == last_mask && last == r - 1) {
+                for (int32_t k = first; k < n; ++k) {
+                    rects[k].y1 = (uint16_t)(r + 1);
+                }
+            } else {
+                first = n;
+                for (uint16_t k = 0; k < 10;) {
+                    if (!(mask >> k & 1)) {
+                        ++k;
+                        continue;
+                    }
+                    uint16_t e = (uint16_t)(k + 1);
+                    while (e < 10 && (mask >> e & 1)) {
+                        ++e;
+                    }
+                    rects[n++] = (struct plat_rect){(uint16_t)(k * 32), (uint16_t)r, (uint16_t)(e * 32),
+                                                    (uint16_t)(r + 1)};
+                    k = e;
+                }
+                last_mask = mask;
+            }
+            last = r;
+            continue;
+        }
+#endif
         if (n && rects[n - 1].y1 == r && rects[n - 1].x0 == x0 && rects[n - 1].x1 == x1) {
             rects[n - 1].y1 = (uint16_t)(r + 1);
         } else {
@@ -652,8 +746,15 @@ static void present_rows(void)
     rt_vram_bottom = 0;
     published = 0;
     ready = 0;
-    rt_present_due = 0;
-    if (n && rd8(BDA_MODE) == 0x13) {
+    if (n || moved) {           /* a present that changes no group leaves the blank due */
+        rt_present_due = 0;
+    }
+#if RT_PRESENT_PATCH_COMPARE
+    if (compare) {
+        shadow_whole = 0;
+    }
+#endif
+    if ((n || moved) && rd8(BDA_MODE) == 0x13) {
         /* The view as it is; the masked pointer's box of whole 32-pixel
          * groups in guest order. Guest memory is reversed at a long-aligned
          * TOP + 1 (runtime.h): each long, byte-swapped, is four pixels. */
@@ -947,7 +1048,8 @@ static void present_rows(void)
 }
 #endif
 
-#if RT_DEV_VGA && !RT_VIDEO_PLANAR && (RT_VRAM_WINDOW || RT_PRESENT_WINDOW || RT_PRESENT_PATCH)
+#if RT_DEV_VGA && !RT_VIDEO_PLANAR && (RT_VRAM_WINDOW || RT_PRESENT_WINDOW || RT_PRESENT_PATCH) && \
+    !RT_CRTC_START_PLATFORM
 /* These frames show VGA memory from 0 whatever the CRTC start. */
 void rt_video_start_moved(void)
 {
@@ -1437,8 +1539,17 @@ int rt_video_fields(rt_field_fn *f, void *ctx, int saving)
 #endif
 #elif RT_PRESENT_WINDOW && !RT_VRAM_WINDOW
     f(ctx, "video.raw", raw, sizeof raw);
-#elif RT_PRESENT_PATCH && RT_DEV_EGA
+#elif RT_PRESENT_PATCH
+#if RT_DEV_EGA
     f(ctx, "video.frame", frame, sizeof frame);
+#endif
+#if RT_PRESENT_PATCH_COMPARE
+    f(ctx, "video.shadow_whole", &shadow_whole, sizeof shadow_whole);
+    f(ctx, "video.shadow", shadow, sizeof shadow);
+#endif
+#if RT_DEV_VGA && RT_CRTC_START_PLATFORM
+    f(ctx, "video.presented_start", &presented_start, sizeof presented_start);
+#endif
 #endif
     return 0;
 }

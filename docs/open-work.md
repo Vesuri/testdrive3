@@ -649,14 +649,18 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       until the translation's own costs (i) are lower.
    h. The sound, about 7%: `fm_field` 3.1%, `channel_levels` 1.1%, the music driver 2.4% and its
       OPL writes 1%: measurements to AmigaXDev (shared code).
-   The present without the frame's compare (AmigaXDev 385c16a: RT_PRESENT_PATCH with
-   RT_CRTC_START_PLATFORM, and its Kalms kernel for the reversed view) was tried and left out
-   (MEASURED, 2026-12-13): correct (host_play's view decode equal to guest VRAM in 9,024
-   presented rows) but 105 and 105 frames against 104 and 106: the compare and copy (`present`,
-   5.25%) went, the conversion went from 7.42% over 8,179 rectangles to 11.01% over 12,784,
-   since TD3 rewrites rows with the same pixels every frame (the dashboard) and the compare
-   kept them out. A compare against a shadow in guest order (no byte swap), converting only the
-   changed groups from the view, is with AmigaXDev.
+   Done: the present from the view (AmigaXDev 46c76ef: RT_PRESENT_PATCH with
+   RT_PRESENT_PATCH_COMPARE and RT_CRTC_START_PLATFORM), the marked groups compared with a
+   shadow in guest order (no byte swap, no frame copy) and the changed ones converted from guest
+   memory by AmigaXDev's Kalms kernel for a reversed source (src/platform/amiga/DisplayC2P.s):
+   presenting and converting 13.35% and 12.91% of the time against 14.68% and 14.57%
+   (`present` 4.67% and 4.57% against 5.22%, the conversion 8.22% and 7.99% against 9.03% and
+   8.95%), 106 and 104 frames against 106 and 105, no gain in frames on this drive (MEASURED).
+   Without the compare the conversion grew to 11.01% over 12,784 rectangles (TD3 rewrites the
+   dashboard's rows with the same pixels every frame). host_play's view decode equals guest
+   VRAM in all 103,054 presented rows and its frame equals VGA memory at the end; the smoke's
+   display checks pass with the DAC step 46c76ef added to the patch present. The compare's cost
+   is its reads of unchanged groups: narrower marks from the stores would help more (port side).
    i. The translation's own overhead in the drawing, about 9%: the object loop's own
       instructions (0E0A:313D and 0E0A:397B, TD3.EXE 111DD and 11A1B) 7.6%, `rt_vram_mark` 1.3%:
       to AmigaXDev with the profile.

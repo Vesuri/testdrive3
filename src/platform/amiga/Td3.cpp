@@ -634,20 +634,12 @@ void Td3::setPalette(const uint8_t* dac)
     finishDisplayUpdate(back);
 }
 
-// Kalms c2p (c2p1x1_8_c5_bm.s): d0/d1 chunky width (a multiple of 32) and
-// height, d2/d3 screen offset (x a multiple of 8), a0 contiguous chunky
-// pixels, a1 BitMap; saves d2-d7/a2-a6.
-static void c2p(const void* chunky, int32_t w, int32_t h, int32_t x, int32_t y, struct BitMap* bitmap)
-{
-    register int32_t d0 __asm("d0") = w;
-    register int32_t d1 __asm("d1") = h;
-    register int32_t d2 __asm("d2") = x;
-    register int32_t d3 __asm("d3") = y;
-    register const void* a0 __asm("a0") = chunky;
-    register struct BitMap* a1 __asm("a1") = bitmap;
-    __asm volatile("jsr c2p1x1_8_c5_bm" : "+r"(d0), "+r"(d1), "+r"(a0), "+r"(a1)
-                   : "r"(d2), "r"(d3) : "cc", "memory");
-}
+// AmigaXDev's Kalms rectangle adapter for a byte-reversed source (DisplayC2P.s): source the
+// view less the rectangle's first pixel (pixel o at view[-1 - o]), destination plane 0's
+// first byte (planes PLANE_BYTES apart), width a multiple of 32 up to 320, rows.
+extern "C" void amigaxdevKalmsC2PRectReversed(const uint8_t* source, uint8_t* destination,
+                                              uint32_t width, uint32_t rows);
+static_assert(PLANE_BYTES == 8376, "DisplayC2P.s C2P_PLANE_STRIDE");
 
 // The start in a list: VGA memory bytes 64000 on that it shows must be 0 (the spare rows
 // stand for them); past VGA memory's end colour 0 (design "Collision shake").
@@ -688,8 +680,9 @@ void Td3::finishDisplayUpdate(uint16_t back)
             while (end < SCREEN_HEIGHT && display->queue.rows[back][end].lo == 0 &&
                    display->queue.rows[back][end].hi == SCREEN_WIDTH) ++end;
         }
-        c2p(display->frame + y * SCREEN_WIDTH + r.lo, r.hi - r.lo,
-            end - y, r.lo, y, &display->bm[back]);
+        amigaxdevKalmsC2PRectReversed(display->frame - (y * SCREEN_WIDTH + r.lo),
+                                      (uint8_t*)display->bm[back].Planes[0] + y * (SCREEN_WIDTH / 8) + r.lo / 8,
+                                      r.hi - r.lo, end - y);
         amiga_convert_rows += end - y;
         for (; y < end; ++y) display->queue.clear(back, y);
     }
@@ -737,9 +730,14 @@ extern "C" void plat_crtc_start(uint16_t start)
     startBytes = bytes;
 }
 
-extern "C" void plat_present(const uint8_t* frame, const struct plat_rect* rects, int32_t n)
+// RT_PRESENT_PATCH: the view, guest memory itself (VGA memory from byte 0, pixel o at
+// view[-1 - o]), its changed groups (RT_PRESENT_PATCH_COMPARE) converted by the reversed
+// Kalms kernel; no pointer sprite, so never a patch.
+extern "C" void plat_present(const uint8_t* view, const struct plat_rect* rects, int32_t n,
+                             const struct plat_patch* patch)
 {
-    if (Td3::application) Td3::application->present(frame, rects, n);
+    if (patch) rt_stop("a pointer patch with no pointer sprite", 0, 0);
+    if (Td3::application) Td3::application->present(view, rects, n);
 }
 
 extern "C" void plat_palette(const uint8_t* dac)

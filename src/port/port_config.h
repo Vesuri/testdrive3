@@ -109,7 +109,12 @@
 #define RT_FRAME_DRAWN 1
 #define RT_VIDEO_IO_FLUSH 1
 #define RT_VIDEO_QUERIES 1         /* INT 10h AH=1Ah and AH=0Fh at start */
-#define RT_PRESENT_PATCH 0
+/* The marked rows' changed groups presented from the view, guest memory itself: compared with a
+ * shadow in the view's own order, no byte swap and no frame copy (AmigaXDev ff03f55), and
+ * converted by the reversed Kalms kernel (src/platform/amiga/DisplayC2P.s); the start still to
+ * the platform (RT_CRTC_START_PLATFORM). */
+#define RT_PRESENT_PATCH 1
+#define RT_PRESENT_PATCH_COMPARE 1
 /* The CRTC start to the platform (design "Collision shake"): the frame stays VGA memory from
  * byte 0 and the AGA copper and BPLCON1 show the start (src/platform/amiga/Td3.cpp). */
 #define RT_CRTC_START_PLATFORM 1
