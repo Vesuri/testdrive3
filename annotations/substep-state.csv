@@ -21,6 +21,7 @@ offset,size,class,evidence
 9445,2,scaled,"the pitch, carried from pass to pass: its steps at 096F:0763 (the rate DS:9443) and 0777 (the filter) taken f (DERIVED: not reached by the flat traces; the owner's drive, 2026-12-09)"
 9447,2,follow,"the target heading & FFC0h (096F:01AA), read before by the history (DERIVED)"
 944E,2,once,"carried from pass to pass (read before written: tools/world_trace.py, passes 401-440 straight and with right held), kept once a pass (MEASURED)"
+945B,9,once,"the chase and replay views' viewpoint (945B-945F words, 9461 the turn, 9462 the tilt, 9463), stepped by the held arrows at 0E0A:07C8-085A and the turn following the car by 2 at 0E0A:766C each run (DERIVED): carried from pass to pass, not reached by the cockpit traces; each step's change kept, the turn went round once a step, ten times the original's speed (the owner, 2026-12-14; MEASURED on the host with left held over 578 ticks: 9461 0Ch a pass as the original, 50h a pass without this row)"
 956D,2,once,"carried from pass to pass outside the flat traces (read before written: tools/world_trace.py over right held (381-630); the owner's drive, 2026-12-09: the opponent lost, the car shaking at idle), kept once a pass (MEASURED)"
 956F,2,once,"carried from pass to pass (read before written: tools/world_trace.py, passes 401-440 straight and with right held), kept once a pass (MEASURED)"
 9CA9,2,follow,"the position >> 7, a word (096F:03B6), read before by the history at 096F:0118 (DERIVED)"
