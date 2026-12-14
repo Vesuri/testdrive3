@@ -717,8 +717,10 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       owner, by ear on the reference; 096F:0608 compares a height difference against a
       limit). Each effect from 2 to 17h started on the host (one of the game's own 94h
       requests turned into N) plays on OPL channel 5 (MEASURED), so a new effect cuts off the
-      one playing; 0Ch and 16h write the same registers. Still to name: the effects not yet
-      seen in play (3, 6-0Dh, 12h) and DS:943C bit 20h.
+      one playing; 0Ch and 16h write the same registers. 0Ah, 0Bh and 0Ch belong to the
+      police (INFERRED, the owner by ear and the code: 0E0A:0D73-0E21 asks for them every
+      fourth pass while the countdown DS:B68B runs, and 0E0A:01BC marks DS:943C bit 100h with
+      0Bh above speed 14h). Still to name: 3, 6-9, 0Dh and 12h, and DS:943C bit 20h.
    b. The donor's samples and playback rules from the Amiga Test Drive II files (the engine's
       Paula period follows the RPM, found at `duel` 0D156 in that project's notes): the sample
       for each event, loops, volumes, the period curve; extracted at build time into `build/`.
