@@ -677,55 +677,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    No code comparison helps (MEASURED): DOS Test Drive II (Distinctive Software; CGA, EGA and
    Tandy only, no Ad Lib) shares with `TD3.EXE` only the Microsoft C runtime (TD3 image
    19100-1AA00), 37 12-byte runs with TD3's sound segment 1AA1; DOS 4D Sports Driving's Ad Lib
-   driver `AD15.DRV` 1 of 2,753 8-byte runs. So TD3's effects map to the donor's by what they are:
-   a. TD3's effect events from its own translated driver (segment 1AA1: tick 1AA1:03DA, device
-      hooks DS:C8BA-C8C2, event table DS:C929, command table DS:CAF0): which event is the engine,
-      the skid, the crash, the horn, the police, and the engine's pitch input (RPM or speed),
-      each MEASURED on the reference drive. The seam (DERIVED from the code): every effect is
-      asked for at 0C15:111B with AX (0C15:110E its far wrapper taking the number on the stack):
-      0 stops them all (1AA1:1076, the busy table DS:912C set to FFh), N + 80h stops effect N if
-      its channel (DS:912C+N) still plays it (DS:CAA9 by channel; 1AA1:00F0), N up to 17h starts
-      it from DS:9114+N and the data at the word DS:9144+2N (14h becomes 17h with DS:954C set);
-      nothing while DS:009C is not 1 or DS:008F is set, nor with DS:9441 set but for 2 and 6.
-      Callers by number: 2 078C:1BFD, 3 0E0A:334E, 4 0E0A:4491, 6 078C:1A14, 7 0E0A:5E01,
-      8 0E0A:5E2A, 9 0E0A:4F7C, 0Ah 0E0A:0D9C, 0Bh 0E0A:01C2, 0DB2 and 0E1E, 0Ch 0E0A:0E08,
-      0Dh 0E0A:3391, 0Eh 0E0A:0CD5, 0Fh, 10h, 8Fh and 90h 096F:12E5-135D, 11h 096F:0893, 08ED
-      and 12F4 (the rough-ground bumps that arm the shake), 12h 0E0A:459D, 13h 096F:0608, a
-      computed one with 80h added at 0E0A:6086, and the stops (0) at eight sites.
-      Measured so far, on the reference (call probes at the driver start 0C15:11C8, its stops
-      0C15:1187 and 1128, and every request site): 0 stops all at the drive's start, 1 starts
-      there and is asked for every pass after (0E0A:230D; started again only when stopped:
-      the engine, INFERRED), 94h every pass while DS:9421 is 0 (0E0A:6086), and 2 at a crash
-      (078C:1BFD; the accelerator held from pass 30, the crash at pass 98). On the host image
-      (the translation that host-run holds in lockstep with the reference), over a straight
-      drive, left and right holds and a held accelerator: 0Eh every 16th pass while DS:B6C4 /
-      16 is not 0 (0E0A:0CD5, the counter DS:B6C5; a beeper by its period, INFERRED), 14h every
-      pass while DS:9421 is set, 13h about every ten passes at speed (096F:0608), 10h, 0Fh and
-      11h with their stops 8Fh and 90h from the road-surface code (096F:12E5-135D), 4 at a jolt
-      (0E0A:4491, with the shake's countdown armed). From the code (DERIVED): 0E0A:5F11-6086
-      walks the objects of kind 11h or 30h (flag 2000h) each pass; DS:B6C4 takes the strongest
-      of their signals by distance (21h within 800h, 11h within C00h, else from the table
-      DS:6338), and DS:9421 counts those with flag 4000h within range, so 0Eh is the radar
-      detector's beep (its rate from DS:B6C4) and 14h the siren of a chasing car, stopped
-      (94h) when none is near (police INFERRED from the radar). The engine's pitch: after
-      asking for 1, 0E0A:2313-235E writes the engine channel's pitch word itself (the driver's
-      DS:C821 + 2 x channel, channel DS:912D): (DS:1298, at most 5DCh) x 4 + 1300h, + 400h
-      unless DS:943C bit 20h, low 7 bits cleared; DS:1298 is the engine speed. MEASURED on the
-      host with the accelerator held: the channel's OPL frequency follows the driver's DS:C82B
-      (rank correlation 1.000), rising through each gear and falling at each change. 13h is
-      the thud of a collision that is not a crash (a jump's landing, a hill hit hard; the
-      owner, by ear on the reference; 096F:0608 compares a height difference against a
-      limit). Each effect from 2 to 17h started on the host (one of the game's own 94h
-      requests turned into N) plays on OPL channel 5 (MEASURED), so a new effect cuts off the
-      one playing; 0Ch and 16h write the same registers. 0Ah, 0Bh and 0Ch belong to the
-      police (INFERRED, the owner by ear and the code: 0E0A:0D73-0E21 asks for them every
-      fourth pass while the countdown DS:B68B runs, and 0E0A:01BC marks DS:943C bit 100h with
-      0Bh above speed 14h). 0Fh, 10h and 11h are tyre screeches (INFERRED, the owner by ear;
-      started and stopped with 8Fh and 90h by the tyres' code at 096F:12E5-135D). Still to name: 3, 6-9, 0Dh and 12h, and DS:943C bit 20h.
-   b. The donor's samples and playback rules from the Amiga Test Drive II files (the engine's
-      Paula period follows the RPM, found at `duel` 0D156 in that project's notes): the sample
-      for each event, loops, volumes, the period curve; extracted at build time into `build/`.
-   c. A Paula effect mode in the re-hoster's effect slots as Secret Weapons of the Luftwaffe
+   driver `AD15.DRV` 1 of 2,753 8-byte runs. So TD3's effects map to the donor's by what they are
+   (the map: source inventory, "The sound effects"):
+   a. The donor's samples and playback rules from the Amiga Test Drive II files (the engine's
+      Paula period follows the RPM, found at `duel` 0D156 in that project's notes): a sample
+      for each named effect in the source inventory's map (the engine with its pitch from
+      DS:1298, the crash, the jolt, the police, the radar beep, the tyre screeches, the
+      collision thud and the siren), loops, volumes, the period curve; extracted at build time
+      into `build/`. The unnamed effects stay FM (owner, 2026-12-14).
+   b. A Paula effect mode in the re-hoster's effect slots as Secret Weapons of the Luftwaffe
       does (AmigaXDev for any shared change), the FM effects as the other mode; a smoke gate
       with a plant (an effect event that plays nothing).
 

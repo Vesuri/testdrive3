@@ -201,6 +201,39 @@ transfers and far transfers whose segment field is a relocated word:
   step at 1AA1:0413 still runs, so if its event countdown DS:C7EF expires on the same tick
   the event read at 1AA1:0431 indexes DS:C5FC rather than DS:C6FC (DERIVED). No fade ran on
   these routes: DS:C592 was 0 in every snapshot (MEASURED).
+- The sound effects (open work 4): every effect is asked for at 0C15:111B with AX (0C15:110E
+  its far wrapper taking the number on the stack): 0 stops them all (1AA1:1076, the busy table
+  DS:912C set to FFh), N + 80h stops effect N if its channel (DS:912C+N) still plays it (DS:CAA9
+  by channel; 1AA1:00F0), N up to 17h starts it from DS:9114+N and the data at the word
+  DS:9144+2N (14h becomes 17h with DS:954C set); nothing while DS:009C is not 1 or DS:008F is
+  set, nor with DS:9441 set but for 2 and 6 (DERIVED). Each effect from 2 to 17h started on the
+  host image (one of the game's own 94h requests turned into N) plays on OPL channel 5, so a
+  new effect cuts off the one playing; 0Ch and 16h write the same registers (MEASURED). The
+  map, with its evidence:
+  - 1, the engine (0E0A:230D, asked for every pass and started again only when stopped;
+    INFERRED). Its pitch is written each pass by 0E0A:2313-235E into the driver's word DS:C821
+    + 2 x channel (channel DS:912D): (DS:1298, the engine speed, at most 5DCh) x 4 + 1300h, +
+    400h unless DS:943C bit 20h, low 7 bits cleared (DERIVED); the channel's OPL frequency
+    follows it through the gears, rank correlation 1.000 with the accelerator held (MEASURED).
+  - 2, the crash (078C:1BFD; on the reference with the accelerator held from pass 30, the crash
+    at pass 98, MEASURED).
+  - 4, a jolt (0E0A:4491, with the shake's countdown armed; MEASURED on the host).
+  - 0Ah, 0Bh and 0Ch, the police (0E0A:0D73-0E21 every fourth pass while the countdown DS:B68B
+    runs, 0E0A:01BC marking DS:943C bit 100h with 0Bh above speed 14h; INFERRED, the owner by
+    ear and the code).
+  - 0Eh, the radar detector's beep (0E0A:0CD5 every 16th pass by DS:B6C5 while DS:B6C4 / 16 is
+    set): 0E0A:5F11-6086 walks the objects of kind 11h or 30h (flag 2000h) each pass, DS:B6C4
+    the strongest signal by distance (21h within 800h, 11h within C00h, else the table
+    DS:6338) (DERIVED; MEASURED on the host).
+  - 0Fh, 10h and 11h, tyre screeches (096F:12E5-135D, stopped with 8Fh and 90h; 11h also at
+    096F:0893 and 08ED; INFERRED, the owner by ear).
+  - 13h, the thud of a collision that is not a crash, a jump's landing or a hill hit hard
+    (096F:0608, a height difference against a limit; the owner, by ear on the reference).
+  - 14h (17h), the siren of a chasing car (0E0A:6086 while DS:9421, the objects with flag
+    4000h in range, is set, 94h when none is; DERIVED, MEASURED on the host; police INFERRED
+    from the radar).
+  - Unnamed (FM in either mode, owner 2026-12-14): 3 (0E0A:334E), 6 (078C:1A14), 7 (0E0A:5E01),
+    8 (0E0A:5E2A), 9 (0E0A:4F7C), 0Dh (0E0A:3391), 12h (0E0A:459D); 15h and 16h have no caller.
 - The driving loop's head is 078C:008A: each pass stores the ticks elapsed since the previous
   pass in the byte DGROUP:B6C2, and the loop at 078C:031D does not start the next pass before
   5 ticks have passed (MEASURED, `make pace`, traced with call probes):
