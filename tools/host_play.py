@@ -41,7 +41,7 @@ TOP = BLOCK + GUEST_BYTES - 1       # guest linear L at TOP - L
 G_IRQ = TOP + 9
 DATE = 1991 << 16 | 8 << 8 | 2      # the reference's pinned DOS date (tools/code_wheel.py)
 SCAN = {'enter': 0x1C, 'esc': 0x01, 'space': 0x39, 'up': 0x48, 'down': 0x50, 'left': 0x4B,
-        'right': 0x4D, **{str(k): k + 1 for k in range(1, 10)}, '0': 0x0B, '.': 0x34,
+        'right': 0x4D, **{f'f{k}': 0x3A + k for k in range(1, 11)}, **{str(k): k + 1 for k in range(1, 10)}, '0': 0x0B, '.': 0x34,
         **{c: s for c, s in zip('qwertyuiopasdfghjklzxcvbnm',
                                 list(range(0x10, 0x1A)) + list(range(0x1E, 0x27))
                                 + list(range(0x2C, 0x33)))}}
