@@ -82,6 +82,15 @@ if !($off * 100 <= $want * 3 && amiga_ticks_async > $ticks0 && amiga_display_cou
   printf "TD3_SMOKE_FAIL at %d passes: the rate, the asynchronous ticks, the frames or the keys\n", $passes
   quit 1
 end
+# The frames: no buffer queued for display waits more than 4 fields unshown since the drive
+# began (a present withdraws the queued one; presents that each straddle a vertical blank
+# would never show one, Td3.cpp amiga_unshown_since; 1 on a1200-030, MEASURED 2026-12-07).
+# Before the sound's checks: the frames' plant drops buffers, and its run's notes came late
+# (3 and 4 of 20, beyond the note timing's 1 in 20) in two of three runs (MEASURED 2026-12-14).
+if $wait > 4
+  printf "TD3_SMOKE_FAIL at %d passes: the frames, a queued buffer unshown for %u fields\n", $passes, $wait
+  quit 1
+end
 # The sound: the drive's engine on the OPL re-hosted on Paula (Audio.cpp, fm_paula.c): Paula
 # given a loop at a volume above 0 in at least 3 of 4 staged fields since the drive began
 # (every one on a1200-030, MEASURED 2026-12-06), and channels restarted by key-ons.
@@ -158,13 +167,6 @@ set $late = amiga_audio_onsets_late - $late0
 printf "TD3_SMOKE_ONSETS on_tick=%u late=%u\n", $onsets, $late
 if !($onsets > 0 && $late * 20 <= $onsets)
   printf "TD3_SMOKE_FAIL at %d passes: the note timing\n", $passes
-  quit 1
-end
-# The frames: no buffer queued for display waits more than 4 fields unshown since the drive
-# began (a present withdraws the queued one; presents that each straddle a vertical blank
-# would never show one, Td3.cpp amiga_unshown_since; 1 on a1200-030, MEASURED 2026-12-07).
-if $wait > 4
-  printf "TD3_SMOKE_FAIL at %d passes: the frames, a queued buffer unshown for %u fields\n", $passes, $wait
   quit 1
 end
 printf "TD3_SMOKE_OK passes=%d fields=%u ticks=%u divisor=%u\n", $passes, $fields, $cia, rt_pit_divisor
