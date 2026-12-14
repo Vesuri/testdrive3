@@ -720,7 +720,8 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       one playing; 0Ch and 16h write the same registers. 0Ah, 0Bh and 0Ch belong to the
       police (INFERRED, the owner by ear and the code: 0E0A:0D73-0E21 asks for them every
       fourth pass while the countdown DS:B68B runs, and 0E0A:01BC marks DS:943C bit 100h with
-      0Bh above speed 14h). Still to name: 3, 6-9, 0Dh and 12h, and DS:943C bit 20h.
+      0Bh above speed 14h). 0Fh, 10h and 11h are tyre screeches (INFERRED, the owner by ear;
+      started and stopped with 8Fh and 90h by the tyres' code at 096F:12E5-135D). Still to name: 3, 6-9, 0Dh and 12h, and DS:943C bit 20h.
    b. The donor's samples and playback rules from the Amiga Test Drive II files (the engine's
       Paula period follows the RPM, found at `duel` 0D156 in that project's notes): the sample
       for each event, loops, volumes, the period curve; extracted at build time into `build/`.
