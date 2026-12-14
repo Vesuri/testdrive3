@@ -8,7 +8,8 @@
  * effect, at least once through. The FM channels the samples replace are muted, and the voices
  * they hold are left out of the music (FM_RESERVE). The engine's period follows the engine speed
  * as Test Drive II's own (duel 0D154: 2,398,600 / the revs, 800 at least, within 130-1,800), the
- * revs taken as 4 x DS:1298 + 800; the siren's sweeps between 14,000 and 23,000 by a hundredth a
+ * revs 9 x DS:1298, as TD3's tachometer reads it (MEASURED on the host: 125, 222, 305, 500 and
+ * 772 read 1,000, 2,000, 3,000, 4,000 and 7,000 RPM); the siren's sweeps between 14,000 and 23,000 by a hundredth a
  * field, over the sample's 24 bytes (duel CF8E-D04E, its Doppler term left out). */
 #include "td2_paula.h"
 
@@ -103,7 +104,9 @@ int td2_ready(const int8_t *quiet)
 
 static uint16_t engine_period(uint16_t engine)
 {
-    uint32_t revs = 4u * engine + 800u, per = 2398600u / revs;
+    uint32_t revs = 9u * engine, per;
+    if (revs < 800u) revs = 800u;
+    per = 2398600u / revs;
     return (uint16_t)(per < 130 ? 130 : per > 1800 ? 1800 : per);
 }
 

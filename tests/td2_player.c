@@ -64,6 +64,7 @@ int main(void)
     for (int i = 0; i < 5; ++i) {
         lent = field(n++, &mask);
         if (lent != 8 || !(mask & (1u << 5))) fail(n, "the engine not on voice 3 with channel 5 muted");
+        if (voice[3].period != 2398600u / (9u * 300u)) fail(n, "the engine's period not Test Drive II's at 2,700 RPM (DS:1298 300)");
     }
     begin(4, 0x13); playing[4] = 0x13;      /* a collision thud on channel 4 */
     lent = field(n++, &mask);
