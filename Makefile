@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play opl-traces pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls fkeys gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price speed-profile native-check amiga-play package dos-oracle check donor-sound install-helper
+.PHONY: td2-player help verify-input dos-disks inspect test-inspect dos-install dos-play opl-traces pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls fkeys gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price speed-profile native-check amiga-play package dos-oracle check donor-sound install-helper
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -23,6 +23,7 @@ help:
 	@echo 'make fkeys          the F5, F10 and F1 screens of the drive traced on the reference, for make frame-calls'
 	@echo 'make donor-sound    the Test Drive II sound files from the staged Amiga archive (manifest/donor-files.sha256)'
 	@echo 'make install-helper the installer helper Td3InstallTD2, host-tested against the donor files, and its Amiga build'
+	@echo 'make td2-player     the Test Drive II sample player on the host: the engine and three other samples at once, ahead of the music'
 	@echo 'make gen            generate build/gen from the image and annotations: the IRQ0 proof, the audit, the coverage'
 	@echo 'make static-map-check static and live evidence agree: coverage, indirect sites, code writes, the frozen sync set'
 	@echo 'make surface-check  the external surface (docs/external-surface.md) against the trace corpus'
@@ -609,6 +610,16 @@ speed-profile: amiga
 # the host drive (host-play's keys, steering left and right) every call of the hle.csv row's range
 # runs the original, then the native path from the same state, equal in the guest registers and
 # guest RAM; then its plant (the native path's own defect) must part. Bounded by CPU time.
+td2-player:
+	@mkdir -p build/td2-player
+	@for v in good plant; do \
+	  f=; [ $$v = plant ] && f=-DTD3_PLANT_TD2_ONE_VOICE; \
+	  cc -std=c99 -O1 -Wall -Werror $$f -I src/platform/amiga -I src/runtime/audio -I src/port -I src/runtime \
+	    -o build/td2-player/$$v tests/td2_player.c src/platform/amiga/td2_paula.c || exit 1; done
+	@build/td2-player/good
+	@if build/td2-player/plant >/dev/null; then echo "TD2 PLAYER PLANT MISSED (one voice for the other effects)"; exit 1; fi
+	@echo "td2-player plant caught (one voice for the other effects)"
+
 native-check: host
 	@$(ENV) ulimit -t 1800; for s in depth_sort projection span_fill pair_search; do \
 		nice -n 10 python3 tools/native_check.py --service $$s --keys '$(HOST_PLAY_KEYS)$(NATIVE_KEYS)' || exit 1; \

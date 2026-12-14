@@ -687,7 +687,8 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       Test Drive II's), the Amiga Test Drive II drawer asked for by name with the DOS version
       refused by the helper, the icon with the `TD2` tooltype; the package members; a gate
       running the real Installer under FS-UAE with scripted answers and its plants.
-   b. Tuning by ear: the volumes (engine 40, the rest 48 and 64) and the engine's revs
-      (4 x DS:1298 + 800, into Test Drive II's period 2398600 / revs). The police (0Ah-0Ch) have
-      no Test Drive II sample and stay FM.
+   b. Tuning by ear: the engine's revs (4 x DS:1298 + 800, into Test Drive II's period
+      2398600 / revs). Every sample plays at full volume, the engine on voice 3 whenever a
+      channel plays it and the others on voices 2-0, the music making room (owner, 2026-12-14).
+      The police (0Ah-0Ch) have no Test Drive II sample and stay FM.
 

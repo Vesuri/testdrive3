@@ -1,13 +1,15 @@
 /* Adapted from Secret Weapons of the Luftwaffe src/platform/amiga/tfh_paula.c at 05b56c9 (manifest/references.tsv). */
-/* Test Drive II sample player (td2_paula.h, open work 4). Each OPL channel whose last started
- * effect has a Test Drive II counterpart (docs/source-inventory.md, "The sound effects") is
- * held by a sample on its own Paula voice and muted on the FM re-hoster: a one-shot plays
- * once, and holds the channel until both it and the FM effect it replaces (the driver's
- * DS:CAA9) have ended; a loop plays while DS:CAA9 still holds its effect. The engine's period
- * follows the engine speed as Test Drive II's own (duel 0D154: 2,398,600 / the revs, 800 at
- * least, within 130-1,800), the revs taken as 4 x DS:1298 + 800; the siren's sweeps between
- * 14,000 and 23,000 by a hundredth a field, over the sample's 24 bytes (duel CF8E-D04E, its
- * Doppler term left out). */
+/* Test Drive II sample player (td2_paula.h, open work 4). The samples take Paula voices ahead
+ * of the music (the owner, 2026-12-14: the effects have priority, the music makes room): the
+ * engine holds voice 3 while any OPL channel's effect (the driver's DS:CAA9) is the engine, and
+ * the other effects with a Test Drive II counterpart (docs/source-inventory.md, "The sound
+ * effects") take voices 2, 1 and 0 as they start, up to three at once, the oldest giving way to
+ * a fourth. A one-shot plays once to its end; a loop plays while some channel's DS:CAA9 holds its
+ * effect, at least once through. The FM channels the samples replace are muted, and the voices
+ * they hold are left out of the music (FM_RESERVE). The engine's period follows the engine speed
+ * as Test Drive II's own (duel 0D154: 2,398,600 / the revs, 800 at least, within 130-1,800), the
+ * revs taken as 4 x DS:1298 + 800; the siren's sweeps between 14,000 and 23,000 by a hundredth a
+ * field, over the sample's 24 bytes (duel CF8E-D04E, its Doppler term left out). */
 #include "td2_paula.h"
 
 #define CHANNELS 9
@@ -37,20 +39,30 @@ static const uint8_t sound_of[EFFECTS] = {
     NONE, NONE, NONE, NONE, NONE, NONE, TD2_RADAR, TD2_SQUEAL,              /* 8-0Fh */
     TD2_SQUEAL, TD2_SQUEAL, NONE, TD2_BUMP, TD2_SIREN, NONE, NONE, TD2_SIREN, /* 10h-17h */
 };
-static const uint8_t volume_of[TD2_SOUNDS] = {64, 64, 64, 48, 48, 48, 40};
 static uint8_t loops(uint8_t s) { return s == TD2_ENGINE || s == TD2_SIREN || s == TD2_SQUEAL; }
 
+#define ENGINE_EFFECT 1
+#define ENGINE_VOICE 3
+#ifdef TD3_PLANT_TD2_ONE_VOICE  /* make td2-player's plant: one voice for every other effect */
+#define SLOTS 1
+#else
+#define SLOTS 3                 /* the other effects' voices: slot k on voice 2 - k */
+#endif
+
 struct play {
-    uint8_t starts;         /* the channel's start count last seen */
     uint8_t effect;         /* the effect held, NONE */
     uint8_t sound;
+    uint8_t ch, starts;     /* the channel it started on and that channel's start count then */
     uint8_t first;          /* the start's field still to come */
-    uint16_t fields;        /* a one-shot's fields left */
+    uint16_t fields;        /* fields left of its one play through */
+    uint32_t order;         /* when it started, the oldest giving way */
     uint16_t sweep;         /* the siren's value */
     int8_t dir;
 };
-static struct play plays[CHANNELS];
-static uint8_t seen;
+static struct play slots[SLOTS];
+static uint8_t seen_starts[CHANNELS];
+static uint8_t seen, engine_on;
+static uint32_t clock_order;
 
 static uint16_t be16(const uint8_t *p) { return (uint16_t)(p[0] << 8 | p[1]); }
 static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
@@ -89,8 +101,6 @@ int td2_ready(const int8_t *quiet)
     return 1;
 }
 
-static uint8_t voice_of(uint8_t ch) { return ch == 5 ? 3 : ch == 4 ? 2 : ch == 3 ? 1 : 0; }
-
 static uint16_t engine_period(uint16_t engine)
 {
     uint32_t revs = 4u * engine + 800u, per = 2398600u / revs;
@@ -111,63 +121,108 @@ static uint16_t siren_period(struct play *p)
     return per < PERIOD_FLOOR ? PERIOD_FLOOR : per;
 }
 
+static uint16_t play_fields(const struct sample *s)
+{
+    return (uint16_t)((uint32_t)s->bytes * s->period / ((fm_ntsc ? CLOCK_NTSC : CLOCK_PAL) / 50u) + 2);
+}
+
+static void start(uint8_t e, uint8_t ch, uint8_t count)
+{
+    struct play *p = 0;
+    uint8_t k;
+    for (k = 0; k < SLOTS && !p; ++k)       /* the same effect again: started over */
+        if (slots[k].effect == e) p = &slots[k];
+    for (k = 0; k < SLOTS && !p; ++k)
+        if (slots[k].effect == NONE) p = &slots[k];
+    if (!p) {                               /* every voice held: the oldest gives way */
+        p = &slots[0];
+        for (k = 1; k < SLOTS; ++k)
+            if (slots[k].order < p->order) p = &slots[k];
+    }
+    p->effect = e;
+    p->sound = sound_of[e];
+    p->ch = ch;
+    p->starts = count;
+    p->first = 1;
+    p->fields = play_fields(&samples[p->sound]);
+    p->order = ++clock_order;
+    p->sweep = 14000;
+    p->dir = 1;
+    ++td2_starts;
+}
+
+static uint8_t held(const uint8_t *playing, uint8_t e)
+{
+    uint8_t ch;
+    for (ch = 0; ch < CHANNELS; ++ch)
+        if (playing[ch] == e) return 1;
+    return 0;
+}
+
+static void fill(struct fm_voice *o, const struct sample *s, uint8_t restart, uint8_t again, uint16_t period)
+{
+    o->channel = -1;
+    o->steps = 0;
+    o->restart = restart;
+    o->volume = VOLUME_FULL;    /* every sample at full volume, against the music (the owner, 2026-12-14) */
+    if (again) {
+        o->loop = s->pcm;
+        o->bytes = s->bytes;
+    } else {
+        o->loop = silence;      /* a one-shot's repeat: silence after its one play */
+        o->bytes = SILENCE_BYTES;
+    }
+    o->period = period;
+}
+
 uint16_t td2_field(const uint8_t *id, const uint8_t *starts, const uint8_t *playing, uint16_t engine,
                    struct fm_voice *voice, uint8_t *lent)
 {
     uint16_t mask = 0;
-    uint8_t ch;
+    uint8_t ch, k;
     *lent = 0;
     if (!ready) return 0;
     if (!seen) {            /* the counts as they stand: no start before the player's first field */
-        for (ch = 0; ch < CHANNELS; ++ch) plays[ch].starts = starts[ch], plays[ch].effect = NONE;
+        for (ch = 0; ch < CHANNELS; ++ch) seen_starts[ch] = starts[ch];
+        for (k = 0; k < SLOTS; ++k) slots[k].effect = NONE;
         seen = 1;
     }
     for (ch = 0; ch < CHANNELS; ++ch) {
-        struct play *p = &plays[ch];
-        uint8_t v = voice_of(ch);
-        struct fm_voice *o;
+        uint8_t e = id[ch];
+        if (starts[ch] == seen_starts[ch]) continue;
+        seen_starts[ch] = starts[ch];
+        if (e < EFFECTS && sound_of[e] != NONE && e != ENGINE_EFFECT) start(e, ch, starts[ch]);
+    }
+    /* The engine: whenever a channel plays it, on its own voice. */
+    if (held(playing, ENGINE_EFFECT)) {
+        if (!engine_on) ++td2_starts;
+        fill(&voice[ENGINE_VOICE], &samples[TD2_ENGINE], !engine_on, 1, engine_period(engine));
+        *lent |= 1u << ENGINE_VOICE;
+        mask = (uint16_t)(mask | FM_RESERVE(ENGINE_VOICE));
+        engine_on = 1;
+    } else {
+        engine_on = 0;
+    }
+    for (k = 0; k < SLOTS; ++k) {
+        struct play *p = &slots[k];
+        uint8_t v = (uint8_t)(SLOTS - 1 - k);
         const struct sample *s;
-        if (starts[ch] != p->starts) {
-            uint8_t e = id[ch];
-            p->starts = starts[ch];
-            p->effect = NONE;
-            if (e < EFFECTS && sound_of[e] != NONE) {
-                p->effect = e;
-                p->sound = sound_of[e];
-                p->first = 1;
-                s = &samples[p->sound];
-                p->fields = (uint16_t)((uint32_t)s->bytes * s->period / ((fm_ntsc ? CLOCK_NTSC : CLOCK_PAL) / 50u) + 2);
-                p->sweep = 14000;
-                p->dir = 1;
-                ++td2_starts;
-            }
-        }
         if (p->effect == NONE) continue;
-        if (loops(p->sound) ? playing[ch] != p->effect && !p->first
-                            : !p->fields && playing[ch] != p->effect) {
+        if (!p->first && !p->fields && (!loops(p->sound) || !held(playing, p->effect))) {
             p->effect = NONE;
             continue;
         }
-        if (*lent & (1u << v)) continue;    /* another channel holds the voice this field */
         s = &samples[p->sound];
-        o = &voice[v];
-        o->channel = -1;
-        o->steps = 0;
-        o->restart = p->first;
-        o->volume = volume_of[p->sound];
-        if (p->first || loops(p->sound)) {
-            o->loop = s->pcm;
-            o->bytes = s->bytes;
-        } else {
-            o->loop = silence;      /* the one-shot's repeat: silence after its one play */
-            o->bytes = SILENCE_BYTES;
-        }
-        o->period = p->sound == TD2_ENGINE ? engine_period(engine)
-                  : p->sound == TD2_SIREN ? siren_period(p) : s->period;
+        fill(&voice[v], s, p->first, p->first || loops(p->sound),
+             p->sound == TD2_SIREN ? siren_period(p) : s->period);
         if (p->fields) --p->fields;
         p->first = 0;
         *lent |= (uint8_t)(1u << v);
-        mask = (uint16_t)(mask | 1u << ch | FM_RESERVE(v));
+        mask = (uint16_t)(mask | FM_RESERVE(v));
+        if (starts[p->ch] == p->starts) mask = (uint16_t)(mask | 1u << p->ch);  /* its channel not yet reused */
     }
+    /* Every channel playing an effect a sample stands for is muted. */
+    for (ch = 0; ch < CHANNELS; ++ch)
+        if (playing[ch] < EFFECTS && sound_of[playing[ch]] != NONE) mask = (uint16_t)(mask | 1u << ch);
     return mask;
 }

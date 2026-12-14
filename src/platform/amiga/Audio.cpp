@@ -55,6 +55,8 @@ extern "C" {
 extern volatile uint8_t port_sfx_id[9], port_sfx_starts[9];     // port_entry.i sfx_start
 volatile uint32_t amiga_audio_td2_starts = 0;  // samples started (td2_starts), the smoke's TD2 check
 volatile uint32_t amiga_audio_td2_fields = 0;  // fields with a voice lent to a sample
+volatile uint32_t amiga_audio_td2_engine = 0;  // fields with the engine's sample on voice 3
+volatile uint32_t amiga_audio_td2_both = 0;    // fields with the engine's sample and another together
 }
 
 extern "C" {
@@ -241,12 +243,14 @@ void Audio::service()
         }
         uint16_t engine = (uint16_t)(*(rt_guest - (PS_DGROUP + 0x1298)) | *(rt_guest - (PS_DGROUP + 0x1299)) << 8);
         Enable();
-#ifdef TD3_PLANT_TD2_SILENT     // the TD2 check's plant (tests/amiga_smoke.py): a start plays nothing
-        for (uint16_t k = 0; k < 9; ++k) id[k] = 0xff;
+#ifdef TD3_PLANT_TD2_SILENT     // the TD2 check's plant (tests/amiga_smoke.py): no effect seen
+        for (uint16_t k = 0; k < 9; ++k) id[k] = 0xff, playing[k] = 0;
 #endif
         mask = td2_field(id, starts, playing, engine, t, &lent);
         amiga_audio_td2_starts = td2_starts;
         if (lent) ++amiga_audio_td2_fields;
+        if (lent & 8) ++amiga_audio_td2_engine;
+        if ((lent & 8) && (lent & 7)) ++amiga_audio_td2_both;
     }
 #ifdef TD3_PLANT_SILENT     // the sound check's plant (tests/amiga_smoke.py): every OPL channel muted
     fm_field(opl, keyon, 0x1ff, v);

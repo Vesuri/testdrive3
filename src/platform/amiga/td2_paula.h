@@ -23,8 +23,9 @@ int td2_ready(const int8_t *silence);
 /* One field. id and starts: per OPL channel, the effect last started there and the starts
  * counted (port_sfx_id, port_sfx_starts); playing: the driver's effect by channel (DS:CAA9),
  * which holds a long effect while it plays; engine: the engine speed (DS:1298). Fills
- * voice[v] of each voice a sample holds, sets its bit in *lent, and returns fm_field's mute
- * mask (the channels whose effects the samples replace, FM_RESERVE of their voices). */
+ * voice[v] of each voice a sample holds (the engine voice 3, the others 2, 1 and 0), sets its
+ * bit in *lent, and returns fm_field's mute mask (the channels whose effects the samples
+ * replace, FM_RESERVE of their voices: the music makes room). */
 uint16_t td2_field(const uint8_t *id, const uint8_t *starts, const uint8_t *playing, uint16_t engine,
                    struct fm_voice *voice, uint8_t *lent);
 

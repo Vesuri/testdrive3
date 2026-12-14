@@ -41,6 +41,7 @@ make smoke          # gate 5's smoke: headless on the a1200-030 preset into the 
 make amiga-play     # the Amiga image in an FS-UAE window (a1200-030)
 TD2=1 amiga/run.sh  # the Amiga image with the Test Drive II sound effects (after make donor-sound and make install-helper)
 make donor-sound    # the Test Drive II sound files from the staged Amiga archive into tmp/donor/td2-amiga; prints DONOR SOUND PASS
+make td2-player     # the Test Drive II sample player on the host: the engine with three other samples at once, with a plant; prints TD2 PLAYER PASS
 make install-helper # the installer helper Td3InstallTD2 tested on the host (Amiga and DOS Test Drive II, refusals), and its Amiga build; prints INSTALL TD2 TEST PASS
 make package        # the pre-alpha archive build/package/TestDrive3-<VERSION>.lha (release/ReadMe), extracted, compared and booted; never committed; prints PACKAGE PASS
 make check          # the inputs, the m68k toolchain, amigaxdev, dosbox-x and 7zz
