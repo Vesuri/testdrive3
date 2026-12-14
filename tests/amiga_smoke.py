@@ -92,10 +92,12 @@ and its plant:
 Then the Test Drive II sound (amiga/td2.gdb, TD2=1: the installer's helper copies the samples
 from the donor, make install-helper, and Td3 starts with TD2; --no-td2 leaves it out): into the
 drive and the accelerator held 800 fields, at least two sample starts and a voice lent in most
-fields (TD3_TD2_OK), and its plant:
+fields, and the music at half volume (TD3_TD2_OK), and its plants:
 
 - td2: an image built with TD3_PLANT_TD2_SILENT (every start's effect taken as none): no
   sample starts, TD3_TD2_FAIL.
+- td2fm: an image built with TD3_PLANT_TD2_FM_FULL (the FM left at full volume with the
+  samples): a music voice above 32, TD3_TD2_FAIL.
 
 Plants are built in build/amiga-plant-NAME from amiga/Makefile (PLANT_CFLAGS). Each run is
 bounded by the emulated fields of the fixture's first phase and by the fs-uae CPU time limit
@@ -145,6 +147,7 @@ PLANTS = {
     "bplcon4": {"cflags": "-DTD3_PLANT_BPLCON4", "expect": "TD3_DISPLAY_FAIL"},
     "answer": {"fixture": REPO / "amiga/quit_no.gdb", "expect": "TD3_QUIT_FAIL"},
     "td2": {"cflags": "-DTD3_PLANT_TD2_SILENT", "fixture": TD2, "expect": "TD3_TD2_FAIL"},
+    "td2fm": {"cflags": "-DTD3_PLANT_TD2_FM_FULL", "fixture": TD2, "expect": "TD3_TD2_FAIL the music at half volume"},
 }
 
 
@@ -362,7 +365,7 @@ def main() -> int:
             ok &= passed
     plants = [p for p in a.plants.split(",") if p] + (["stick"] if not a.no_joystick else []) + (
         ["answer"] if not a.no_quit else []) + (["still", "waits", "frameend"] if not a.no_shake else []) + (
-        ["td2"] if not a.no_td2 else [])
+        ["td2", "td2fm"] if not a.no_td2 else [])
     for name in plants:
         plant = PLANTS[name]
         elf, exe = REPO / "amiga/out/Td3.elf", REPO / "amiga/out/Td3.exe"
