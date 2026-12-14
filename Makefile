@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play opl-traces pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls fkeys gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price speed-profile native-check amiga-play package dos-oracle check
+.PHONY: help verify-input dos-disks inspect test-inspect dos-install dos-play opl-traces pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls fkeys gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price speed-profile native-check amiga-play package dos-oracle check donor-sound install-helper
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -21,6 +21,8 @@ help:
 	@echo 'make indirect-sweep the indirect sites, their table and traced targets against annotations/indirect.csv'
 	@echo 'make frame-calls    the far calls whose callees store to A000h against annotations/frame-calls.csv'
 	@echo 'make fkeys          the F5, F10 and F1 screens of the drive traced on the reference, for make frame-calls'
+	@echo 'make donor-sound    the Test Drive II sound files from the staged Amiga archive (manifest/donor-files.sha256)'
+	@echo 'make install-helper the installer helper Td3InstallTD2, host-tested against the donor files, and its Amiga build'
 	@echo 'make gen            generate build/gen from the image and annotations: the IRQ0 proof, the audit, the coverage'
 	@echo 'make static-map-check static and live evidence agree: coverage, indirect sites, code writes, the frozen sync set'
 	@echo 'make surface-check  the external surface (docs/external-surface.md) against the trace corpus'
@@ -113,6 +115,12 @@ indirect-sweep:
 fkeys:
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }
 	@$(ENV) nice -n 10 python3 tools/fkeys_route.py --cycles '$(CYCLES)'
+
+donor-sound:
+	@tools/donor_sound.sh
+
+install-helper: donor-sound
+	@$(ENV) $(MAKE) -s -C tools/install-data test amiga
 
 frame-calls:
 	@test -d tmp/dos/configured || { echo 'no configured tree: run make dos-install'; exit 1; }

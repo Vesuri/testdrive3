@@ -105,3 +105,7 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `pair` plant (`TD3_PLANT_PAIR`) |
 | `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the present from the runtime's view (RT_PRESENT_PATCH with RT_PRESENT_PATCH_COMPARE), each changed rectangle converted by AmigaXDev's reversed Kalms kernel in place of `c2p1x1_8_c5_bm` and the frame copy |
 | `amiga/Makefile` | Ultima Underworld `amiga/Makefile` at be7b027 | `DisplayC2P.o` (the reversed Kalms adapter, its files and NDK include verified against their pins) in place of `c2p1x1_8_c5_bm.o` |
+| `tools/install-data/install.c` | Secret Weapons of the Luftwaffe `tools/install-data/install.c` at 05b56c9 | adapted: the seven Amiga Test Drive II sound files by size and SHA-256 from the drawer or its data drawer, in place of the Air Combat Classics disks and `sfx.rsc` |
+| `tools/install-data/Makefile` | Secret Weapons of the Luftwaffe `tools/install-data/Makefile` at 05b56c9 | adapted: `Td3InstallTD2`, no blast or setjmp |
+| `tools/install-data/test_install.py` | Secret Weapons of the Luftwaffe `tools/install-data/test_install.py` at 05b56c9 | rewritten: the Test Drive II cases (both layouts, a DOS copy, a missing and a changed file, an existing destination) |
+| `tools/install-data/io.h`, `io_amiga.c`, `io_unix.c`, `sha256.c`, `sha256.h`, `start.s`, `COPYING.LIB` | AmigaXDev `share/install-data` at 20b9297 | none (`vendored.sha256`) |
