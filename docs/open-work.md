@@ -712,8 +712,13 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       DS:C821 + 2 x channel, channel DS:912D): (DS:1298, at most 5DCh) x 4 + 1300h, + 400h
       unless DS:943C bit 20h, low 7 bits cleared; DS:1298 is the engine speed. MEASURED on the
       host with the accelerator held: the channel's OPL frequency follows the driver's DS:C82B
-      (rank correlation 1.000), rising through each gear and falling at each change. Still to
-      name: 13h, the effects not yet seen (3, 6-0Dh, 12h) and DS:943C bit 20h.
+      (rank correlation 1.000), rising through each gear and falling at each change. 13h is
+      the thud of a collision that is not a crash (a jump's landing, a hill hit hard; the
+      owner, by ear on the reference; 096F:0608 compares a height difference against a
+      limit). Each effect from 2 to 17h started on the host (one of the game's own 94h
+      requests turned into N) plays on OPL channel 5 (MEASURED), so a new effect cuts off the
+      one playing; 0Ch and 16h write the same registers. Still to name: the effects not yet
+      seen in play (3, 6-0Dh, 12h) and DS:943C bit 20h.
    b. The donor's samples and playback rules from the Amiga Test Drive II files (the engine's
       Paula period follows the RPM, found at `duel` 0D156 in that project's notes): the sample
       for each event, loops, volumes, the period curve; extracted at build time into `build/`.
