@@ -206,10 +206,14 @@ transfers and far transfers whose segment field is a relocated word:
   DS:912C set to FFh), N + 80h stops effect N if its channel (DS:912C+N) still plays it (DS:CAA9
   by channel; 1AA1:00F0), N up to 17h starts it from DS:9114+N and the data at the word
   DS:9144+2N (14h becomes 17h with DS:954C set); nothing while DS:009C is not 1 or DS:008F is
-  set, nor with DS:9441 set but for 2 and 6 (DERIVED). Each effect from 2 to 17h started on the
-  host image (one of the game's own 94h requests turned into N) plays on OPL channel 5, so a
-  new effect cuts off the one playing; 0Ch and 16h write the same registers (MEASURED). The
-  map, with its evidence:
+  set, nor with DS:9441 set but for 2 and 6 (DERIVED). The driver picks the channel (1AA1:0DBD, in
+  AL), stored by 0C15:11D4 (TD3.EXE+0D324) into DS:912C+N. In a drive the engine holds OPL
+  channel 5 and the other effects take channel 4; the siren took 5 and moved the engine to 4,
+  and the crash took 5 (MEASURED on the host), so a new effect can cut off the one on its
+  channel. DS:CAA9 by channel stays set only for the long effects (1, 14h): the short ones end
+  within a pass, 0 being idle (MEASURED). Started alone on the host image (one of the game's own
+  94h requests turned into N), 0Ch and 16h write the same registers (MEASURED). The map, with
+  its evidence:
   - 1, the engine (0E0A:230D, asked for every pass and started again only when stopped;
     INFERRED). Its pitch is written each pass by 0E0A:2313-235E into the driver's word DS:C821
     + 2 x channel (channel DS:912D): (DS:1298, the engine speed, at most 5DCh) x 4 + 1300h, +

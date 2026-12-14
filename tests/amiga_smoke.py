@@ -89,6 +89,14 @@ and its plant:
 - waits: an image built with TD3_PLANT_START_WAIT (the display start's retrace-wait hooks
   decline, annotations/hle.csv start_wait): TD3_DISPLAY_FAIL naming the retrace waits.
 
+Then the Test Drive II sound (amiga/td2.gdb, TD2=1: the installer's helper copies the samples
+from the donor, make install-helper, and Td3 starts with TD2; --no-td2 leaves it out): into the
+drive and the accelerator held 800 fields, at least two sample starts and a voice lent in most
+fields (TD3_TD2_OK), and its plant:
+
+- td2: an image built with TD3_PLANT_TD2_SILENT (every start's effect taken as none): no
+  sample starts, TD3_TD2_FAIL.
+
 Plants are built in build/amiga-plant-NAME from amiga/Makefile (PLANT_CFLAGS). Each run is
 bounded by the emulated fields of the fixture's first phase and by the fs-uae CPU time limit
 the Makefile sets (ulimit -t). Exit 0 only when the good run passes and every plant is caught.
@@ -110,7 +118,8 @@ JOYSTICK = REPO / "amiga/joystick.gdb"
 QUIT = REPO / "amiga/quit.gdb"
 DELAY = REPO / "amiga/delay.gdb"
 SHAKE = REPO / "amiga/shake.gdb"
-TOKENS = {JOYSTICK: ("TD3_JOY_OK ",), QUIT: ("TD3_QUIT_OK ",), DELAY: ("TD3_DELAY_OK ",), SHAKE: ("TD3_SHAKE ", "TD3_DISPLAY_OK ")}
+TD2 = REPO / "amiga/td2.gdb"
+TOKENS = {JOYSTICK: ("TD3_JOY_OK ",), QUIT: ("TD3_QUIT_OK ",), DELAY: ("TD3_DELAY_OK ",), SHAKE: ("TD3_SHAKE ", "TD3_DISPLAY_OK "), TD2: ("TD3_TD2_OK ",)}
 PLANTS = {
     "missing": {"remove": "SCENE01.DAT"},
     "stop": {"cflags": "-DTD3_PLANT_STOP", "expect": "TD3_PLANT_STOP"},
@@ -135,6 +144,7 @@ PLANTS = {
     "waits": {"cflags": "-DTD3_PLANT_START_WAIT", "fixture": SHAKE, "expect": "retrace waits ran"},
     "bplcon4": {"cflags": "-DTD3_PLANT_BPLCON4", "expect": "TD3_DISPLAY_FAIL"},
     "answer": {"fixture": REPO / "amiga/quit_no.gdb", "expect": "TD3_QUIT_FAIL"},
+    "td2": {"cflags": "-DTD3_PLANT_TD2_SILENT", "fixture": TD2, "expect": "TD3_TD2_FAIL"},
 }
 
 
@@ -305,7 +315,7 @@ def real_video(out: str, guest: bytes, dac: bytes) -> str:
 
 def lines(out: str) -> list[str]:
     return [l for l in out.splitlines()
-            if l.startswith(("TD3_SMOKE", "TD3_SHAKE", "TD3_JOY", "TD3_PLANT", "TD3_DISPLAY", "TD3_QUIT", "TD3_DELAY", "Gate emulator"))]
+            if l.startswith(("TD3_SMOKE", "TD3_SHAKE", "TD3_JOY", "TD3_PLANT", "TD3_DISPLAY", "TD3_QUIT", "TD3_DELAY", "TD3_TD2", "Gate emulator"))]
 
 
 def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
@@ -328,6 +338,7 @@ def main() -> int:
     ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
     ap.add_argument("--no-quit", action="store_true", help="leave out the quit run and its plant")
     ap.add_argument("--no-shake", action="store_true", help="leave out the shake run and its plant")
+    ap.add_argument("--no-td2", action="store_true", help="leave out the Test Drive II sound run and its plant")
     ap.add_argument("--no-good", action="store_true", help="the plants only")
     ap.add_argument("--exe", type=Path, default=REPO / "amiga/out/Td3.exe",
                     help="the good runs' executable (make package: the image without symbols; "
@@ -338,9 +349,10 @@ def main() -> int:
         runs = [(FIXTURE, ("TD3_SMOKE_OK ", "TD3_DISPLAY_OK "))] + (
             [(JOYSTICK, TOKENS[JOYSTICK])] if not a.no_joystick else []) + (
             [(QUIT, TOKENS[QUIT])] if not a.no_quit else []) + [(DELAY, TOKENS[DELAY])] + (
-            [(SHAKE, TOKENS[SHAKE])] if not a.no_shake else [])
+            [(SHAKE, TOKENS[SHAKE])] if not a.no_shake else []) + (
+            [(TD2, TOKENS[TD2])] if not a.no_td2 else [])
         for fixture, tokens in runs:
-            out = smoke(REPO / "amiga/out/Td3.elf", a.exe.resolve(), fixture)
+            out = smoke(REPO / "amiga/out/Td3.elf", a.exe.resolve(), fixture, **({"TD2": "1"} if fixture == TD2 else {}))
             for l in lines(out):
                 print(f"good {fixture.stem}:", l)
             passed = all(any(l.startswith(t) for l in out.splitlines()) for t in tokens)
@@ -349,7 +361,8 @@ def main() -> int:
                 print(out[-3000:])
             ok &= passed
     plants = [p for p in a.plants.split(",") if p] + (["stick"] if not a.no_joystick else []) + (
-        ["answer"] if not a.no_quit else []) + (["still", "waits", "frameend"] if not a.no_shake else [])
+        ["answer"] if not a.no_quit else []) + (["still", "waits", "frameend"] if not a.no_shake else []) + (
+        ["td2"] if not a.no_td2 else [])
     for name in plants:
         plant = PLANTS[name]
         elf, exe = REPO / "amiga/out/Td3.elf", REPO / "amiga/out/Td3.exe"
@@ -361,6 +374,8 @@ def main() -> int:
                 continue
             elf, exe = built
         env = {"TD3_REMOVE": plant["remove"]} if "remove" in plant else {}
+        if plant.get("fixture") == TD2:
+            env["TD2"] = "1"
         out = smoke(elf, exe, plant.get("fixture", FIXTURE), **env)
         for l in lines(out):
             print(f"plant {name}:", l)
@@ -369,7 +384,7 @@ def main() -> int:
                   TOKENS.get(fixture, ("TD3_SMOKE_OK", "TD3_DISPLAY_OK")))
         passed = all(any(l.startswith(t) for l in out.splitlines()) for t in tokens)
         named = plant.get("expect", "TD3_SMOKE_") in "\n".join(
-            l for l in out.splitlines() if l.startswith(("TD3_SMOKE_", "TD3_SHAKE", "TD3_JOY", "TD3_DISPLAY_", "TD3_QUIT", "TD3_DELAY")))
+            l for l in out.splitlines() if l.startswith(("TD3_SMOKE_", "TD3_SHAKE", "TD3_JOY", "TD3_DISPLAY_", "TD3_QUIT", "TD3_DELAY", "TD3_TD2")))
         caught = not passed and named
         print(f"plant {name}:", "caught" if caught else "MISSED")
         ok &= caught

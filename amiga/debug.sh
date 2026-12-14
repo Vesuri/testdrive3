@@ -27,12 +27,18 @@ mkdir -p "$DH0/c" "$DH0/s" "$RUN/state" "$GDBHOME"
 rm -rf "$DH1"; mkdir -p "$DH1"
 # Do not simplify to `dh1:Td3`: with the path form gdb resolves symbols against the wrong
 # base and no breakpoint is ever hit.
-printf 'C:SetPatch QUIET\ncd dh1:\nTd3\n' > "$DH0/s/startup-sequence"
+printf 'C:SetPatch QUIET\ncd dh1:\nTd3%s\n' "${TD2:+ TD2}" > "$DH0/s/startup-sequence"
 cp -f "$SETPATCH" "$DH0/c/SetPatch"
 cp -f "$EXE" "$DH1/Td3" || exit 1
 # The game's own files next to the executable (local only, never committed): the configured
 # tree, the runtime's file root (dos.c), writable (MODE_OLDFILE opens read-write).
 cp -R "$TREE/." "$DH1/" && chmod -R u+w "$DH1"
+# TD2=1: the Test Drive II sound effects (open work 4), copied into the drawer TD2 by the
+# installer's helper from the donor (make install-helper), and Td3 started with TD2.
+if [ -n "${TD2:-}" ]; then
+  ../build/install-data/Td3InstallTD2 ../tmp/donor/td2-amiga/TestDrive2 "$DH1/TD2" >/dev/null \
+    || { echo "no Test Drive II sound files: run make install-helper"; exit 1; }
+fi
 if [ -n "${TD3_REMOVE:-}" ]; then
   rm -f "$DH1/$TD3_REMOVE" && echo "TD3_PLANT removed $TD3_REMOVE"
 fi

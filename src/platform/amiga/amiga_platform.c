@@ -14,6 +14,8 @@
 #include <exec/memory.h>
 #include <dos/dos.h>
 #include <workbench/startup.h>
+#include <workbench/workbench.h>
+#include <proto/icon.h>
 #include <hardware/cia.h>
 #include <hardware/intbits.h>
 #include <resources/cia.h>
@@ -22,6 +24,7 @@
 #include "amiga_platform.h"
 #include "FileDate.h"
 #include "file_buffer.h"
+#include "td2_paula.h"
 
 struct DosLibrary *DOSBase = 0;
 
@@ -624,6 +627,77 @@ static int wb_drawer(void)
     return 1;
 }
 
+/* The player's options (README "Running"): TD2, the Test Drive II sound effects. From a Shell
+ * ReadArgs, so the keyword is case-insensitive and `?` prompts with the template; from
+ * Workbench the icon's tool types (the project icon's when Workbench passed one, else the
+ * tool's own), as Secret Weapons of the Luftwaffe's TFH. */
+#define SHELL_TEMPLATE "TD2/S"
+enum { ARG_TD2, ARG_COUNT };
+static int option_td2 = 0;
+struct Library *IconBase = 0;
+
+static int shell_options(void)
+{
+    LONG values[ARG_COUNT] = {0};
+    struct RDArgs *args = ReadArgs((CONST_STRPTR)SHELL_TEMPLATE, values, 0);
+    if (!args) {
+        plat_log("TD3 usage: Td3 [TD2]");
+        return 0;
+    }
+    option_td2 = values[ARG_TD2] != 0;
+    FreeArgs(args);
+    return 1;
+}
+
+static void wb_options(void)
+{
+    IconBase = OpenLibrary((CONST_STRPTR)"icon.library", 37);
+    if (!IconBase) return;
+    struct WBArg *named = &amiga_wb_startup->sm_ArgList[amiga_wb_startup->sm_NumArgs - 1];
+    BPTR old = CurrentDir(named->wa_Lock);
+    struct DiskObject *icon = GetDiskObject((STRPTR)named->wa_Name);
+    if (icon) {
+        option_td2 = FindToolType((STRPTR *)icon->do_ToolTypes, (STRPTR)"TD2") != 0;
+        FreeDiskObject(icon);
+    }
+    CurrentDir(old);
+    CloseLibrary(IconBase);
+    IconBase = 0;
+}
+
+/* The TD2 option's samples, the installer's copies in the drawer TD2 of the game directory
+ * (tools/install-data): each file read into temporary public memory before the takeover;
+ * Audio.cpp keeps only their Chip copies. Any missing or unreadable: the FM effects. */
+extern int amiga_audio_td2_sample(uint8_t k, const uint8_t *file, uint32_t size);
+extern int amiga_audio_td2_ready(void);
+static void load_td2(void)
+{
+    char name[32];
+    int ok = 1;
+    for (uint8_t k = 0; ok && k < TD2_SOUNDS; ++k) {
+        const char *n = td2_names[k];
+        LONG i = 0;
+        const char *dir = "TD2/";
+        while (dir[i]) name[i] = dir[i], ++i;
+        for (LONG j = 0; n[j] && i < (LONG)sizeof name - 1; ++j) name[i++] = n[j];
+        name[i] = 0;
+        ok = 0;
+        BPTR f = Open((CONST_STRPTR)name, MODE_OLDFILE);
+        if (!f) break;
+        Seek(f, 0, OFFSET_END);
+        LONG size = Seek(f, 0, OFFSET_BEGINNING);
+        if (size > 0 && size < 70000) {
+            uint8_t *file = AllocMem((ULONG)size, MEMF_ANY);
+            if (file) {
+                if (Read(f, file, size) == size) ok = amiga_audio_td2_sample(k, file, (uint32_t)size);
+                FreeMem(file, (ULONG)size);
+            }
+        }
+        Close(f);
+    }
+    plat_log(ok && amiga_audio_td2_ready() ? "TD3 sound TD2" : "TD3 TD2 sound files unavailable; sound FM");
+}
+
 int amiga_guest_open(void)
 {
     DOSBase = (struct DosLibrary *)OpenLibrary((CONST_STRPTR)"dos.library", 39);
@@ -632,6 +706,14 @@ int amiga_guest_open(void)
     }
     if (amiga_wb_startup && !wb_drawer()) {
         return 0;
+    }
+    if (amiga_wb_startup) {
+        wb_options();
+    } else if (!shell_options()) {
+        return 0;
+    }
+    if (option_td2) {
+        load_td2();
     }
     if (!dispatch_count) {
         plat_log("TD3_EMPTY no translated program");

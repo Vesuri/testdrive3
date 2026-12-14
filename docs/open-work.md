@@ -679,13 +679,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    19100-1AA00), 37 12-byte runs with TD3's sound segment 1AA1; DOS 4D Sports Driving's Ad Lib
    driver `AD15.DRV` 1 of 2,753 8-byte runs. So TD3's effects map to the donor's by what they are
    (the map: source inventory, "The sound effects"):
-   a. The donor's samples and playback rules from the Amiga Test Drive II files (the engine's
-      Paula period follows the RPM, found at `duel` 0D156 in that project's notes): a sample
-      for each named effect in the source inventory's map (the engine with its pitch from
-      DS:1298, the crash, the jolt, the police, the radar beep, the tyre screeches, the
-      collision thud and the siren), loops, volumes, the period curve; extracted at build time
-      into `build/`. The unnamed effects stay FM (owner, 2026-12-14).
-   b. A Paula effect mode in the re-hoster's effect slots as Secret Weapons of the Luftwaffe
-      does (AmigaXDev for any shared change), the FM effects as the other mode; a smoke gate
-      with a plant (an effect event that plays nothing).
+   The helper `Td3InstallTD2` copies the seven files into the game's `TD2` drawer, and the
+   option `TD2` (Shell argument or tooltype) plays them through `td2_paula.c` in place of those
+   effects' FM channels (`make smoke`'s TD2 run and its plant). Left:
+   a. `release/Install` for Installer 43 as Secret Weapons of the Luftwaffe's: the game's
+      drawer, the installed DOS game's files, the sound choice (the game's Ad Lib effects or
+      Test Drive II's), the Amiga Test Drive II drawer asked for by name with the DOS version
+      refused by the helper, the icon with the `TD2` tooltype; the package members; a gate
+      running the real Installer under FS-UAE with scripted answers and its plants.
+   b. Tuning by ear: the volumes (engine 40, the rest 48 and 64) and the engine's revs
+      (4 x DS:1298 + 800, into Test Drive II's period 2398600 / revs). The police (0Ah-0Ch) have
+      no Test Drive II sample and stay FM.
 

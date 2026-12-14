@@ -54,7 +54,7 @@ OBJECTS = obj/start.o obj/main.o obj/Td3.o obj/Input.o obj/Audio.o obj/GCCRuntim
 	obj/framework_amiga_hardware.o obj/framework_bitmap.o \
 	obj/framework_copper_list.o obj/framework_palette24.o \
 	obj/gcc8_c_support.o obj/gcc8_a_support.o obj/memory.o obj/version.o \
-	obj/amiga_platform.o obj/file_buffer.o obj/fm_paula.o obj/paula_out.o obj/amiga_run.o obj/DisplayC2P.o obj/rt_entry.o \
+	obj/amiga_platform.o obj/file_buffer.o obj/fm_paula.o obj/paula_out.o obj/td2_paula.o obj/amiga_run.o obj/DisplayC2P.o obj/rt_entry.o \
 	$(patsubst $(RUNTIME)/%.c,obj/rt_%.o,$(RUNTIME_C)) obj/port_frames.o obj/port_substep.o obj/port_delay.o obj/program.o
 
 # The world's pacing (docs/design.md, "Frame rate"): the fixed step, a tenth of a pass a run with
@@ -141,6 +141,10 @@ obj/fm_paula.o: $(RUNTIME)/audio/fm_paula.c | obj
 	$(CC) $(CCFLAGS) $(RTFLAGS) -c -o $@ "$<"
 
 obj/paula_out.o: $(RUNTIME)/audio/paula_out.c | obj
+	$(CC) $(CCFLAGS) $(RTFLAGS) -c -o $@ "$<"
+
+# The Test Drive II sample player (open work 4).
+obj/td2_paula.o: $(AMIGA_SRC)/td2_paula.c $(AMIGA_SRC)/td2_paula.h | obj
 	$(CC) $(CCFLAGS) $(RTFLAGS) -c -o $@ "$<"
 
 obj/amiga_run.o: $(AMIGA_SRC)/amiga_run.s | obj

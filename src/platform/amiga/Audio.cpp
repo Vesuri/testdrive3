@@ -9,6 +9,8 @@ extern "C" {
 #include "fm_paula.h"
 #include "paula_out.h"
 #include "amiga_platform.h"
+#include "td2_paula.h"
+#include "port_substep.h"     // PS_DGROUP, TD3.EXE's DGROUP (generated from the model)
 #ifdef TD3_DRUM_KIT
 #include "td3_drums.h"      // generated in the build from the reference's OPL traces (never committed)
 #endif
@@ -19,8 +21,8 @@ extern "C" {
 // The shared Paula backend (src/runtime/audio/paula_out.c, PORT.md) plays the re-hoster's
 // commands: every command a fixed delay of fields after the field that made it, a key-on's
 // restart at its tick plus delay + 1.5 fields, so starts, envelopes and key-offs keep one
-// latency. The game's only sound device is the AdLib (design "Sound"): no voice is lent to
-// samples. Delay 1 (50 ms), the owner's (2026-12-11; design "Sound"): each start queued a field
+// latency. The game's only sound device is the AdLib (design "Sound"): only the TD2 option lends
+// voices, to the Test Drive II samples (td2_paula.c). Delay 1 (50 ms), the owner's (2026-12-11; design "Sound"): each start queued a field
 // ahead, so a field task that runs long still decides it in time (a1200-fast at delay 0: 227 of
 // 524 restarts late, at 1: 48 of 469; a1200-030 0 at both). Steps off, performance first (the
 // owner, 2026-12-11, through AmigaXDev).
@@ -43,6 +45,17 @@ extern "C" {
 
 static int8_t* pool = 0;
 static bool running = false;
+
+// The Test Drive II sample player (open work 4, td2_paula.c): with the TD2 option the named
+// effects play the Amiga Test Drive II samples, each its own Chip block.
+static int8_t* td2Chip[TD2_SOUNDS];
+static uint32_t td2ChipBytes[TD2_SOUNDS];
+static bool td2 = false;
+extern "C" {
+extern volatile uint8_t port_sfx_id[9], port_sfx_starts[9];     // port_entry.i sfx_start
+volatile uint32_t amiga_audio_td2_starts = 0;  // samples started (td2_starts), the smoke's TD2 check
+volatile uint32_t amiga_audio_td2_fields = 0;  // fields with a voice lent to a sample
+}
 
 extern "C" {
 volatile uint32_t amiga_audio_restarts = 0;   // channel restarts (po_stats.restarts)
@@ -166,6 +179,11 @@ void Audio::end()
 {
     if (pool) FreeMem(pool, CHIP_BYTES);
     pool = 0;
+    for (uint16_t k = 0; k < TD2_SOUNDS; ++k) {
+        if (td2Chip[k]) FreeMem(td2Chip[k], td2ChipBytes[k]);
+        td2Chip[k] = 0;
+    }
+    td2 = false;
 }
 
 void Audio::takeOver()
@@ -208,17 +226,42 @@ void Audio::service()
     for (uint16_t k = 0; k < FM_SOURCES; ++k) keyon_at[k] = 0xffffffffu;
 #endif
     struct fm_voice v[FM_VOICES];
+    struct fm_voice t[FM_VOICES];
+    uint8_t lent = 0;
+    uint16_t mask = 0;
+    if (td2 && rt_guest) {
+        // The effects started and playing by channel, and the engine speed: the hook's
+        // counts and the driver's DS:CAA9 and the game's DS:1298 (guest RAM reversed).
+        uint8_t id[9], starts[9], playing[9];
+        Disable();
+        for (uint16_t k = 0; k < 9; ++k) {
+            id[k] = port_sfx_id[k];
+            starts[k] = port_sfx_starts[k];
+            playing[k] = *(rt_guest - (PS_DGROUP + 0xCAA9 + k));
+        }
+        uint16_t engine = (uint16_t)(*(rt_guest - (PS_DGROUP + 0x1298)) | *(rt_guest - (PS_DGROUP + 0x1299)) << 8);
+        Enable();
+#ifdef TD3_PLANT_TD2_SILENT     // the TD2 check's plant (tests/amiga_smoke.py): a start plays nothing
+        for (uint16_t k = 0; k < 9; ++k) id[k] = 0xff;
+#endif
+        mask = td2_field(id, starts, playing, engine, t, &lent);
+        amiga_audio_td2_starts = td2_starts;
+        if (lent) ++amiga_audio_td2_fields;
+    }
 #ifdef TD3_PLANT_SILENT     // the sound check's plant (tests/amiga_smoke.py): every OPL channel muted
     fm_field(opl, keyon, 0x1ff, v);
 #else
-    fm_field(opl, keyon, 0, v);
+    fm_field(opl, keyon, mask, v);
 #endif
+    for (uint16_t k = 0; k < FM_VOICES; ++k) {
+        if (lent & (1u << k)) v[k] = t[k];     // a sample's voice: the next vertical blank, no delay
+    }
     bool audible = false;
     for (uint16_t c = 0; c < FM_VOICES; ++c) {
         if (v[c].loop && v[c].volume) audible = true;
     }
     Disable();
-    po_field(v, 0, keyon, keyon_at);
+    po_field(v, lent, keyon, keyon_at);
     ++amiga_audio_fields;
     if (audible) ++amiga_audio_audible;
     counters();
@@ -271,4 +314,23 @@ extern "C" void amiga_audio_service(void)
 extern "C" void amiga_audio_tick(void)
 {
     Audio::tick();
+}
+
+// The TD2 option's samples (amiga_platform.c reads the files before the takeover): sample k's
+// file into its own Chip block; 0 if it is not a Test Drive II sample or Chip runs out.
+extern "C" int amiga_audio_td2_sample(uint8_t k, const uint8_t* file, uint32_t size)
+{
+    uint32_t bytes = td2_bytes(file, size);
+    if (k >= TD2_SOUNDS || !bytes || !pool) return 0;
+    td2Chip[k] = (int8_t*)AllocMem(bytes, MEMF_CHIP);
+    if (!td2Chip[k]) return 0;
+    td2ChipBytes[k] = bytes;
+    return td2_load(k, file, size, td2Chip[k]) == 0;
+}
+
+// After every sample: the player on if all of them loaded.
+extern "C" int amiga_audio_td2_ready(void)
+{
+    td2 = pool && td2_ready(pool + POOL_BYTES);
+    return td2;
 }

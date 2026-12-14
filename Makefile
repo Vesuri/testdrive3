@@ -308,7 +308,7 @@ amiga-fixed: build/gen/port_frames.h build/gen/port_substep.h
 # head T_0794A visited 30 times with IRQ0 asynchronous, frames shown and keys taken
 # (TD3_SMOKE_OK), then the plants (a missing data file, a planted stop, the timer's rate
 # ignored), each of which must fail. Each fs-uae is bounded by CPU time.
-smoke: amiga
+smoke: amiga install-helper
 	@$(ENV) ulimit -t 1800; nice -n 10 python3 tests/amiga_smoke.py
 
 # The drawing's seam (tools/render_seam.py, open work 2a and 2b): the pass map of passes 150-157,

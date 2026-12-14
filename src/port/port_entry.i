@@ -66,6 +66,9 @@ PORT_HLE_XDEF	macro
 	xdef	rt_hle_pair_search
 	xdef	port_pair_native
 	xdef	port_pairs
+	xdef	rt_hle_sfx_start
+	xdef	port_sfx_id
+	xdef	port_sfx_starts
 	xref	load_segment
 	ifd	TD3_SYNC
 	xdef	port_sort_plant
@@ -459,7 +462,30 @@ rt_hle_projection:
 .pj_run:
 	cmp.w	d7,d7			; EQ: the original
 	rts
+; An effect started (annotations/hle.csv sfx_start, 0C15:11D4 after the driver's start at
+; 1AA1:0DBD): BX the effect, AL its OPL channel (FFh: none). port_sfx_id[channel] takes the
+; effect and port_sfx_starts[channel] counts the starts, for the Test Drive II sample player
+; (td2_paula.c), as Secret Weapons of the Luftwaffe's rt_sfx_id and rt_sfx_starts. Always EQ.
+rt_hle_sfx_start:
+	cmp.b	#9,d0
+	bhs.s	.sfx_run
+	moveq	#0,d7
+	move.b	d0,d7
+	move.l	a0,-(a7)
+	lea	port_sfx_id,a0
+	move.b	d3,(a0,d7.w)
+	lea	port_sfx_starts,a0
+	addq.b	#1,(a0,d7.w)
+	movea.l	(a7)+,a0
+.sfx_run:
+	cmp.w	d7,d7
+	rts
 	section	.data,data
+port_sfx_id:
+	dcb.b	9,$ff
+port_sfx_starts:
+	dcb.b	9,0
+	even
 port_copy_bypass:
 	dc.b	1
 port_frame_cap:

@@ -58,5 +58,10 @@ What this build does and does not do
 - The Ad Lib music and effects play through the Amiga's four sound
   channels, re-created from the Ad Lib's registers: close to the PC's
   sound, not identical to it.
+- With the Amiga Test Drive II's sound files in a TD2 drawer inside the
+  game's directory (Td3InstallTD2 copies them there from your Amiga Test
+  Drive II; the DOS version has no sampled sounds), Td3 TD2, or the TD2
+  tooltype, plays its engine, crash, bump, tyre squeal, radar and siren
+  samples in place of the game's Ad Lib effects.
 - This is a pre-alpha: expect stops. A stop prints a line in the Shell
   naming what the port did not expect; please report it with that line.
