@@ -44,6 +44,8 @@ PORT_HLE_XDEF	macro
 	xdef	port_frames_waited
 	xdef	port_delay_native
 	xdef	rt_hle_menu_spin
+	xdef	rt_hle_menu_blink
+	xdef	rt_hle_menu_entry
 	xdef	port_menu_spin
 	xdef	rt_hle_opl_delay_index
 	xdef	rt_hle_opl_delay_data
@@ -103,9 +105,10 @@ rt_hle_keep_right:
 ; The select screen's car turned by time (annotations/hle.csv menu_spin): the loop's
 ; add byte [A92Fh], 2 once a pass (01EE:1727) replaced by 2 for each 29 ticks since the last
 ; visit (DS:00A0, the game's ticks; the remainder kept), the drive's pass of the frame cap, as
-; the reference's select screen turns (28.1 ticks a pass at 1,800 cycles, MEASURED); a gap of
-; more than 4 s, 582 ticks (the screen entered again, not a frame), counts as one pass. The add's flags have no
-; reader (the next instruction tests). With port_menu_spin 0 (the host image) the add runs.
+; the reference's select screen turns (28.1 ticks a pass at 1,800 cycles, MEASURED); the ticks
+; count from the screen's entry (menu_entry), and a gap of more than a second, 145 ticks (a
+; sub-screen's visit), counts as one pass. The add's flags have no reader (the next instruction
+; tests). With port_menu_spin 0 (the host image) the add runs.
 rt_hle_menu_spin:
 	tst.b	port_menu_spin
 	beq.s	.run
@@ -114,7 +117,7 @@ rt_hle_menu_spin:
 	move.w	d0,d1
 	sub.w	port_menu_t0,d1
 	move.w	d0,port_menu_t0
-	cmp.w	#582,d1
+	cmp.w	#145,d1
 	bls.s	.gap
 	moveq	#29,d1
 .gap:	add.w	d1,d1			; 2 for each 29 ticks
@@ -125,6 +128,37 @@ rt_hle_menu_spin:
 	swap	d1
 	move.w	d1,port_menu_acc
 	movem.l	(a7)+,d0-d1
+	moveq	#1,d7
+.run:	rts
+; The select screen entered (annotations/hle.csv menu_entry, 01EE:1708, once before its loop):
+; the turn's ticks counted from here, its remainder cleared, so the first pass turns by its own
+; ticks, not those since the last visit (from 0 on the first: a jump of the car's turn). The
+; store then runs.
+rt_hle_menu_entry:
+	tst.b	port_menu_spin
+	beq.s	.run
+	move.w	($7ffe-$a0,a3),port_menu_t0	; DS:00A0, the ticks
+	clr.w	port_menu_acc
+	moveq	#0,d7
+.run:	rts
+; The selection box's blink by time (annotations/hle.csv menu_blink): the loop's colour by the
+; pass count's parity (01EE:172C-1738: DS:BCED even 0Fh, odd 07h) taken from the ticks instead,
+; DS:00A0 / 29 even 0Fh, odd 07h, a change each 29 ticks as the car's turn (menu_spin); the
+; box's rows converted only when its colour changes. AX holds the colour at 01EE:173B. With
+; port_menu_spin 0 (the host image) the test runs.
+rt_hle_menu_blink:
+	tst.b	port_menu_spin
+	beq.s	.run
+	move.l	d1,-(a7)
+	moveq	#0,d1
+	move.w	($7ffe-$a0,a3),d1	; DS:00A0, the ticks
+	divu.w	#29,d1
+	move.w	#$0f,d0
+	btst	#0,d1
+	beq.s	.even
+	moveq	#7,d1
+	move.w	d1,d0
+.even:	move.l	(a7)+,d1
 	moveq	#1,d7
 .run:	rts
 ; The driving pass's wait (its compare of the ticks since the pass began, AX, with 5) held
@@ -551,6 +585,18 @@ port_opl_delay_short:
 	else
 	dc.b	1
 	endif
+; The select screen's frame end (menu_frame): on in the Amiga image, off in the host image and
+; in the plant (TD3_PLANT_MENU_FRAME, amiga/menu_speed.gdb's control).
+port_menu_frame:
+	ifd	TD3_SYNC
+	dc.b	0
+	else
+	ifd	TD3_PLANT_MENU_FRAME
+	dc.b	0
+	else
+	dc.b	1
+	endif
+	endif
 	even
 port_opl_delays:
 	dc.l	0
@@ -648,6 +694,9 @@ PORT_HLE_CALL_XDEF	macro
 	xref	port_substep_scaled
 	xdef	rt_hle_tick_delay
 	xref	port_tick_delay
+	xdef	rt_hle_menu_frame
+	xdef	port_menu_frame
+	xref	rt_video_frame
 	endm
 PORT_HLE_CALL_CODE	macro
 rt_hle_frame_site_project:
@@ -836,6 +885,21 @@ rt_hle_tick_delay:
 	movem.l	(a7)+,d0-d6/a0-a5
 	movem.w	rt_r,d0-d3
 	moveq	#1,d7
+.run:	rts
+
+; The select screen's frame end (annotations/hle.csv menu_frame): at its loop's head (01EE:170D)
+; the last pass's car view and selection box are drawn, so the runtime presents them once
+; (rt_video_frame), as the drive's head does (port_substep.c); without it every driver return
+; published a present, and each converted the rows changed since its own buffer's last
+; conversion, the car view twice a frame. The compare then runs.
+rt_hle_menu_frame:
+	tst.b	port_menu_frame
+	beq.s	.run
+	movem.l	d0-d6/a0-a5,-(a7)
+	bsr	save_regs
+	jsr	rt_video_frame
+	movem.l	(a7)+,d0-d6/a0-a5
+	moveq	#0,d7
 .run:	rts
 
 ; The span fill (annotations/hle.csv span_fill, open work 3c), native: a polygon's rows from

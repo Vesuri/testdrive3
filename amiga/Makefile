@@ -41,6 +41,8 @@ CPPFLAGS = $(CCFLAGS) -fno-rtti -fno-exceptions -fno-use-cxa-atexit -fcheck-new 
 RTFLAGS  = -ffreestanding -I"$(PORT)" -I"$(RUNTIME)" -I"$(RUNTIME)/audio"
 ASFLAGS  = -mcpu=68020 -g --register-prefix-optional -I"$(SDKDIR)"
 VASMFLAGS = -m68020 -Felf -quiet -x -no-opt -nowarn=62 -I"$(SDKDIR)" -Iobj
+# A plant in the port's assembly hooks (tests/amiga_smoke.py build_plant), as PLANT_CFLAGS in C.
+VASMFLAGS += $(PLANT_VASMFLAGS)
 # Generated code: vasm picks branch sizes (translator output, never edited).
 VASMGEN  = -m68020 -Felf -quiet -x -nowarn=62
 LDFLAGS  = -Wl,--emit-relocs,--gc-sections,-Ttext=0,-Map=$(OUT).map
