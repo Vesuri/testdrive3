@@ -573,6 +573,14 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    camera's distance along the road grows every frame, no step back at a tick or a
    segment crossing); the frame rate (frames shown a second on each preset over one
    route, against 50 on `a1200-030`, reported, not a pass condition; the display check at a frame between ticks); the owner's drive.
+   g. The main select screen after a game that ended in a crash (the owner's drive,
+      2026-12-15): the preview shows a corrupted image of the broken windshield instead of
+      the rotating car. Not yet reproduced. Check the original on the reference (a game ended
+      in a crash, then the select screen) against the fixed step on the host: the crash's
+      windshield drawing state (or the frame sites' flags) carried out of the driving loop
+      into the preview's 3D drawing, as with the preview without the car fixed in 2f. A route
+      into a crash that ends the game, the preview's frame compared; plant: that state left set.
+
 3. The speed work, biggest win first: towards the drawing and the present within a field on
    `a1200-030`, each change under item 2's gates. The basis (MEASURED, 2026-12-12): two aprof
    profiles of the owner's drive, 500 fields each, `a1200-030` with `--uae_mmu_model=0` (aprof
