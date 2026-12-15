@@ -39,12 +39,13 @@ static const int8_t *silence;
 static uint8_t ready;
 uint32_t td2_starts;
 
-/* Per effect (0-17h): its sample, or NONE (FM), and its volume. The police's 0Ah-0Ch have no
- * counterpart in Test Drive II, nor the unnamed effects (owner, 2026-12-14). */
+/* Per effect (0-17h): its sample, or NONE (FM), and its volume. 0Ah and 0Ch, the hit of a
+ * traffic sign, play shortcrash, and 6, driving into water, crash (owner, 2026-12-15); 0Bh
+ * and the unnamed effects have no counterpart in Test Drive II (owner, 2026-12-14). */
 #define EFFECTS 0x18
 static const uint8_t sound_of[EFFECTS] = {
-    NONE, TD2_ENGINE, TD2_CRASH, NONE, TD2_SHORTCRASH, NONE, NONE, NONE,    /* 0-7 */
-    NONE, NONE, NONE, NONE, NONE, NONE, TD2_RADAR, TD2_SQUEAL,              /* 8-0Fh */
+    NONE, TD2_ENGINE, TD2_CRASH, NONE, TD2_SHORTCRASH, NONE, TD2_CRASH, NONE, /* 0-7 */
+    NONE, NONE, TD2_SHORTCRASH, NONE, TD2_SHORTCRASH, NONE, TD2_RADAR, TD2_SQUEAL, /* 8-0Fh */
     TD2_SQUEAL, TD2_SQUEAL, NONE, TD2_BUMP, TD2_SIREN, NONE, NONE, TD2_SIREN, /* 10h-17h */
 };
 static uint8_t loops(uint8_t s) { return s == TD2_ENGINE || s == TD2_SIREN || s == TD2_SQUEAL; }

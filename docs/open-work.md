@@ -691,5 +691,7 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       9 x DS:1298 as TD3's tachometer reads it (MEASURED on the host: 125, 222, 305, 500 and 772
       read 1,000, 2,000, 3,000, 4,000 and 7,000 RPM). Every sample plays at full volume, the engine on voice 3 whenever a
       channel plays it and the others on voices 2-0, the music making room (owner, 2026-12-14).
-      The police (0Ah-0Ch) have no Test Drive II sample and stay FM.
+      0Ah and 0Ch, a traffic sign's hit, play shortcrash and 6, driving into water, crash (owner,
+      2026-12-15); 0Bh and the unnamed
+      effects stay FM.
 

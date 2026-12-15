@@ -222,9 +222,11 @@ transfers and far transfers whose segment field is a relocated word:
   - 2, the crash (078C:1BFD; on the reference with the accelerator held from pass 30, the crash
     at pass 98, MEASURED).
   - 4, a jolt (0E0A:4491, with the shake's countdown armed; MEASURED on the host).
-  - 0Ah, 0Bh and 0Ch, the police (0E0A:0D73-0E21 every fourth pass while the countdown DS:B68B
-    runs, 0E0A:01BC marking DS:943C bit 100h with 0Bh above speed 14h; INFERRED, the owner by
-    ear and the code).
+  - 0Ah and 0Ch, the hit of a traffic sign (the owner, by ear on the effects' renders,
+    2026-12-15), and 0Bh: all three requested at 0E0A:0D73-0E21 every fourth pass by DS:B742,
+    0Ah with DS:B68B 1 or by the generator DS:00D4, 0Ch by DS:00D2, and 0Bh also at 0E0A:01BC
+    marking DS:943C bit 100h above speed 14h (DERIVED, static; 0Bh unnamed, earlier taken for
+    the police).
   - 0Eh, the radar detector's beep (0E0A:0CD5 every 16th pass by DS:B6C5 while DS:B6C4 / 16 is
     set): 0E0A:5F11-6086 walks the objects of kind 11h or 30h (flag 2000h) each pass, DS:B6C4
     the strongest signal by distance (21h within 800h, 11h within C00h, else the table
@@ -236,8 +238,11 @@ transfers and far transfers whose segment field is a relocated word:
   - 14h (17h), the siren of a chasing car (0E0A:6086 while DS:9421, the objects with flag
     4000h in range, is set, 94h when none is; DERIVED, MEASURED on the host; police INFERRED
     from the radar).
-  - Unnamed (FM in either mode, owner 2026-12-14): 3 (0E0A:334E), 6 (078C:1A14), 7 (0E0A:5E01),
-    8 (0E0A:5E2A), 9 (0E0A:4F7C), 0Dh (0E0A:3391), 12h (0E0A:459D); 15h and 16h have no caller.
+  - 6, driving into water (078C:1A14, after a 160-pixel-wide image is drawn; the owner, by ear
+    on the effect's render, 2026-12-15); plays Test Drive II's crash (owner, 2026-12-15).
+  - Unnamed (FM in either mode, owner 2026-12-14): 0Bh, 3 (0E0A:334E), 7 (0E0A:5E01),
+    8 (0E0A:5E2A), 9 (0E0A:4F7C), 0Dh (0E0A:3391), 12h (0E0A:459D); 5, 15h and 16h have no caller anywhere in TD3.EXE (no request of them in the whole
+    binary, traced or not; 5 and 16h render close to 0Ch).
 - The driving loop's head is 078C:008A: each pass stores the ticks elapsed since the previous
   pass in the byte DGROUP:B6C2, and the loop at 078C:031D does not start the next pass before
   5 ticks have passed (MEASURED, `make pace`, traced with call probes):
