@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: td2-player help verify-input dos-disks inspect test-inspect dos-install dos-play opl-traces pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls fkeys gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price speed-profile native-check amiga-play package dos-oracle check donor-sound install-helper
+.PHONY: td2-player help verify-input dos-disks inspect test-inspect dos-install dos-play opl-traces pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls fkeys gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap menu-spin host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price speed-profile native-check amiga-play package dos-oracle check donor-sound install-helper
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -36,6 +36,7 @@ help:
 	@echo 'make predict-probe  frames predicted by sub-steps from the original pass (open work 2e), a measurement; the authority checked against a control, its plant'
 	@echo 'make sched-check    the frame scheduler itself (port_frames.c) on the host image: every frame leaves only the frame buffer, VRAM, the stack and IRQ0 changed; then the plant'
 	@echo 'make frame-cap      the frame cap on the host image: every driving pass 29 ticks or more, an uncapped control shorter; FRAME CAP PASS'
+	@echo 'make menu-spin      the select screen'"'"'s car turned by time on the host image: 2 a 29 ticks at three machine speeds; MENU SPIN PASS'
 	@echo 'make two-minutes    the copy-protection bypass on the host image: driving past 2:00 as the right answer does, a cleared flag ending at 2:00; TWO MINUTES PASS'
 	@echo 'make host-run       gate 4 (lockstep): the host image against the newest host reference to question, right and drive, then the plants'
 	@echo 'make amiga          the Amiga image amiga/out/Td3.exe (production: IRQ0 from a CIA timer, AGA 256 colours, silent, the fixed step: the world a tenth of a pass a run)'
@@ -247,6 +248,14 @@ frame-cap: host
 	@$(ENV) ulimit -t 3000; nice -n 10 python3 tools/frame_cap.py --keys '$(HOST_PLAY_KEYS)' && \
 	if nice -n 10 python3 tools/frame_cap.py --keys '$(HOST_PLAY_KEYS)' --plant > tmp/work/frame-cap-plant.log; \
 	then echo 'frame cap plant: not caught'; exit 1; else echo 'frame cap plant: caught'; fi
+
+# The select screen's car turned by time (tools/menu_spin.py, annotations/hle.csv menu_spin): on
+# the host image at three machine speeds the turn 2 a 29 ticks of the screen's game time; then the
+# plant (port_menu_spin 0, the original's add a pass) must fail.
+menu-spin: host
+	@$(ENV) ulimit -t 3000; nice -n 10 python3 tools/menu_spin.py && \
+	if nice -n 10 python3 tools/menu_spin.py --plant > tmp/work/menu-spin-plant.log; \
+	then echo 'menu spin plant: not caught'; exit 1; else echo 'menu spin plant: caught'; fi
 
 # The copy-protection bypass past two race-clock minutes (tools/two_minutes.py): the host image
 # through the bypass, the car moved and braked, to the 900th driving pass with the clock at the

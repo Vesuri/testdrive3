@@ -43,6 +43,8 @@ PORT_HLE_XDEF	macro
 	xdef	port_frames
 	xdef	port_frames_waited
 	xdef	port_delay_native
+	xdef	rt_hle_menu_spin
+	xdef	port_menu_spin
 	xdef	rt_hle_opl_delay_index
 	xdef	rt_hle_opl_delay_data
 	xdef	port_opl_delay_short
@@ -98,6 +100,33 @@ rt_hle_code_wheel:
 rt_hle_keep_right:
 	tst.b	port_copy_bypass
 	rts
+; The select screen's car turned by time (annotations/hle.csv menu_spin): the loop's
+; add byte [A92Fh], 2 once a pass (01EE:1727) replaced by 2 for each 29 ticks since the last
+; visit (DS:00A0, the game's ticks; the remainder kept), the drive's pass of the frame cap, as
+; the reference's select screen turns (28.1 ticks a pass at 1,800 cycles, MEASURED); a gap of
+; more than 4 s, 582 ticks (the screen entered again, not a frame), counts as one pass. The add's flags have no
+; reader (the next instruction tests). With port_menu_spin 0 (the host image) the add runs.
+rt_hle_menu_spin:
+	tst.b	port_menu_spin
+	beq.s	.run
+	movem.l	d0-d1,-(a7)
+	move.w	($7ffe-$a0,a3),d0	; DS:00A0, the ticks
+	move.w	d0,d1
+	sub.w	port_menu_t0,d1
+	move.w	d0,port_menu_t0
+	cmp.w	#582,d1
+	bls.s	.gap
+	moveq	#29,d1
+.gap:	add.w	d1,d1			; 2 for each 29 ticks
+	add.w	port_menu_acc,d1
+	ext.l	d1
+	divu.w	#29,d1
+	add.b	d1,($7fff-$a92f,a3)	; the car's turn, DS:A92F
+	swap	d1
+	move.w	d1,port_menu_acc
+	movem.l	(a7)+,d0-d1
+	moveq	#1,d7
+.run:	rts
 ; The driving pass's wait (its compare of the ticks since the pass began, AX, with 5) held
 ; to PORT_FRAME_CAP_TICKS: below it AX reads 0 there, so the game's own loop keeps waiting
 ; (its random step at 0000:0F30 included); at or above it the compare runs unchanged.
@@ -508,6 +537,13 @@ port_delay_native:
 	else
 	dc.b	1
 	endif
+; The select screen's turn by time (menu_spin): on in the Amiga image, off in the host image.
+port_menu_spin:
+	ifd	TD3_SYNC
+	dc.b	0
+	else
+	dc.b	1
+	endif
 ; The OPL write's delays short (opl_delay_*): on in the Amiga image, off in the host image.
 port_opl_delay_short:
 	ifd	TD3_SYNC
@@ -520,6 +556,10 @@ port_opl_delays:
 	dc.l	0
 port_start_waits:
 	dc.l	0
+port_menu_t0:			; menu_spin: the ticks at the last visit, the remainder
+	dc.w	0
+port_menu_acc:
+	dc.w	0
 ; The display start's retrace waits skipped (start_wait*): on in the Amiga image, off in the
 ; host image.
 port_start_wait_skip:
