@@ -60,6 +60,10 @@ must fail (2026-12-09, the owner's third drive: the speed 50 to 100 MPH in a fra
 wheel's mark as the screen has it (078C:12F8 keeps its position in DS:E567) is reported, its
 travel against the original's: not a check, as drawing the wheel every step (the hook untaken)
 travels as the original's with the keys (MEASURED), so nothing here would catch it.
+--crash holds the accelerator from --start into a crash, answers its pause with Enter and checks
+the car after the restart: the original's stands, and the fixed step's must (crash());
+--plant restart puts the restart's run back as any step's, so the speed and the gear saved before
+it come back: it must fail.
 --plant clock takes the race clock out of the once-a-pass table in the image
 (src/port/port_substep.c's ps_once, the span at B6BC: its length zeroed), so it is counted every
 run: the check must fail.
@@ -74,6 +78,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import substep_probe as S  # noqa: E402
+import uc as U  # noqa: E402
 
 DGROUP = S.DGROUP
 
@@ -447,12 +452,79 @@ def preview(keys, a):
     return 0
 
 
+def crash(keys, a):
+    """Into a crash (open work 2g): from --start the accelerator held until a pass runs past
+    the budget of --pause host instructions (the crash's "you have N lives left", a key
+    awaited), then the accelerator released and Enter pressed; the restart (078C:0879, T_08139)
+    sets the speed DS:124A to 0. The original's car stands after it (MEASURED: 0 over 80
+    passes, the engine speed rising from 1 a pass); the fixed step's must too: the speed 0 at
+    every head over --ticks of game time after the restart, in both. The restart comes in the
+    run after the pause's, an ordinary step; --plant restart puts its run back as any step's
+    (port_substep_restart 0), so the speed and gear saved before it come back: it must fail."""
+    seen = {}
+    for name, mode in (('original', 0), ('fixed step', 2)):
+        m = S.Machine(keys, a.start, a.tick)
+        h = m.h
+        if mode:
+            h.e.write(h.syms['port_substep'], bytes([mode]))
+            if a.plant == 'restart':
+                h.e.write(h.syms['port_substep_restart'], b'\0')
+        hits = []
+
+        @U.CODE_CB
+        def restart(uc, addr, size, user, m=m, hits=hits):
+            hits.append(m.get(0xA0, 2))
+
+        h.e.hook_range(U.HOOK_CODE, restart, h.syms['T_08139'], h.syms['T_08139'])
+        h.press('up+')
+        runs = pauses = 0
+        t0 = None
+        top = 0
+        while True:
+            try:
+                m.run_pass(a.pause)
+            except SystemExit as e:
+                if 'budget' not in str(e) or pauses:
+                    raise
+                pauses += 1
+                h.press('up-')
+                h.press('enter')
+                continue
+            runs += 1
+            if hits and t0 is None:
+                t0 = m.get(0xA0, 2)
+            if t0 is not None:
+                v = m.get(0x124A, 4)
+                top = max(top, abs(v - (1 << 32) if v >= 1 << 31 else v))
+                if (m.get(0xA0, 2) - t0) & 0xFFFF >= a.ticks:
+                    break
+            if runs > 60000:
+                break
+        seen[name] = (bool(hits), pauses, top, runs)
+        print(f"{name}: the restart {'reached' if hits else 'not reached'}, {pauses} pause(s), "
+              f"the speed after it at most {top} over {a.ticks} ticks ({runs} runs)")
+    tag = ' (crash)' + (f' (plant {a.plant})' if a.plant else '')
+    for name, (hit, pauses, top, _) in seen.items():
+        if not hit or not pauses:
+            print('SUBSTEP CHECK FAIL' + tag + f': {name}: no crash and restart on the route')
+            return 1
+    if seen['original'][2]:
+        print('SUBSTEP CHECK FAIL' + tag + ': the original\'s car moved after the restart: not the case measured')
+        return 1
+    if seen['fixed step'][2]:
+        print('SUBSTEP CHECK FAIL' + tag + f": the fixed step's car moved after the restart (speed {seen['fixed step'][2]}), "
+              'the original\'s stood')
+        return 1
+    print('SUBSTEP CHECK PASS' + tag)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--keys', required=True)
     ap.add_argument('--start', type=int, default=400)
     ap.add_argument('--ticks', type=int, default=2900)
-    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long', 'slope', 'scenery', 'near'])
+    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long', 'slope', 'scenery', 'near', 'restart'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview, host instructions')
@@ -463,9 +535,13 @@ def main() -> int:
     ap.add_argument('--scenery', action='store_true', help='off the road: the scenery\'s tables only in drawn runs (scenery)')
     ap.add_argument('--slow', type=int, help='the world run only, from the start: host instructions an IRQ0 tick (a slower machine than the original\'s --tick)')
     ap.add_argument('--floor', type=int, help="with --mode fixed, the frame's least ticks (port_substep_ticks; the host image's 6 unless set)")
+    ap.add_argument('--crash', action='store_true', help='into a crash with up held, the car after the restart (crash)')
+    ap.add_argument('--pause', type=int, default=300_000_000, help='with --crash, host instructions a pass runs before its pause is answered')
     ap.add_argument('--draw-all', action='store_true', help='with --mode fixed, every step drawn (a control)')
     a = ap.parse_args()
     keys = [tuple(x.split('=', 1)) for x in a.keys.split(',') if x]
+    if a.crash:
+        return crash(keys, a)
     if a.scenery:
         return scenery(keys, a)
     if a.near:

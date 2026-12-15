@@ -56,6 +56,7 @@ uint8_t port_substep_near = 1;    /* 0 (a harness's plant): 0E0A:5EFD every step
 uint8_t port_substep_surface = 1; /* 0 (a harness's plant): the slope left as the last drawn run's search found it */
 uint8_t port_substep_alone = 1;  /* 0 (a harness's control): every fixed step drawn */
 uint16_t port_substep_long = PS_LONG; /* PS_TICKS (a harness's plant): a frame of a pass or more not caught up */
+uint8_t port_substep_restart = 1; /* 0 (a harness's plant): the restart's run put back as any step's */
 uint8_t port_substep_level = 1;  /* 0 (a harness's plant): the drawn run's wait not held to the steps taken */
 uint16_t port_substep_scaled = 0xFFFF; /* bit n clear (a harness's plant): hook n not taken f */
 uint32_t port_substep_frames;    /* drawn runs ended (the frame end told the runtime: rt_video_frame) */
@@ -68,6 +69,7 @@ static int32_t acc;             /* ticks of the runs since the last whole pass *
 #define PS_STEPS 10
 static int32_t debt;            /* tenths of a tick of game time not yet stepped */
 static uint16_t last_now, frame_t0;
+static uint8_t restarted;         /* the restart after a crash (078C:0879) ran in this run */
 static uint8_t steps;           /* steps since the last whole pass */
 static uint16_t undrawn;        /* steps run without a drawing in a row */
 static int32_t slope_target;    /* the pitch the last drawn run's surface search aimed at */
@@ -183,11 +185,14 @@ static void head(void)
     } else {
         int32_t t = *at(PS_DGROUP + 0xB6C2, 1);
         acc += t;
-        if (t >= PS_TICKS || acc >= PS_TICKS)
+        if (restarted && port_substep_restart)
+            acc = 0;            /* the restart's run: its resets kept */
+        else if (t >= PS_TICKS || acc >= PS_TICKS)
             acc = t >= PS_TICKS ? 0 : acc - PS_TICKS;
         else
             put_back_once();
     }
+    restarted = 0;
     save_once();
 }
 
@@ -226,7 +231,10 @@ static void slope_step(void)
 /* The fixed step's head: the game time since the last head (DGROUP:00A0, its ticks) owed in
  * tenths of a tick, this run's step of 2.9 ticks taken from it; the once-a-pass changes kept
  * every tenth step, or after a run of PS_LONG ticks or more (a load, the message box's
- * wait on the BIOS ticks: put back, its trigger came again every run), whose time is not owed; the run leaves the drawing out while another step is still owed after it
+ * wait on the BIOS ticks: put back, its trigger came again every run), whose time is not owed;
+ * the run of the restart after a crash (078C:0879, hook substep_restart) begins a pass, its
+ * resets kept (it follows the pause's run, an ordinary step: put back, the car went on at its
+ * speed before the crash); the run leaves the drawing out while another step is still owed after it
  * (at most PS_LONG behind, and at most PS_LONG's steps undrawn in a row), and the
  * drawn run waits for the frame's ticks since its first step to reach port_substep_ticks (the
  * floor; 0 draws as soon as the last frame is done) and, ahead of the game time, until its step
@@ -262,7 +270,9 @@ static void head_fixed(void)
                 dash_owed = 1;  /* its dashboard comes in this run */
         } else {
             debt += (int32_t)dt * PS_STEPS;
-            if (++steps >= PS_STEPS)
+            if (restarted && port_substep_restart)
+                steps = 0;      /* the restart's run: a pass begins, its resets kept */
+            else if (++steps >= PS_STEPS)
                 steps = 0;
             else
                 put_back_once();
@@ -271,6 +281,7 @@ static void head_fixed(void)
             frame_t0 = now;     /* the last run drew: this one starts a frame */
     }
     last_now = now;
+    restarted = 0;
     slope_step();
     debt -= PS_TICKS;
     if (debt > PS_LONG * PS_STEPS)
@@ -393,6 +404,9 @@ int port_substep_hook(uint32_t id)
         return port_substep == 2 && port_substep_omit;
     case 16:                    /* 0E0A:33E8, the check near the car: once a pass */
         return port_substep == 2 && port_substep_near && !whole_pass();
+    case 17:                    /* 078C:0879, the restart after a crash: its run kept */
+        restarted = 1;
+        return 0;
     }
     return 0;
 }

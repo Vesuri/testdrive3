@@ -401,7 +401,10 @@ SUBSTEP_QUIT := $(HOST_PLAY_KEYS),@28000=esc,@28700=y
 # tables (0E0A:6FCC) built only in drawn runs and the world as the run building them every
 # step; its plant (built every step) must fail on the count. The check of the objects near
 # the car (0E0A:5EFD) once a pass, straight and with right held, the world as the run checking
-# every step; its plant must fail on the count.
+# every step; its plant must fail on the count. Into a crash with the throttle held from pass
+# 400 (--crash, open work 2g): its pause answered with Enter, the car after the restart stands,
+# as the original's; its plant (the restart's run put back as any step's) must fail on the speed
+# put back.
 SUBSTEP_HOLD := @15000=enter,@16500=enter,@19000=a,@19300=a,@19600=a,@20000=up+
 substep-check: host
 	@$(ENV) ulimit -t 6000; ok=0; pids=; \
@@ -464,7 +467,12 @@ substep-check: host
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --near --plant near \
 		> tmp/work/substep-check-near-plant.log 2>&1 & rplant=$$!; \
 	wait $$scen || ok=1; wait $$eplant && ok=1; wait $$recs || ok=1; wait $$recr || ok=1; wait $$rplant && ok=1; \
-	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant dash-plant preview preview-plant start start-plant hold speed-plant floor level-plant slow long-plant slow-climb slope-plant scenery scenery-plant near near-right near-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --crash --ticks 600 \
+		> tmp/work/substep-check-crash.log 2>&1 & crash=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --crash --ticks 600 --plant restart \
+		> tmp/work/substep-check-crash-plant.log 2>&1 & aplant=$$!; \
+	wait $$crash || ok=1; wait $$aplant && ok=1; \
+	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant dash-plant preview preview-plant start start-plant hold speed-plant floor level-plant slow long-plant slow-climb slope-plant scenery scenery-plant near near-right near-plant crash crash-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
 	echo 'the fixed step with right held (measured, open work 2f):'; grep -v '^log:' tmp/work/substep-check-fixed-right.log | tail -n 4; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-plant.log && echo 'substep check plant: caught' \
 		|| { echo 'substep check plant: not caught'; ok=1; }; \
@@ -489,7 +497,9 @@ substep-check: host
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-scenery-plant.log && grep -q "scenery's tables built" tmp/work/substep-check-scenery-plant.log \
 		&& echo 'substep check scenery plant: caught' || { echo 'substep check scenery plant: not caught'; ok=1; }; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-near-plant.log && grep -q 'the check run' tmp/work/substep-check-near-plant.log \
-		&& echo 'substep check near plant: caught' || { echo 'substep check near plant: not caught'; ok=1; }; test $$ok -eq 0
+		&& echo 'substep check near plant: caught' || { echo 'substep check near plant: not caught'; ok=1; }; \
+	grep -q "SUBSTEP CHECK FAIL.*fixed step's car moved" tmp/work/substep-check-crash-plant.log \
+		&& echo 'substep check restart plant: caught' || { echo 'substep check restart plant: not caught'; ok=1; }; test $$ok -eq 0
 
 # The world in fifths of a pass (tools/substep_probe.py, open work 2e), a measurement and not a
 # gate: from pass 400 of host-play's route, straight and with right held (from 380), 300 passes

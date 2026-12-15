@@ -562,14 +562,6 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       (the cap's wait advances it by the time, as in the original) left out of the table; the
       surface search in the world step; state carried only on routes not traced (a jump, the
       crash, the police, the finish).
-   g. The car after a crash (the owner's question, 2026-12-12: should it go on at its speed, or
-      is that the fixed step?): not yet compared with the original; no substep-check route
-      holds a crash, and the shake check's taps go on through it. One state into a crash on
-      the host image, run twice: the original's pacing (port_substep 0) and the fixed step,
-      the keys released at the crash; the passes, the position and the heading over the next
-      few seconds against each other, as `make substep-check` compares them (a crash route
-      there, with a plant). If the original's car stops and the fixed step's goes on, the
-      step's state is wrong; if both go on, that is the game.
    The gates, each with a plant: ticks unchanged (host lockstep with n frames drawn a tick
    at fixed alphas 0, 1/n, ..., RAM equal at every pass head; plant: a mixed input not put
    back); the inputs complete (on every tick of the route the frame at alpha 0 is tick
