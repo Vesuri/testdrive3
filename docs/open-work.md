@@ -581,6 +581,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       into the preview's 3D drawing, as with the preview without the car fixed in 2f. A route
       into a crash that ends the game, the preview's frame compared; plant: that state left set.
 
+   h. Other objects out of place (the owner's drives, 2026-12-15): at least one car flying
+      and a train's locomotive off its tracks. Not yet reproduced; it may be the original's own.
+      Suspect first the fixed step: the other objects' heights or track positions stepped a
+      tenth of a pass, or kept once a pass, as annotations/substep-state.csv has them. Check a
+      route past traffic and the train against the original on the host (make substep-check's
+      way: the objects' positions and heights over the same game time, within a pass's
+      change), and the original alone on the reference for the same sight; plant: one of those
+      objects' fields left out of the carried state.
+
 3. The speed work, biggest win first: towards the drawing and the present within a field on
    `a1200-030`, each change under item 2's gates. The basis (MEASURED, 2026-12-12): two aprof
    profiles of the owner's drive, 500 fields each, `a1200-030` with `--uae_mmu_model=0` (aprof
