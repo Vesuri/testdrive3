@@ -82,15 +82,18 @@ while $k < 90 && !$seen && $crashes < 8
     # of the runs, the good image's too (MEASURED). A countdown below 2 is armed here with 10h,
     # the game's own crash value, a harness input as the taps are: the game's code then shakes,
     # in that loop or at the next crash (armed at a first stop of countdown 0: no start in that
-    # loop, the next crash's at 191h, countdown 8, the drawn runs' own steps between, MEASURED).
+    # loop, the next crash's at 191h, countdown 8, the drawn runs' own steps between, MEASURED;
+    # armed again after the restart, which sets it to 1).
     set $g = *(unsigned int *)&rt_guest
     set $ds = *(unsigned short *)($g + 1)
     set $v = 0
     set $cd = *(unsigned char *)($g - ($ds * 16 + 0x9432))
     printf "TD3_SHAKE_CRASH %d countdown %d\n", $crashes, $cd
+    set $armed = 0
     if $cd < 2
       set *(unsigned char *)($g - ($ds * 16 + 0x9432)) = 0x10
       printf "TD3_SHAKE_ARMED countdown %d -> 16\n", $cd
+      set $armed = 1
     end
     set $over = 0
     while $v < 45 && !$seen && !$over
@@ -105,6 +108,16 @@ while $k < 90 && !$seen && $crashes < 8
         end
         set $v = $v + 1
       end
+    end
+    # armed and the loop over without a start: the restart after the crash (078C:084E) sets the
+    # countdown to 1, kept since 67517b3 as in the original (before it the restart's run was put
+    # back, the armed value with it carried to the next crash); armed again here, at the head
+    # after the restart, for the next crash
+    if $armed && $over && !$seen
+      set $g = *(unsigned int *)&rt_guest
+      set $ds = *(unsigned short *)($g + 1)
+      set *(unsigned char *)($g - ($ds * 16 + 0x9432)) = 0x10
+      printf "TD3_SHAKE_ARMED after the restart -> 16\n"
     end
     set $in_loop = 0
   end
