@@ -631,6 +631,8 @@ rt_hle_frame_site_road:
 rt_hle_frame_site_copy:
 	moveq	#6,d7
 frame_site:
+	tst.b	port_substep		; the (fixed) sub-step's frames come from its runs: nothing
+	bne.s	.sub			; recorded, also before its first drive (the select screen)
 	tst.b	port_frames
 	beq.s	.sub
 	movem.l	d0-d6/a0-a5,-(a7)
