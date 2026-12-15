@@ -253,6 +253,7 @@ void Audio::service()
         if ((lent & 8) && (lent & 7)) ++amiga_audio_td2_both;
     }
 #ifdef TD3_PLANT_SILENT     // the sound check's plant (tests/amiga_smoke.py): every OPL channel muted
+    (void)mask;
     fm_field(opl, keyon, 0x1ff, v);
 #else
     fm_field(opl, keyon, mask, v);
