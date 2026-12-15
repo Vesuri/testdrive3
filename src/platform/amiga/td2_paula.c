@@ -7,7 +7,8 @@
  * a fourth. A one-shot plays once to its end; a loop plays while some channel's DS:CAA9 holds its
  * effect, at least once through. The FM channels the samples replace are muted, and the voices
  * they hold are left out of the music (FM_RESERVE). The engine's period follows the engine speed
- * as Test Drive II's own (duel 0D154: 2,398,600 / the revs, 800 at least, within 130-1,800), the
+ * an octave above Test Drive II's own (duel 0D154: 2,398,600 / the revs, 800 at least, within
+ * 130-1,800; here halved, ENGINE_PERIOD_REVS), slid field by field between the passes' values, the
  * revs 9 x DS:1298, as TD3's tachometer reads it (MEASURED on the host: 125, 222, 305, 500 and
  * 772 read 1,000, 2,000, 3,000, 4,000 and 7,000 RPM); the siren's sweeps between 14,000 and 23,000 by a hundredth a
  * field, over the sample's 24 bytes (duel CF8E-D04E, its Doppler term left out). */
@@ -20,6 +21,12 @@
 #define CLOCK_PAL 3546895u
 #define CLOCK_NTSC 3579545u
 #define NONE 0xff
+/* The engine's period: Test Drive II's 2,398,600 / the revs (duel 0D154) halved, an octave
+ * higher (the owner, 2026-12-15: Test Drive II's mapping sounded too low), within 124 (Paula's
+ * floor, PERIOD_FLOOR) and 900. */
+#define ENGINE_PERIOD_REVS 1199300u
+#define ENGINE_PERIOD_MIN 124
+#define ENGINE_PERIOD_MAX 900
 
 const char *const td2_names[TD2_SOUNDS] = {"crash", "shortcrash", "Bump", "Squeal", "radar", "siren", "f40engine"};
 
@@ -102,12 +109,29 @@ int td2_ready(const int8_t *quiet)
     return 1;
 }
 
-static uint16_t engine_period(uint16_t engine)
+/* The engine speed changes once a pass (annotations/substep-state.csv, DS:1298), a few times a
+ * second; the revs slide to each new value over the fields the last change took (1-25), so the
+ * pitch moves every field. Revs in 1/256ths. */
+static int32_t revs_now, revs_step;
+static uint16_t revs_target, revs_since;
+
+static uint16_t engine_period(uint16_t engine, uint8_t restart)
 {
-    uint32_t revs = 9u * engine, per;
+    int32_t target = (int32_t)(9u * engine) << 8;
+    uint32_t revs, per;
+    if (revs_since < 25) ++revs_since;
+    if (restart) {
+        revs_now = target, revs_step = 0, revs_target = engine, revs_since = 0;
+    } else if (engine != revs_target) {
+        revs_step = (target - revs_now) / (int32_t)revs_since;
+        revs_target = engine, revs_since = 0;
+    }
+    revs_now += revs_step;
+    if ((revs_step > 0 && revs_now > target) || (revs_step < 0 && revs_now < target)) revs_now = target;
+    revs = (uint32_t)revs_now >> 8;
     if (revs < 800u) revs = 800u;
-    per = 2398600u / revs;
-    return (uint16_t)(per < 130 ? 130 : per > 1800 ? 1800 : per);
+    per = ENGINE_PERIOD_REVS / revs;
+    return (uint16_t)(per < ENGINE_PERIOD_MIN ? ENGINE_PERIOD_MIN : per > ENGINE_PERIOD_MAX ? ENGINE_PERIOD_MAX : per);
 }
 
 static uint16_t siren_period(struct play *p)
@@ -199,7 +223,7 @@ uint16_t td2_field(const uint8_t *id, const uint8_t *starts, const uint8_t *play
     /* The engine: whenever a channel plays it, on its own voice. */
     if (held(playing, ENGINE_EFFECT)) {
         if (!engine_on) ++td2_starts;
-        fill(&voice[ENGINE_VOICE], &samples[TD2_ENGINE], !engine_on, 1, engine_period(engine));
+        fill(&voice[ENGINE_VOICE], &samples[TD2_ENGINE], !engine_on, 1, engine_period(engine, !engine_on));
         *lent |= 1u << ENGINE_VOICE;
         mask = (uint16_t)(mask | FM_RESERVE(ENGINE_VOICE));
         engine_on = 1;
