@@ -57,8 +57,6 @@ volatile uint32_t amiga_audio_td2_starts = 0;  // samples started (td2_starts), 
 volatile uint32_t amiga_audio_td2_fields = 0;  // fields with a voice lent to a sample
 volatile uint32_t amiga_audio_td2_engine = 0;  // fields with the engine's sample on voice 3
 volatile uint32_t amiga_audio_td2_both = 0;    // fields with the engine's sample and another together
-volatile uint32_t amiga_audio_td2_music = 0;   // fields with a music voice audible, the FM halved
-volatile uint32_t amiga_audio_td2_loud = 0;    // fields with a music voice above half volume (none expected)
 }
 
 extern "C" {
@@ -259,25 +257,6 @@ void Audio::service()
 #else
     fm_field(opl, keyon, mask, v);
 #endif
-    if (td2) {
-        // With the samples the FM plays 6 dB lower, the music under the effects at full volume
-        // (the owner, 2026-12-15: the engine was hard to hear; X-Wing and Wing Commander 2 halve
-        // theirs at build time, FM_LEVEL_SHIFT, here only with TD2, so the AdLib choice keeps
-        // the full range). Rounded up: a voice at 1 stays audible.
-        bool music = false, loud = false;
-        for (uint16_t k = 0; k < FM_VOICES; ++k) {
-            if (lent & (1u << k)) continue;
-#ifndef TD3_PLANT_TD2_FM_FULL   // the TD2 check's plant (tests/amiga_smoke.py): the FM at full volume
-            v[k].volume = (uint8_t)((v[k].volume + 1) >> 1);
-            for (uint16_t s = 0; s < v[k].steps; ++s) v[k].step[s].volume = (uint8_t)((v[k].step[s].volume + 1) >> 1);
-#endif
-            if (v[k].loop && v[k].volume) music = true;
-            if (v[k].volume > 32) loud = true;
-            for (uint16_t s = 0; s < v[k].steps; ++s) if (v[k].step[s].volume > 32) loud = true;
-        }
-        if (music) ++amiga_audio_td2_music;
-        if (loud) ++amiga_audio_td2_loud;
-    }
     for (uint16_t k = 0; k < FM_VOICES; ++k) {
         if (lent & (1u << k)) v[k] = t[k];     // a sample's voice: the next vertical blank, no delay
     }
