@@ -226,6 +226,7 @@
 #define FM_RHYTHM 1                 /* the songs strike rhythm-mode drums (BDh bit 5; the smoke's drums gate) */
 #define SB_QUEUE 0                 /* no Sound Blaster */
 #define FM_LEVEL_SHIFT 6           /* the melodic voices 6 dB lower, under the Test Drive II samples (docs/design.md, Sound) */
+#define FM_DRUM_LEVEL_SHIFT 1      /* the rhythm drums 6 dB lower at render, with the melodic voices (docs/design.md, Sound) */
 #define FM_RESERVE_SLOTS 0
 #ifndef FILE_BUFFER_BYTES
 #define FILE_BUFFER_BYTES 16384u
