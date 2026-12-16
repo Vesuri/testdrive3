@@ -118,6 +118,7 @@ class Machine:
         return dict(mem=[(a, h.mem(a, b - a)) for a, b in self.ranges()],
                     regs={r: h.r(r) for r in REGS}, ticks=self.ticks,
                     py=dict(pit=h.pit, vga=h.vga_reads, free=h.free, presents=h.presents,
+                            crtc_start=h.crtc_start,
                             next_file=h.next_file, keys=list(h.key_queue), counts=dict(h.counts),
                             files={k: (f, f.pos) for k, f in h.files.items()},
                             written={k: bytes(v) for k, v in h.written.items()}))
@@ -131,6 +132,7 @@ class Machine:
         self.ticks = s['ticks']
         p = s['py']
         h.pit, h.vga_reads, h.free, h.presents = p['pit'], p['vga'], p['free'], p['presents']
+        h.crtc_start = p['crtc_start']
         h.next_file, h.key_queue, h.counts = p['next_file'], list(p['keys']), dict(p['counts'])
         h.files = {}
         for k, (f, pos) in p['files'].items():
@@ -139,8 +141,16 @@ class Machine:
         for k, v in p['written'].items():
             h.written[k][:] = v
 
-    def run_pass(self, budget=200_000_000):
-        """From the head to the next visit of it, IRQ0 every tick from here."""
+    def post_tick(self):
+        h = self.h
+        self.ticks += 1
+        h.post(8)
+        if self.ticks % 2 == 0:
+            f = struct.unpack('>I', h.mem(h.syms['rt_fields'], 4))[0]
+            h.e.write(h.syms['rt_fields'], struct.pack('>I', (f + 1) & 0xFFFFFFFF))
+
+    def run_pass(self, budget=200_000_000, *, instruction_clock=True):
+        """Run to the next head. With an external clock its hooks post the ticks."""
         h = self.h
         done = 0
         first = True
@@ -148,25 +158,24 @@ class Machine:
             self.armed = not first
             self.e_stop_at = False
             pc = h.r('pc')
+            count = 1 if first else min(budget - done, self.tick if instruction_clock else budget)
             # the first instruction (the head itself) runs unarmed
-            h.e.start(pc, 0xFFFFFFFF, count=1 if first else self.tick)
+            h.e.start(pc, 0xFFFFFFFF, count=count)
+            done += count
             if first:
                 first = False
-                done += 1
+                if not instruction_clock:
+                    h.key_fill()
                 continue
             if self.e_stop_at:
                 self.armed = False
                 return
             if h.exit is not None or h.stop_why:
                 raise SystemExit(f'substep probe: the run ended: {h.stop_why or h.exit}')
-            done += self.tick
-            if h.divisor:
-                self.ticks += 1
-                h.post(8)
-                if self.ticks % 2 == 0:
-                    f = struct.unpack('>I', h.mem(h.syms['rt_fields'], 4))[0]
-                    h.e.write(h.syms['rt_fields'], struct.pack('>I', (f + 1) & 0xFFFFFFFF))
-            h.key_fill()
+            if instruction_clock:
+                if h.divisor:
+                    self.post_tick()
+                h.key_fill()
         raise SystemExit('substep probe: a pass over its budget')
 
     def get(self, off, n):

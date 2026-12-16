@@ -662,6 +662,14 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_scenery
 	xdef	rt_hle_substep_near
 	xdef	rt_hle_substep_restart
+	xdef	rt_hle_substep_grade
+	xdef	rt_hle_substep_shake
+	xdef	rt_hle_substep_shake_save
+	xdef	rt_hle_substep_drive_begin
+	xdef	rt_hle_substep_drive_end
+	xdef	rt_hle_substep_animation
+	xdef	rt_hle_substep_car_draw
+	xref	port_substep_car_clock
 	xref	port_substep_hook
 	xref	port_rem_obj
 	xref	port_substep_scaled
@@ -685,8 +693,12 @@ rt_hle_frame_site_background:
 	moveq	#3,d7
 	bra.s	frame_site
 rt_hle_frame_site_cars:
+	cmp.b	#1,port_substep_car_clock
+	beq.s	.clock
 	moveq	#4,d7
 	bra.s	frame_site
+.clock:
+	rts				; EQ: run the animation even when drawing is skipped
 rt_hle_frame_site_road:
 	moveq	#5,d7
 	bra.s	frame_site
@@ -829,6 +841,21 @@ rt_hle_substep_near:
 	bra.s	substep
 rt_hle_substep_restart:
 	moveq	#17,d7
+	bra.s	substep
+rt_hle_substep_grade:
+	moveq	#18,d7
+	bra.s	substep
+rt_hle_substep_shake:
+	moveq	#19,d7
+	bra.s	substep
+rt_hle_substep_shake_save:
+	moveq	#20,d7
+	bra.s	substep
+rt_hle_substep_drive_begin:
+	moveq	#21,d7
+	bra.s	substep
+rt_hle_substep_drive_end:
+	moveq	#22,d7
 substep:
 	tst.b	port_substep
 	beq.s	.run
@@ -843,6 +870,15 @@ substep:
 	tst.l	d7
 	rts
 .run:	cmp.w	d7,d7
+	rts
+
+rt_hle_substep_animation:
+	cmp.b	#2,port_substep_car_clock
+	seq	d7
+	tst.b	d7			; NE: keep the phase from this pass's first step
+	rts
+rt_hle_substep_car_draw:
+	tst.b	port_substep_omit	; NE: clocks updated, return without drawing
 	rts
 
 ; The tick delay (annotations/hle.csv tick_delay, src/port/port_delay.c): with

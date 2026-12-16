@@ -366,202 +366,25 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       faster frame (towards 2 fields a run); state the traces did not reach (other routes,
       the crash, the police, the finish, the menus' loops); steering input read each run (the
       target's step is taken f, but the game turns a pass after it reads the key).
-   f. The fixed step (the owner's question, 2026-12-09): the world alone stepped a tenth of a
-      pass, as many steps a frame as fields the last frame took, and the frame drawn once. In
-      order: (1) the world without the drawing, (2) the generated world's calls run N times a
-      frame at f = 1/10 through the substep hooks, the keys read each step, (3) native code
-      only where a profile shows the cost. (1), measured on the host (`make world-alone`,
-      `tools/world_alone.py`; source inventory, "The world alone"): the world's calls cost
-      12,700-19,600 guest instructions a pass of the 121,000-465,000 at the main level
-      (pass maps of 150, 400, 1050, 118 near the red car, 420 a stretch load, 380 left and
-      460 right; 63,000 in a stretch load's pass, 427,000 in the message box's, which waits;
-      DERIVED from `make pass-map`'s counts), 5-8%. The drawing left out of 2 passes in 3
-      leaves every head equal with its effects synced (left, right; the plant caught); left
-      unsynced, as between frames, the player's state stays equal straight (60 passes, and
-      225 with 9 in 10 left out) and with left pressed and released (60), but where the
-      surface under the car changes (BA4F 0Fh to 10h, BC90, from the background's search
-      0E0A:367A and 397B) the world takes the last drawn value: with left held the speed
-      runs 960 ahead the next pass (2 in 3 left out) and the runs part from pass 423; with 9
-      in 10 left out the error grows each pass to the next drawn one (MEASURED). So the world
-      runs alone, and what lies under the car comes up to a frame late (INFERRED: a frame is
-      up to a third of a pass at 10 ticks). Open: the surface search taken out of the
-      background (a world call finding what 397B finds, or the lag accepted after a drive);
-      the projection's span from 6610, read by 0E0A:13F9D in the same pass, unsynced it
-      differs at every head but reached nothing measured; the message box's pass (its wait
-      on the BIOS ticks) parts the runs by time, as in `make skip-draw`.
-      (2), the fixed step (`src/port/port_substep.c`, port_substep 2; the default image since the
-      owner's decision of 2026-12-09, `make amiga`, `amiga/out/Td3.exe`; `make amiga-fixed
-      FIXED_TICKS=<n>` another frame's least ticks, 0 by default as the image's): each run of
-      the loop a tenth of a pass (the substep hooks at f = 1/10, the once-a-pass changes kept
-      every tenth step, or after a run of 146 ticks (1 s) or more, whose time is not owed: kept
-      every step, the message box's trigger came back and every run waited 248 ticks), the
-      game time owed in tenths of a tick, the drawing left out (the frame_site hooks skip
-      their calls) while another step is owed, the drawn run waiting for the frame's ticks
-      since its first step, the cap below 5 ending the original's wait. On `a1200-030` over
-      800 runs of the smoke's route: 50.3 steps a second; FIXED_TICKS 10, 14.3 frames a
-      second (3 fields 116, 4 fields 108, 5 fields 2; 3 or 4 steps a frame), 6, 16.5 (2 to 5
-      fields) (MEASURED). `make substep-check` (`--mode fixed`) on the host: straight, passes
-      +100 and the clock +20.0 s as the original's, the position 132 off (a pass's travel
-      445); the plant caught; with right held passes +92 and the clock 18.4 s as the
-      sub-stepped world's, but the position 1343 off and the heading 948 off, over the
-      check's three passes (811) and two passes of turn (669) (MEASURED). The probe at 10
-      sub-steps a pass, every one drawn (`make substep-probe`'s tool, --k 10, the generator
-      synced) parts by 170 in position and 523 in heading over those 92 passes, k = 2 by 235
-      and 561, so the finer step alone does not make the fixed step's drift; what lies under
-      the car taken a frame late does (INFERRED: the probe syncs the generator, the check does
-      not). The owner's drive (2026-12-09): the pitch flipped every frame. The pitch DS:9445
-      gains its rate DS:9443 each pass (096F:0760: the slope under the car from BC91, or 3 a
-      pass nose down in the air) and the filter 128C on the ground, and the vertical speed
-      DS:1256 gravity (096F:04EF) and the road's push (071E), all carried from pass to pass but
-      not in the traces' flat routes, so each step added a whole pass's change: now taken f
-      (the substep_pitch_rate, pitch_filter, fall and spring hooks). `make substep-check`
-      (`--climb`) over the climb from pass 1008 (the original's pitch 0 to 15, at most 7 a pass):
-      at most 7 between frames in both modes; the plant (those hooks untaken) 162, caught
-      (MEASURED). The owner's second drive (2026-12-09, a recording): the odometer about ten
-      times too fast, a lurch to full speed at a shift, the opponent lost, the car shaking at
-      idle and its nose bobbing on the level, the main select screen's car preview without the
-      car after the race was left. The dashboard's four calls (078C:0267-0277: the gauges' and
-      the shifter's steps a call, the trip DS:1182 gaining |DS:124A| a call at 078C:1964) are no
-      frame site, so they ran every step: now only in the run that completes a pass
-      (substep_dash), as the original's once a pass; they draw straight to the screen, which
-      keeps the last; the trip within 0.04 tenths of the original's (4.31 against 4.35 over
-      2,900 ticks), its plant (every run) 43.17, caught; with it the position 351 off instead of
-      132, so the dashboard's calls reach the drive (MEASURED). The frame sites' flag stayed set
-      when the race was left mid-run and the preview (the same 3D drawing, sites 11472-11485)
-      was left out: now its own flag (port_substep_omit), cleared by the run's frame copy;
-      `make substep-check --preview`: 1,435 sites reached outside the loop, none left out; the
-      old flag emulated, 700, caught, and its picture the owner's (MEASURED). The traces over the
-      start and idle (passes 113-362), straight (441-740) and right held (381-630) found 54 more
-      spans carried from pass to pass (the objects' state AA72-AAC2 and AD05-AD47, the
-      opponents' counters, the shift B68A-B68B, the race's start B6BB, the pass counter's high
-      byte BCEE; annotations/substep-state.csv), counted every step until now; kept once a pass,
-      the race never started: the key (DS:9111, taken by 0000:0F58 and dispatched by
-      0E0A:0092) was taken by runs put back and lost, so the key's poll now comes only in the run
-      that completes a pass (substep_keys), as the original's once a pass. `make substep-check
-      --start-race` at 160,000 host instructions a tick (runs of 6 ticks, as short as
-      a1200-030's): from the car standing over 6,000 ticks the clock 14.8 s against 14.6, the
-      gear as the original's, the position 282 off (a pass 120); the plant (the key every run)
-      846, caught; over 12,000 ticks the passes equal and the position within 2 of 1,466 (its
-      high word) (MEASURED). The fixed step's climb is now bounded a step (at most 1 against the
-      original's 7 a pass; the plant 18), as a host frame spans 22-35 ticks, more than a pass
-      (one of 30 ticks changed the pitch 8, reported). The owner's third drive (2026-12-09, a
-      recording): the speed 50 to 100 MPH and the engine to its top in a frame, and the
-      steering wheel's mark jumping while steering. The speed DS:124A is a dword (096F:103E-10A6
-      adc/sbb its high word, 078C:0471 tests both) but its once-a-pass span was 2 bytes, as
-      the traces saw only bytes that changed: past 16 bits every step added the low word's
-      carry. With the throttle held from the start on the host, the original's speed crosses
-      16 bits smoothly (62,594, 67,636, 74,706 a pass), the old fixed step's goes 65,230,
-      136,416, 190,630, 319,742 in three passes, the gear 5 to 7 (MEASURED). Every span is now
-      widened to the code's access widths (the generated IR's direct accesses: the speed 4,
-      the engine words DS:1298 and 129A, 1244, A1A9, A431-A434, the history B96F-B97E), and the
-      steering input's carried state DS:B6B8-B6BA (the steering's step, 1 to 3 while held; the
-      last call's keys) added. `make substep-check` adds the throttle held from the start
-      (SUBSTEP_HOLD, --start-race over 7,000 ticks): the speed's top equal to the original's
-      (284,010), the clock 21.8 s against 21.6, the position 1,731 off (a pass 1,688), the gear
-      as the original's; its plant (the speed's span 2 bytes) 319,780, the run stalled at tick
-      22,620 (a stall in the window now fails the check), caught; steered both ways at speed
-      the top 197,196 against 187,416 (at most 8,488 a pass) (MEASURED). The start check's gear is now the gear,
-      DS:B68B (it read DS:1292, a speed magnitude from 096F:02C1-02FF). The wheel's drawing
-      (078C:12F8, the image and the mark straight to the screen at DS:E2EA, after each of the
-      pass's three input calls) now comes with the dashboard, once a pass (substep_wheel), as
-      E2EA is put back at the other steps. Not reproduced on the host: with the keys the mark
-      moves along the rim without a reversal in the original and in the old fixed step alike
-      (504 frames), and drawing it every step travels as the original's (96), so no check
-      covers it; the recording's mark hops between the centre and one place left, as the
-      joystick's path sets E2EA from the axis outright (0E0A:09CB) (INFERRED: the joystick, its
-      timed gameport read now made every step, and the host has no gameport). With the steering
-      at speed the position parts from the original's (13,872 off, a pass 886: the known gap
-      with the steering, below). `make substep-check` fails on the sub-stepped run with right
-      held (port_substep 1, make amiga-25's): passes +83 against the original's +92, the clock
-      16.6 s against 19.2, at 8bc404d as now and with this change's spans, hooks and B6B8 all
-      undone in the image (MEASURED); the cause not yet found (not B6C2, not in the table).
-      Straight it now fails too (129 runs, passes +98 against +100), at 53eb23a as with the
-      near check's change (MEASURED); not yet looked into.
-      The frame's floor (port_substep_ticks) can be 0, the frame drawn as soon as the last is
-      done and its steps as many as its time owes (the owner's question, 2026-12-10): a drawn
-      run past what is owed (debt below 0, a frame shorter than its step's 2.9 ticks) now also
-      waits until its step is owed, else a fast machine runs the world ahead. `make
-      substep-check` --floor 0, straight: at 640,000 instructions a tick (runs shorter than a
-      step) 1,000 runs, all drawn, passes +100, clock +20.0 s and the position 0 off as the
-      original's; at 160,000 999 runs, 722 drawn, the position 45 off; at 40,000 983, 123 drawn,
-      passes +99, 749 off (a pass 445); its plant (that wait left out) passes +149 and the
-      clock +81.0 s, caught (MEASURED). The floor 0 is the default image's (the owner, 2026-12-10,
-      after driving it; FIXED_TICKS 10 was before). A slow machine's frame is caught up in full up
-      to 1 s (port_substep_long; it was a pass, 29 ticks, so on `a1200-fast` the car hardly moved,
-      the owner's report), and at most 1 s of steps run undrawn in a row: `make substep-check`
-      --slow 30000 (frames of about 50 ticks), straight: 992 runs, 58 drawn, passes +100, clock
-      +20.0 s, the position 351 off as the original's at 40,000; its plant (the old bound) passes
-      +95 and the position 40,248 off, caught; at --slow 15,000 the world alone is slower than the
-      game time (518 runs, 6 drawn, passes +52) and no bound keeps the pace (MEASURED). Not yet
-      measured: the rate on `a1200-030`. On `a1200-fast` (the owner's drive, 2026-12-10: the nose
-      up in some frames while driving) the world alone is slower than the game time: a drawn
-      run every 51 steps (the undrawn bound), about 2.7 fields a step against the 1 owed, and
-      the pitch at the drawn runs over a flat start 4, 17, -37, 74, -7, 37, -40, 60, the horizon
-      rows 31 to 104 (MEASURED, a GDB fixture at the loop's head). The cause: the slope under the
-      car (BC91, the pitch's rate on the ground) is the background's search (0E0A:64E0-64FE, in
-      the drawing) of the road's pitch less the pitch DS:9445, at most 24 either way, set once a
-      drawn run; the steps between kept adding it past the road's pitch. Now the drawn run's aim
-      (BC91 plus the pitch) is kept and the difference taken again from the pitch at each pass's
-      first step, given to its ten (port_substep.c slope_step; taken every step it closed a tenth
-      of the gap a step, not the original's pass, and hid the pitch plant): on `a1200-fast` the pitch 1 to 8 and the horizon rows 53 to 59
-      over the same drive; `make substep-check` --climb --slow 30000: the pitch 0 to 15 and its
-      travel over the frames 15 as the original's over its passes, its plant (the slope as found)
-      23, caught (MEASURED). Keeping the drawing's calls every step instead (the projection and
-      the background) sent the pitch nose down (-15 a frame, the car as in the air) and each
-      step cost a frame's time (MEASURED): not the way. The aim itself is still the last drawn
-      run's. Open: the speed up a hill: the original from 55 to 46 (DS:124A's bits 8-23) over
-      the climb from pass 1008, the fixed step 55 throughout, at every rate (40,000, 160,000 and
-      640,000 instructions a tick; MEASURED), so the slope's pull on the speed comes from another
-      of the drawing's values, not yet found. On `a1200-fast` with the throttle held
-      (`monitor key 4c 1`) the runtime stopped once in two drives after about 9 s: "IRQ 1 for the
-      program's INT 09h handler with no keyboard event": cia_key lowered the level before claiming
-      IRQ0 (rt_irq0_running), so a nested CIA tick delivered the key it had found; now claimed
-      first, as Ultima Underworld's 1ea670d (two 30 s drives without it, MEASURED; a race, not
-      gated). Off the road (the owner's drive on `a1200-fast`, 2026-12-10: the drawing slowed to a
-      crawl, the world went on) the scenery's tables (0E0A:6FCC, called at 0E0A:76C9 before the
-      drawing's 0E0A:33C2, read by the projection, the objects, the cars and the road) cost 42,000
-      instructions a pass against too few to show on the road (MEASURED: make pass-map, pass 421
-      with right held), and they were built every step; now only in a run that draws
-      (substep_scenery, port_substep_omit): the undrawn step 12,672 instructions off the road
-      against 12,506 on it (the fixed step's steps mapped, pass 421); `make substep-check`
-      --scenery: 135 builds in 823 runs (135 drawn), the world 41 off and the heading 54 off the
-      same run building them every step (a pass 352), its plant caught (MEASURED); so a little of
-      the tables reaches the world (INFERRED: through 13F9D or 0E0A:4C5F). The screen's shake
-      (0E0A:0EA0 from 0E0A:75FE, the CRTC start on the AGA copper) is in the drawing: counted
-      down once a drawn run, not once a pass (44 in 126 drawn runs against the original's 33 in
-      83 passes, MEASURED), so its pace follows the frame rate. Open. The undrawn step's largest part,
-      9,600 of 12,600 instructions, is 0E0A:4C5F (called at 0E0A:33CC: the object and car
-      records near the car, A431-A488, B331-B396, BA8C-BA8F, read by the drawing, the check
-      0E0A:5EFD and the next pass's 156CA). Built only in runs that draw or complete a pass, the
-      undrawn step fell from 0.25 ticks to 0.03 straight and 0.58 to 0.09 with right held (at
-      40,000 instructions a tick), but from the race's start with the throttle held
-      (`substep-check`'s hold) the fixed run went over a pass's budget at tick 22,568, the clock
-      15.8 s against 21.6 s and the speed's top 227,760 against 284,010 (MEASURED): something
-      reads the records between drawn runs (INFERRED: the opponent beside the car at the start);
-      not found, so they are built every step. Open. The check 0E0A:5EFD runs once a pass, in
-      the run completing it, as in the original (substep_near): run every step, its count
-      followed the drawing, and off the road the world was 41 off and the heading 54 off the same
-      fixed step building the scenery every step (bee49db); now 0 and 0. `make substep-check
-      --near`: the check run 99 times in 992 runs (100 completing a pass), the undrawn step 0.20
-      ticks against 0.25 straight and 0.63 against 0.67 with right held, the world within 135 and
-      0 straight, 23 and 24 with right held of the run checking every step; its plant caught
-      (MEASURED). Open: the fixed step with right held against the
-      original (reported, not gated): 769 off and heading 526 at bee49db, now 1,320 and 1,062; that
-      comparison has moved with changes away from the steering before (1,343, 818, 769), the
-      route amplifying small differences off the road; not yet understood. Open, the same for
-      `substep-check`'s gated --scenery and --near with right held: each compares two runs of one
-      image, and those part by when the ticks fall (posted every 40,000 instructions): with 3a's
-      port files and the rest at 3d both fail (heading 97 and 512 off), 3d passes both (28 and
-      28), and open work 3f, the same values from fewer instructions, fails both (550 and 496)
-      (MEASURED, 2026-12-12); their pass or failure follows the instruction counts, not the
-      change. A check of the off-road world that holds the steps' drawn and undrawn pattern equal
-      between its two runs is the fix. Open: the owner's drive again (the
-      opponent and the shaking are not reproduced on the host, only their causes' kind; the
-      wheel's mark with the joystick); the 3D drawing's own counters a drawn frame (BC82-BC83, a blink, and
-      BC85, 0E0A:4C7D-4C99) run at the frame rate, not the pass rate; the generator DS:00D2
-      (the cap's wait advances it by the time, as in the original) left out of the table; the
-      surface search in the world step; state carried only on routes not traced (a jump, the
-      crash, the police, the finish).
+   f. Fixed-step fidelity beyond the tested routes. The fixed step is the default, with
+      the game's world run in tenths of a pass and the drawing left out while steps are
+      owed ([source inventory](source-inventory.md), "The fixed step"). Left:
+      - The surface search lives in the background draw (0E0A:367A, 397B and 64E0).
+        Physics uses the last drawn surface (BA4F, BC90, BC91). The host drive with
+        right held diverges off the road, where the same surface can feed several
+        steps before the next draw. Over 2,900 ticks the fixed step was 1,005 off in
+        position and 830 off in heading, against limits of 811 and 669 (MEASURED).
+        Isolate the search and check its outputs against
+        the original, including the slope and surface changes. The span from 6610
+        read by 0E0A:13F9D also differs on undrawn steps, with no effect measured yet.
+      - The nearby records from 0E0A:4C5F still need to be built every step. Restricting
+        them to drawn steps and steps completing a pass stalled the start under held
+        throttle and capped the speed at 227,760 against 284,010 (MEASURED). Identify
+        the reader before trying to defer the builds again.
+      - Reproduce the owner's idle shake and joystick wheel jumps, and check state
+        carried on a jump, police stop or finish. The random generator DS:00D2
+        advances in the cap wait and follows its timing, which differs with the
+        draw schedule.
    The gates, each with a plant: ticks unchanged (host lockstep with n frames drawn a tick
    at fixed alphas 0, 1/n, ..., RAM equal at every pass head; plant: a mixed input not put
    back); the inputs complete (on every tick of the route the frame at alpha 0 is tick

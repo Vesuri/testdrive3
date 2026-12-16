@@ -40,6 +40,10 @@ more than a pass (reported). --plant pitch leaves the pitch's and the vertical s
 (port_substep_scaled), so each run adds a whole pass's change: it must fail (2026-12-09, the
 owner's drive: the pitch flipping every frame).
 
+On the ordinary fixed-step climb the closing speed must also be within three of the
+original's largest per-pass speed changes. --plant grade restores the per-step starting
+height, which loses most of the rise used to compute drag.
+
 Every run also checks the trip (the odometer, 078C:193A, in the dashboard's calls, which the
 original makes once a pass): its distance within three passes of the original's. --plant dash
 leaves the dashboard hook untaken (port_substep_scaled bit 12), so the dashboard runs every run
@@ -64,6 +68,11 @@ travels as the original's with the keys (MEASURED), so nothing here would catch 
 the car after the restart: the original's stands, and the fixed step's must (crash());
 --plant restart puts the restart's run back as any step's, so the speed and the gear saved before
 it come back: it must fail.
+--shake arms the driving loop's four-pass shake from the same checkpoint in the original
+and fixed-step runs. It compares countdown values, display starts and tick spacing.
+--plant shake lets each sub-step call the shake as before.
+--animation compares the driving car animations at whole-pass boundaries with a changing
+draw schedule. --plant animation returns the counters to the draw clock.
 --plant clock takes the race clock out of the once-a-pass table in the image
 (src/port/port_substep.c's ps_once, the span at B6BC: its length zeroed), so it is counted every
 run: the check must fail.
@@ -139,6 +148,212 @@ def run(keys, start, ticks, on, plant, mode=1, alone=True, tick=40_000, floor=No
                 trip=trip(m) - t0, pass_trip=abs(S.signed(m.get(0x124A, 2), 1 << 16)) / max(m.get(0x946F, 4), 1))
 
 
+class StepClock:
+    """Supply the same ticks at guest waits in both runs of a fixed-step check."""
+
+    DRAW_TICKS = 8
+
+    def __init__(self, machine):
+        self.machine = machine
+        h = machine.h
+        self.skip = h.syms['port_substep_skip']
+        self.waits = []
+        frame_at = h.syms['T_07BDD']
+
+        @U.CODE_CB
+        def frame_wait(uc, addr, size, user):
+            # Allow eight game ticks for a drawn step and one for an undrawn one.
+            # A further visit to the wait spends one tick until the cap is met.
+            ticks = 1 if h.mem(self.skip, 1)[0] or any(at == frame_at for at, _ in self.waits) else self.DRAW_TICKS
+            self.waits.append((addr, ticks))
+            for _ in range(ticks):
+                machine.post_tick()
+
+        @U.CODE_CB
+        def delay_poll(uc, addr, size, user):
+            # A modal delay's repeated INT 1Ah poll advances one BIOS tick.
+            self.waits.append((addr, 8))
+            for _ in range(8):
+                machine.post_tick()
+
+        for label, hook in (('T_07BDD', frame_wait), ('T_16D46', delay_poll)):
+            at = h.syms[label]
+            h.e.hook_range(U.HOOK_CODE, hook, at, at)
+            h.e.drop_blocks(at, at + 2)
+
+    def step(self):
+        m = self.machine
+        self.waits = []
+        m.run_pass(budget=5_000_000, instruction_clock=False)
+        if not self.waits:
+            raise SystemExit('substep check: no clocked wait in the fixed step')
+        return tuple(self.waits), m.h.mem(self.skip, 1)[0]
+
+
+def matched_steps(keys, a, label, option, disable_value, plant):
+    """Count guest calls from one checkpoint with the optimization off and on."""
+    m = S.Machine(keys, a.start, a.tick)
+    h = m.h
+    checkpoint = m.save()
+    step_clock = StepClock(m)
+    at = h.syms[label]
+    seen = 0
+
+    @U.CODE_CB
+    def count_call(uc, addr, size, user):
+        nonlocal seen
+        seen += 1
+
+    h.e.hook_range(U.HOOK_CODE, count_call, at, at)
+    h.e.drop_blocks(at, at + 2)
+    out = []
+    for disabled in (True, a.plant == plant):
+        m.restore(checkpoint)
+        h.e.write(h.syms['port_substep'], b'\x02')
+        if disabled:
+            h.e.write(h.syms[option], disable_value)
+        seen = 0
+        a0, c0, p0 = m.get(0xA0, 2), clock(m), m.get(0xBCED, 1)
+        x, z, hd, lo = m.get(0x125A, 4), m.get(0x125E, 4), m.get(0x1246, 2), pitch(m)
+        hi = lo
+        drawn = whole = moved = turned = 0
+        schedule = []
+        while (m.get(0xA0, 2) - a0) & 0xFFFF < a.ticks:
+            previous_pass = m.get(0xBCED, 1)
+            tick = m.get(0xA0, 2)
+            waits, skipped = step_clock.step()
+            schedule.append((waits, skipped, (m.get(0xA0, 2) - tick) & 0xFFFF))
+            drawn += not skipped
+            whole += m.get(0xBCED, 1) != previous_pass
+            nx, nz, nh = m.get(0x125A, 4), m.get(0x125E, 4), m.get(0x1246, 2)
+            moved += abs(nx - x) + abs(nz - z)
+            turned += abs(S.signed(nh - hd, 1 << 16))
+            x, z, hd = nx, nz, nh
+            p = pitch(m)
+            lo, hi = min(lo, p), max(hi, p)
+        out.append(dict(schedule=schedule, runs=len(schedule), drawn=drawn, whole=whole, built=seen,
+                        x=x, z=z, heading=hd, moved=moved, turned=turned, lo=lo, hi=hi,
+                        passes=(m.get(0xBCED, 1) - p0) & 0xFF, clock=clock(m) - c0))
+    return out
+
+
+def schedule_errors(control, checked):
+    if control != checked:
+        first = next((i for i, (a, b) in enumerate(zip(control, checked)) if a != b),
+                     min(len(control), len(checked)))
+        return [f'the tick and draw schedule differs at step {first + 1}']
+    drawn = sum(not skipped for _, skipped, _ in checked)
+    if not 0 < drawn < len(checked):
+        return ['the schedule did not reach both drawn and undrawn steps']
+    return []
+
+
+def shake(keys, a):
+    m = S.Machine(keys, a.start, a.tick)
+    h = m.h
+    m.put(0x9432, 1, 4)
+    checkpoint = m.save()
+    step_clock = StepClock(m)
+    marks = []
+    tick0 = 0
+
+    @U.CODE_CB
+    def decrement(uc, addr, size, user):
+        marks.append((m.ticks - tick0, m.get(0x9432, 1)))
+
+    at = h.syms['T_0EF4A']
+    h.e.hook_range(U.HOOK_CODE, decrement, at, at)
+    h.e.drop_blocks(at, at + 2)
+    runs = {}
+    for mode in (0, 2):
+        m.restore(checkpoint)
+        marks = []
+        starts = []
+        tick0 = m.ticks
+        h.e.write(h.syms['port_substep'], bytes([mode]))
+        if mode and a.plant == 'shake':
+            h.e.write(h.syms['port_substep_shake'], b'\0')
+        while m.ticks - tick0 < 145:
+            step_clock.step()
+            starts.extend([h.crtc_start] * (len(marks) - len(starts)))
+        runs[mode] = (marks, starts, m.get(0x9432, 1))
+    reference, ref_starts, ref_left = runs[0]
+    fixed, fixed_starts, fixed_left = runs[2]
+    print(f'shake ticks and countdowns: original {reference}; fixed {fixed[:8]} ({len(fixed)} writes)')
+    print(f'shake display starts: original {ref_starts}; fixed {fixed_starts[:8]}')
+    tag = f' (shake{f", plant {a.plant}" if a.plant else ""})'
+    if ([n for _, n in reference] != [4, 3, 2, 1] or ref_left or
+            not any(ref_starts) or ref_starts[-1] != 0):
+        print('SUBSTEP CHECK FAIL' + tag + ': the original did not finish a visible shake')
+        return 1
+    if ([n for _, n in fixed] != [4, 3, 2, 1] or fixed_left or fixed_starts != ref_starts or
+            any(abs(t - r) > 9 for (t, _), (r, _) in zip(fixed, reference))):
+        print('SUBSTEP CHECK FAIL' + tag + ': the fixed step changed the shake countdown or pacing')
+        return 1
+    print('SUBSTEP CHECK PASS' + tag)
+    return 0
+
+
+def animation(keys, a):
+    m = S.Machine(keys, a.start, a.tick)
+    h = m.h
+    m.put(0xBC82, 1, 1)
+    m.put(0xBC83, 1, 0)
+    m.put(0xBC85, 1, 0)
+    m.put(0xBC75, 1, 250)
+    checkpoint = m.save()
+    step_clock = StepClock(m)
+    states = []
+    draws = []
+    undrawn_pass_starts = 0
+    car_draws = 0
+
+    @U.CODE_CB
+    def car_draw(uc, addr, size, user):
+        nonlocal car_draws
+        car_draws += 1
+
+    draw_at = h.syms['T_12D41']   # first instruction after the draw guard
+    h.e.hook_range(U.HOOK_CODE, car_draw, draw_at, draw_at)
+    h.e.drop_blocks(draw_at, draw_at + 2)
+    for mode, steps_per_pass in ((0, 1), (2, 10)):
+        m.restore(checkpoint)
+        h.e.write(h.syms['port_substep'], bytes([mode]))
+        if mode and a.plant == 'animation':
+            h.e.write(h.syms['port_substep_animation'], b'\0')
+        run = []
+        drawn = 0
+        for _ in range(12):
+            for step in range(steps_per_pass):
+                car_draws = 0
+                _, skipped = step_clock.step()
+                if car_draws != int(not skipped):
+                    print('SUBSTEP CHECK FAIL (animation): the cars drew on the wrong step')
+                    return 1
+                drawn += not skipped
+                if mode and step == 0:
+                    undrawn_pass_starts += skipped
+                run.append(tuple(m.get(addr, 1) for addr in (0xBC75, 0xBC82, 0xBC83, 0xBC85)))
+        states.append(run)
+        draws.append(drawn)
+    original, fixed = states
+    tag = f' (animation{f", plant {a.plant}" if a.plant else ""})'
+    print(f'animation over 12 passes: the original {draws[0]} draws, the fixed step {draws[1]}, '
+          f'{undrawn_pass_starts} passes started without a draw')
+    if (not 12 < draws[1] < 120 or not undrawn_pass_starts or original[-1][0] != 6 or
+            original[-1][3] != 12 or len({state[2] for state in original}) < 2):
+        print('SUBSTEP CHECK FAIL' + tag + ': no animation cycle at the required draw cadence')
+        return 1
+    for i, got in enumerate(fixed):
+        want = original[i // 10]
+        if want != got:
+            print('SUBSTEP CHECK FAIL' + tag + f': the animation counters differ at step {i + 1}, '
+                  f'original {want}, fixed step {got}')
+            return 1
+    print('SUBSTEP CHECK PASS' + tag)
+    return 0
+
+
 def scenery(keys, a):
     """Off the road (the keys holding right from pass 380, --start 370), the fixed step: the
     scenery's tables (0E0A:6FCC, called at 0E0A:76C9 before the drawing; 42,000 instructions a
@@ -148,30 +363,8 @@ def scenery(keys, a):
     the original the fixed step with right held parts by several passes either way: open work
     2f.) --plant scenery leaves the hook untaken in the run checked: it must fail (2026-12-10, the
     owner's drive on a1200-fast: the drawing slowed to a crawl off the road)."""
-    out = {}
-    for name, untaken in (('every step', True), ('checked', a.plant == 'scenery')):
-        m = S.Machine(keys, a.start, a.tick)
-        h = m.h
-        h.e.write(h.syms['port_substep'], b'\x02')
-        if untaken:
-            h.e.write(h.syms['port_substep_scaled'], struct.pack('>H', 0xFFFF & ~(1 << 15)))
-        seen = [0]
-
-        @S.U.CODE_CB
-        def built(uc, addr, size, user, seen=seen):
-            seen[0] += 1
-
-        h.e.hook_range(S.U.HOOK_CODE, built, h.syms['T_1506C'], h.syms['T_1506C'])
-        a0, runs, drawn, moved, last = m.get(0xA0, 2), 0, 0, 0, (m.get(0x125A, 4), m.get(0x125E, 4))
-        while (m.get(0xA0, 2) - a0) & 0xFFFF < a.ticks:
-            m.run_pass()
-            runs += 1
-            drawn += not h.mem(h.syms['port_substep_skip'], 1)[0]
-            xz = (m.get(0x125A, 4), m.get(0x125E, 4))
-            moved, last = moved + abs(xz[0] - last[0]) + abs(xz[1] - last[1]), xz
-        out[name] = dict(runs=runs, drawn=drawn, built=seen[0], x=last[0], z=last[1], heading=m.get(0x1246, 2),
-                         passes=m.get(0xBCED, 1), moved=moved)
-    r, c = out['every step'], out['checked']
+    r, c = matched_steps(keys, a, 'T_1506C', 'port_substep_scaled',
+                         struct.pack('>H', 0xFFFF & ~(1 << 15)), 'scenery')
     per_pass = r['moved'] / max(a.ticks / 29, 1)
     dist = abs(c['x'] - r['x']) + abs(c['z'] - r['z'])
     dh = abs(S.signed(c['heading'] - r['heading'], 1 << 16))
@@ -179,7 +372,7 @@ def scenery(keys, a):
     print(f"off the road over {a.ticks} ticks: {c['runs']} runs ({c['drawn']} drawn), the scenery's tables built "
           f"{c['built']} times (every step: {r['built']}); against the run building them every step the position "
           f"{dist} off (a pass {per_pass:.0f}), the heading {dh} off")
-    bad = []
+    bad = schedule_errors(r['schedule'], c['schedule'])
     if r['built'] < r['runs']:
         bad.append(f"the control built the tables {r['built']} times in {r['runs']} runs: not every step")
     if c['built'] > c['drawn'] + 1:
@@ -200,55 +393,20 @@ def near(keys, a):
     only in the run completing a pass, once a pass as in the original, at most one more than
     those, and the world as the same fixed step's running it every step (port_substep_near 0):
     the pass counter within 1, the clock within 1 s, the position within a pass of travel, the
-    heading within a pass of its turn (at least 64), the pitch's range within 1. Reports the
-    undrawn runs' ticks a step. --plant near runs it every step in the run checked: it must fail."""
-    out = {}
-    for name, every in (('every step', True), ('checked', a.plant == 'near')):
-        m = S.Machine(keys, a.start, a.tick)
-        h = m.h
-        h.e.write(h.syms['port_substep'], b'\x02')
-        if every:
-            h.e.write(h.syms['port_substep_near'], b'\0')
-        seen = [0]
-
-        @S.U.CODE_CB
-        def built(uc, addr, size, user, seen=seen):
-            seen[0] += 1
-
-        h.e.hook_range(S.U.HOOK_CODE, built, h.syms['T_13F9D'], h.syms['T_13F9D'])
-        a0, c0, p0 = m.get(0xA0, 2), clock(m), m.get(0xBCED, 1)
-        runs = drawn = whole = moved = turned = undrawn_ticks = 0
-        last, t_last, lo, hi, hd = (m.get(0x125A, 4), m.get(0x125E, 4)), a0, pitch(m), pitch(m), m.get(0x1246, 2)
-        while (m.get(0xA0, 2) - a0) & 0xFFFF < a.ticks:
-            pb = m.get(0xBCED, 1)
-            m.run_pass()
-            runs += 1
-            skipped = h.mem(h.syms['port_substep_skip'], 1)[0]
-            drawn += not skipped
-            whole += m.get(0xBCED, 1) != pb
-            t = m.get(0xA0, 2)
-            undrawn_ticks += (t - t_last) & 0xFFFF if skipped else 0
-            t_last = t
-            xz = (m.get(0x125A, 4), m.get(0x125E, 4))
-            moved, last = moved + abs(xz[0] - last[0]) + abs(xz[1] - last[1]), xz
-            turned, hd = turned + abs(S.signed(m.get(0x1246, 2) - hd, 1 << 16)), m.get(0x1246, 2)
-            p = pitch(m)
-            lo, hi = min(lo, p), max(hi, p)
-        out[name] = dict(runs=runs, drawn=drawn, whole=whole, built=seen[0], x=last[0], z=last[1], turned=turned,
-                         heading=m.get(0x1246, 2), passes=(m.get(0xBCED, 1) - p0) & 0xFF, clock=clock(m) - c0,
-                         moved=moved, lo=lo, hi=hi, undrawn=undrawn_ticks / max(runs - drawn, 1))
-    r, c = out['every step'], out['checked']
+    heading within a pass of its turn (at least 64), the pitch's range within 1.
+    --plant near runs it every step in the run checked: it must fail."""
+    r, c = matched_steps(keys, a, 'T_13F9D', 'port_substep_near', b'\0', 'near')
     per_pass = r['moved'] / max(r['passes'], 1)
     turn = max(64, r['turned'] / max(r['passes'], 1))
     dist = abs(c['x'] - r['x']) + abs(c['z'] - r['z'])
     dh = abs(S.signed(c['heading'] - r['heading'], 1 << 16))
     tag = ' (fixed step) (near)' + (f' (plant {a.plant})' if a.plant else '')
     print(f"over {a.ticks} ticks: {c['runs']} runs ({c['drawn']} drawn, {c['whole']} completing a pass), the check "
-          f"run {c['built']} times (every step: {r['built']} in {r['runs']}); undrawn {c['undrawn']:.2f} ticks a step "
-          f"against {r['undrawn']:.2f}; against the run checking every step: passes +{c['passes']}/+{r['passes']}, "
+          f"run {c['built']} times (every step: {r['built']} in {r['runs']}); "
+          f"against the run checking every step: passes +{c['passes']}/+{r['passes']}, "
           f"clock +{c['clock']:.1f}/+{r['clock']:.1f} s, the position {dist} off (a pass {per_pass:.0f}), the heading "
           f"{dh} off (a pass {turn:.0f}), the pitch {c['lo']}..{c['hi']} against {r['lo']}..{r['hi']}")
-    bad = []
+    bad = schedule_errors(r['schedule'], c['schedule'])
     if r['built'] < r['runs']:
         bad.append(f"the control ran the check {r['built']} times in {r['runs']} runs: not every step")
     if c['built'] > c['whole'] + 1:
@@ -276,22 +434,33 @@ def pitch(m):
 
 def climb(keys, a):
     start = 1008 if a.start == 400 else a.start
+    m = S.Machine(keys, start, a.tick)
+    h = m.h
+    checkpoint = m.save()
     seen = {}
+    speeds = {}
     for name, mode in (('original', 0), ('world', 2 if a.mode == 'fixed' else 1)):
-        m = S.Machine(keys, start, a.tick)
-        h = m.h
+        m.restore(checkpoint)
+        m.tick = a.tick
         if mode:
             h.e.write(h.syms['port_substep'], bytes([mode]))
             if a.plant == 'pitch':
                 h.e.write(h.syms['port_substep_scaled'], struct.pack('>H', 0xF0FF))
             if a.plant == 'slope':
                 h.e.write(h.syms['port_substep_surface'], b'\0')
+            if a.plant == 'grade':
+                h.e.write(h.syms['port_substep_grade'], b'\0')
             if a.slow:
                 m.tick = a.slow
         t0, last, worst, frames, top = m.get(0xA0, 2), pitch(m), 0, 0, 0
         step_last, step_worst, lo, hi, travel = last, 0, last, last, 0
+        speed0 = speed = m.get(0x124A, 4)
+        speed_change = 0
         while (m.get(0xA0, 2) - t0) & 0xFFFF < 1200:
             m.run_pass()
+            next_speed = m.get(0x124A, 4)
+            speed_change = max(speed_change, abs(next_speed - speed))
+            speed = next_speed
             p = pitch(m)
             step_worst, step_last, lo, hi = max(step_worst, abs(p - step_last)), p, min(lo, p), max(hi, p)
             if mode and h.mem(h.syms['port_substep_skip'], 1)[0]:
@@ -301,6 +470,7 @@ def climb(keys, a):
         # the fixed step: every step (a tenth of a pass) bounded, as a frame can span more
         # than a pass of game time on the host (22-35 ticks here; 9-12 on a1200-030)
         seen[name] = (step_worst if mode == 2 else worst, frames, top, worst, lo, hi, travel)
+        speeds[name] = (speed0, speed, speed_change)
     (ow, of, ot, _, olo, ohi, otr), (ww, wf, wt, wframe, wlo, whi, wtr) = seen['original'], seen['world']
     tag = (' (fixed step)' if a.mode == 'fixed' else '') + (f' (slow {a.slow})' if a.slow else '') \
         + (f' (plant {a.plant})' if a.plant else '')
@@ -323,6 +493,17 @@ def climb(keys, a):
         print('SUBSTEP CHECK FAIL' + tag + f': the pitch travels {wtr} over the frames, more than the original\'s {otr} + 2 '
               '(it goes past the road\'s pitch and back)')
         return 1
+    if a.mode == 'fixed' and a.slow is None:
+        before, original, change = speeds['original']
+        _, fixed, _ = speeds['world']
+        print(f'the climb speed {before} to {original} in the original, {fixed} in the fixed step')
+        if before <= original:
+            print('SUBSTEP CHECK FAIL' + tag + ': the original did not slow on the climb')
+            return 1
+        if abs(fixed - original) > 3 * change:
+            print('SUBSTEP CHECK FAIL' + tag + f": the climb speed {fixed} differs from {original} "
+                  f"by more than three passes of the original's largest change ({3 * change})")
+            return 1
     print('SUBSTEP CHECK PASS' + tag + ' (climb)')
     return 0
 
@@ -524,7 +705,8 @@ def main() -> int:
     ap.add_argument('--keys', required=True)
     ap.add_argument('--start', type=int, default=400)
     ap.add_argument('--ticks', type=int, default=2900)
-    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long', 'slope', 'scenery', 'near', 'restart'])
+    ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long',
+                                       'slope', 'scenery', 'near', 'restart', 'grade', 'shake', 'animation'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview, host instructions')
@@ -536,12 +718,18 @@ def main() -> int:
     ap.add_argument('--slow', type=int, help='the world run only, from the start: host instructions an IRQ0 tick (a slower machine than the original\'s --tick)')
     ap.add_argument('--floor', type=int, help="with --mode fixed, the frame's least ticks (port_substep_ticks; the host image's 6 unless set)")
     ap.add_argument('--crash', action='store_true', help='into a crash with up held, the car after the restart (crash)')
+    ap.add_argument('--shake', action='store_true', help='the driving loop keeps the shake on the whole-pass clock')
+    ap.add_argument('--animation', action='store_true', help='the car animation clocks advance once per whole pass')
     ap.add_argument('--pause', type=int, default=300_000_000, help='with --crash, host instructions a pass runs before its pause is answered')
     ap.add_argument('--draw-all', action='store_true', help='with --mode fixed, every step drawn (a control)')
     a = ap.parse_args()
     keys = [tuple(x.split('=', 1)) for x in a.keys.split(',') if x]
     if a.crash:
         return crash(keys, a)
+    if a.shake:
+        return shake(keys, a)
+    if a.animation:
+        return animation(keys, a)
     if a.scenery:
         return scenery(keys, a)
     if a.near:

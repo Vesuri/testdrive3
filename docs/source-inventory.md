@@ -591,6 +591,45 @@ transfers and far transfers whose segment field is a relocated word:
   pass left out. The world's calls, the pass less the drawing's (annotations/render-calls.csv)
   and the cap's wait, are 12,700-19,600 guest instructions a pass in the pass maps (DERIVED).
 
+### The fixed step
+
+The default Amiga image advances the world by a tenth of the original driving pass per
+loop. It accumulates game time in tenths of an IRQ0 tick and takes 29 of those per step.
+It leaves the drawing out while another step is owed and presents the drawn step at the
+next loop head. The frame floor defaults to zero. It catches up a slow frame for up to
+146 game ticks and treats longer waits as modal rather than owing that time. The original
+pacing is available with `make amiga-pass`. The scaled motion and the state saved until
+a pass completes are in `src/port/port_substep.c` and `annotations/substep-state.csv`.
+The dashboard, steering wheel, discrete key dispatch and nearby-object check keep their
+once-a-pass cadence. The scenery tables are built in drawn steps.
+
+- **Climb speed.** DS:CE5A–CE5D stores the starting height at 096F:01C0–01C3. The drag at
+  096F:0D04 subtracts it from the current height. The fixed step keeps the first height
+  through the pass that commits the speed change. Refreshing the height every step made
+  the drag see only a tenth of the rise (DERIVED). The host speed fell from 14,316 to
+  12,046 over the original climb and to 12,004 with the fixed step (MEASURED, DS:124A).
+  The climb checks the closing speed and pitch, with the per-step store as its plant
+  (`make substep-check`).
+- **Screen shake.** From the driving loop's 078C:023A call, the guest update at 0E0A:75FE
+  runs on the first step of each pass. The port carries the resulting DS:9432 countdown
+  across restores of the pass's state. The guest still selects its own CRTC start.
+  The shake fixture arms a four-pass shake, compares the countdown, CRTC starts and
+  tick spacing, and catches the per-step countdown plant. Both runs wrote F0h, 50h, 50h
+  and 0, and the fixed step was within nine game ticks of each original write (MEASURED).
+- **Car animation.** The original's instructions at 0E0A:4C6C and 4C76–4C99 advance
+  DS:BC75, BC82, BC83 and BC85 on the first step, even if that step skips drawing.
+  Later draws in the pass use the same counter values. The preview shares the drawing
+  routine and retains its own update cadence. The animation fixture compares the four
+  bytes on each step with the original pass sequence, checks which steps call the renderer,
+  and plants a return to the draw clock. It matched over 12 passes with 34 draws and eight
+  passes starting undrawn (MEASURED). Fourteen consecutive passes of the DOS D-to-2
+  route show BC75 and BC85 each advancing by one and the blink switching from phase 2
+  to 3 with its nine-pass reload (MEASURED).
+- **Scenery and nearby objects.** The host checks run with the same IRQ0 and draw schedule
+  on both sides. They compare world state and count calls to the scenery tables and the
+  nearby-object check. Posting IRQ0 every N translated instructions in these comparisons
+  made the test results depend on the cost of the code being changed.
+
 ## Copy protection
 
 Traced with differential runs (typed answer without and with Enter; right and wrong answers

@@ -419,7 +419,9 @@ SUBSTEP_QUIT := $(HOST_PLAY_KEYS),@28000=esc,@28700=y
 # every step; its plant must fail on the count. Into a crash with the throttle held from pass
 # 400 (--crash, open work 2g): its pause answered with Enter, the car after the restart stands,
 # as the original's; its plant (the restart's run put back as any step's) must fail on the speed
-# put back.
+# put back. The fixed step's climb also compares the speed lost over the full pass's rise.
+# The shake and animation probes compare the guest countdowns against a whole pass a frame.
+# Their plants return to the sub-step or draw cadence, respectively.
 SUBSTEP_HOLD := @15000=enter,@16500=enter,@19000=a,@19300=a,@19600=a,@20000=up+
 substep-check: host
 	@$(ENV) ulimit -t 6000; ok=0; pids=; \
@@ -442,6 +444,8 @@ substep-check: host
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --climb --mode fixed --plant pitch \
 		> tmp/work/substep-check-climb-plant.log 2>&1 & cplant=$$!; \
 	for q in $$pids; do wait $$q || ok=1; done; wait $$plant && ok=1; wait $$fplant && ok=1; wait $$cplant && ok=1; wait $$fright; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --climb --mode fixed --plant grade \
+		> tmp/work/substep-check-grade-plant.log 2>&1 & grade_plant=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --mode fixed --plant dash \
 		> tmp/work/substep-check-dash-plant.log 2>&1 & dplant=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_QUIT)' --preview \
@@ -452,7 +456,7 @@ substep-check: host
 		> tmp/work/substep-check-start.log 2>&1 & start=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --start-race --tick 160000 --ticks 6000 --plant keys \
 		> tmp/work/substep-check-start-plant.log 2>&1 & splant=$$!; \
-	wait $$preview || ok=1; wait $$start || ok=1; wait $$dplant && ok=1; wait $$pplant && ok=1; wait $$splant && ok=1; \
+	wait $$preview || ok=1; wait $$start || ok=1; wait $$dplant && ok=1; wait $$pplant && ok=1; wait $$splant && ok=1; wait $$grade_plant && ok=1; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_HOLD)' --start-race --tick 160000 --ticks 7000 \
 		> tmp/work/substep-check-hold.log 2>&1 & hold=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_HOLD)' --start-race --tick 160000 --ticks 7000 --plant speed \
@@ -486,8 +490,17 @@ substep-check: host
 		> tmp/work/substep-check-crash.log 2>&1 & crash=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --crash --ticks 600 --plant restart \
 		> tmp/work/substep-check-crash-plant.log 2>&1 & aplant=$$!; \
-	wait $$crash || ok=1; wait $$aplant && ok=1; \
-	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant dash-plant preview preview-plant start start-plant hold speed-plant floor level-plant slow long-plant slow-climb slope-plant scenery scenery-plant near near-right near-plant crash crash-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --shake \
+		> tmp/work/substep-check-shake.log 2>&1 & shake=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --shake --plant shake \
+		> tmp/work/substep-check-shake-plant.log 2>&1 & shake_plant=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --animation \
+		> tmp/work/substep-check-animation.log 2>&1 & anim=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --animation --plant animation \
+		> tmp/work/substep-check-animation-plant.log 2>&1 & anim_plant=$$!; \
+	wait $$crash || ok=1; wait $$aplant && ok=1; wait $$shake || ok=1; wait $$shake_plant && ok=1; \
+	wait $$anim || ok=1; wait $$anim_plant && ok=1; \
+	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant grade-plant dash-plant preview preview-plant start start-plant hold speed-plant floor level-plant slow long-plant slow-climb slope-plant scenery scenery-plant near near-right near-plant crash crash-plant shake shake-plant animation animation-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
 	echo 'the fixed step with right held (measured, open work 2f):'; grep -v '^log:' tmp/work/substep-check-fixed-right.log | tail -n 4; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-plant.log && echo 'substep check plant: caught' \
 		|| { echo 'substep check plant: not caught'; ok=1; }; \
@@ -495,6 +508,8 @@ substep-check: host
 		|| { echo 'substep check fixed plant: not caught'; ok=1; }; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-climb-plant.log && echo 'substep check pitch plant: caught' \
 		|| { echo 'substep check pitch plant: not caught'; ok=1; }; \
+	grep -q "^SUBSTEP CHECK FAIL.*the climb speed.*differs" tmp/work/substep-check-grade-plant.log && echo 'substep check grade plant: caught' \
+		|| { echo 'substep check grade plant: not caught'; ok=1; }; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-dash-plant.log && echo 'substep check dash plant: caught' \
 		|| { echo 'substep check dash plant: not caught'; ok=1; }; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-preview-plant.log && echo 'substep check omit plant: caught' \
@@ -514,7 +529,11 @@ substep-check: host
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-near-plant.log && grep -q 'the check run' tmp/work/substep-check-near-plant.log \
 		&& echo 'substep check near plant: caught' || { echo 'substep check near plant: not caught'; ok=1; }; \
 	grep -q "SUBSTEP CHECK FAIL.*fixed step's car moved" tmp/work/substep-check-crash-plant.log \
-		&& echo 'substep check restart plant: caught' || { echo 'substep check restart plant: not caught'; ok=1; }; test $$ok -eq 0
+		&& echo 'substep check restart plant: caught' || { echo 'substep check restart plant: not caught'; ok=1; }; \
+	grep -q '^SUBSTEP CHECK FAIL.*the fixed step changed the shake countdown or pacing' tmp/work/substep-check-shake-plant.log \
+		&& echo 'substep check shake plant: caught' || { echo 'substep check shake plant: not caught'; ok=1; }; \
+	grep -q '^SUBSTEP CHECK FAIL.*the animation counters differ' tmp/work/substep-check-animation-plant.log \
+		&& echo 'substep check animation plant: caught' || { echo 'substep check animation plant: not caught'; ok=1; }; test $$ok -eq 0
 
 # The world in fifths of a pass (tools/substep_probe.py, open work 2e), a measurement and not a
 # gate: from pass 400 of host-play's route, straight and with right held (from 380), 300 passes

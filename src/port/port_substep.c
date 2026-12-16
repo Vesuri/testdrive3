@@ -1,7 +1,6 @@
-/* Test Drive III's sub-stepped world (open work 2e; docs/design.md "Frame rate"): the driving
- * loop run several times a pass, each run advancing the world by a fraction f of the
- * original's pass, f = the ticks the run took (DGROUP:B6C2) / 29, so frames come 25 times a
- * second where the machine draws them that fast and the world keeps the original's speed.
+/* Test Drive III's sub-stepped world (docs/design.md "Frame rate"): the driving loop runs
+ * several times a pass. The fixed step takes a tenth of the original pass per run and draws
+ * when caught up. The variable step takes f = the run's ticks (DGROUP:B6C2) / 29.
  *
  * Three kinds of state (annotations/substep-state.csv; tools/world_trace.py):
  * - scaled: the motion that is drawn takes f of its step, the remainders carried: the
@@ -15,8 +14,8 @@
  *   whole pass have made up 29 ticks: it changes once a pass, as the original's;
  * - the rest the world writes is derived from these every run (the velocity, the camera, the
  *   objects' drawing data), so the frame shows the run's state.
- * The race clock counts each run's own ticks. Off (every hook returns EQ, nothing touched)
- * unless port_substep is set: the build with TD3_SUBSTEP (make amiga-25) sets it. */
+ * TD3_SUBSTEP_FIXED is the Amiga default. TD3_SUBSTEP (make amiga-25) selects the variable
+ * step. With neither set, port_substep is zero and the world runs at the original cadence. */
 #include <stdint.h>
 #include "runtime.h"
 #include "port_substep.h"
@@ -58,6 +57,10 @@ uint8_t port_substep_alone = 1;  /* 0 (a harness's control): every fixed step dr
 uint16_t port_substep_long = PS_LONG; /* PS_TICKS (a harness's plant): a frame of a pass or more not caught up */
 uint8_t port_substep_restart = 1; /* 0 (a harness's plant): the restart's run put back as any step's */
 uint8_t port_substep_level = 1;  /* 0 (a harness's plant): the drawn run's wait not held to the steps taken */
+uint8_t port_substep_grade = 1;  /* 0 (a harness's plant): measure the rise over each step */
+uint8_t port_substep_shake = 1;  /* 0 (a harness's plant): repeat the display start every step */
+uint8_t port_substep_animation = 1; /* 0 (a harness's plant): use the renderer's frame clock */
+uint8_t port_substep_car_clock; /* 0: guest cadence, 1: first fixed step, 2: later fixed step */
 uint16_t port_substep_scaled = 0xFFFF; /* bit n clear (a harness's plant): hook n not taken f */
 uint32_t port_substep_frames;    /* drawn runs ended (the frame end told the runtime: rt_video_frame) */
 extern uint8_t port_frames;
@@ -75,6 +78,9 @@ static uint16_t undrawn;        /* steps run without a drawing in a row */
 static int32_t slope_target;    /* the pitch the last drawn run's surface search aimed at */
 static int32_t slope_pass;      /* the slope for this pass, taken at its first step */
 static uint8_t slope_known;
+static uint8_t grade_height_saved; /* CE5A is the height before the first physics update of this pass */
+static uint8_t shake_after_start, shake_saved;
+static uint8_t drive_update;   /* inside the main driving loop's call of 0E0A:75EB */
 static uint8_t dashed, dash_owed; /* the dashboard ran in this run; owed by a long run */
 static int8_t dash_run = -1;    /* this run draws the dashboard and the wheel (dash_now) */
 static int32_t rem_pos[3], rem_target, rem_heading, rem_pitch, rem_filter, rem_fall, rem_spring;
@@ -274,14 +280,21 @@ static void head_fixed(void)
                 steps = 0;      /* the restart's run: a pass begins, its resets kept */
             else if (++steps >= PS_STEPS)
                 steps = 0;
-            else
+            else {
                 put_back_once();
+                if (steps == 1 && shake_saved)
+                    *at(PS_DGROUP + 0x9432, 1) = shake_after_start;
+            }
         }
         if (!port_substep_skip)
             frame_t0 = now;     /* the last run drew: this one starts a frame */
     }
     last_now = now;
     restarted = 0;
+    if (steps == 0) {
+        grade_height_saved = 0;
+        shake_saved = 0;
+    }
     slope_step();
     debt -= PS_TICKS;
     if (debt > PS_LONG * PS_STEPS)
@@ -406,6 +419,30 @@ int port_substep_hook(uint32_t id)
         return port_substep == 2 && port_substep_near && !whole_pass();
     case 17:                    /* 078C:0879, the restart after a crash: its run kept */
         restarted = 1;
+        return 0;
+    case 18:                    /* 096F:01C0–01C3, the height before the pass's rise */
+        if (drive_update && port_substep_grade) {
+            int saved = grade_height_saved;
+            grade_height_saved = 1;
+            return saved;
+        }
+        return 0;
+    case 19:                    /* 0E0A:75FE, step the shake at the start of a whole pass */
+        return drive_update && port_substep_shake && steps != 0;
+    case 20:                    /* 0E0A:7603, keep that decrement while restoring once-per-pass state */
+        if (drive_update && port_substep_shake && steps == 0) {
+            shake_after_start = *at(PS_DGROUP + 0x9432, 1);
+            shake_saved = 1;
+        }
+        return 0;
+    case 21:                    /* 078C:023A, the main driving loop's world update */
+        drive_update = port_substep == 2;
+        if (drive_update && port_substep_animation)
+            port_substep_car_clock = steps == 0 ? 1 : 2;
+        return 0;
+    case 22:                    /* 078C:023F, leave shared scene code with its guest cadence */
+        drive_update = 0;
+        port_substep_car_clock = 0;
         return 0;
     }
     return 0;
