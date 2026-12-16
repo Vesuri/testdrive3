@@ -654,6 +654,19 @@ uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
   on both sides. They compare world state and count calls to the scenery tables and the
   nearby-object check. Posting IRQ0 every N translated instructions in these comparisons
   made the test results depend on the cost of the code being changed.
+- **Nearby polygon records.** 0E0A:4C5F calls both the object motion update at 4F9A and
+  the code that builds the shared point and polygon arrays. 7386 sets the object's
+  polygon start and count at DS:B1EF and B32F before writing the polygon records at
+  7401. B32F is also read by the collision pair search at 5A4E. The world reads the
+  first polygon's vertex at 5D3D and 5E98 to index the point arrays (DERIVED). In an
+  original-mode host fixture using an existing object record from the climb, changing
+  the vertex read at 5D3D from 344 to 345 shifted both stores at 5D52 and 5D66 by one
+  point (MEASURED). A separate matched-tick fixed-step probe skipped only the polygon
+  writes at 7401 on undrawn steps. It skipped seven builds on the climb and matched
+  the position, speed, object tables, polygon reads and all 96 drawn frames over 350
+  steps. It reached no such writes in 660 steps straight and 1,010 steps with right
+  held (MEASURED). Those windows did not reach either world reader. Skipping the
+  writes on an arbitrary undrawn step can leave the index pointing at an older record.
 
 ## Copy protection
 

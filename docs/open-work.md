@@ -383,11 +383,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         both runs (MEASURED). Isolate and price a cheaper surface query on the same pose.
         The span from 6610 read by 0E0A:13F9D also differs on undrawn steps, with no
         effect measured yet.
-      - Isolate the nearby record builds from object motion. The call at 0E0A:4C5F
-        also runs 4F9A, which advances the objects' positions at 50BA–50E7 every
-        step (DERIVED). Restricting the entire call to drawn steps and steps completing
-        a pass stalled the start under held throttle and capped the speed at 227,760
-        against 284,010 (MEASURED). Identify the record readers before deferring the builds.
+      - Keep the nearby polygon records available to the world readers if their writes
+        are deferred. The record indexes and the first polygon's vertex also feed the
+        world ([source inventory](source-inventory.md), "The fixed step"). Restricting
+        the entire 0E0A:4C5F call to drawn steps and steps completing a pass stalled the
+        start under held throttle and capped the speed at 227,760 against 284,010
+        (MEASURED). A probe skipping only polygon writes reached seven builds on
+        undrawn steps of the climb, with no change in its reads or pixels. Exercise
+        the world readers at 5D3D and 5E98 on a natural route and price that narrower
+        deferral before changing the update.
       - Reproduce the owner's idle shake and joystick wheel jumps, and check state
         carried on a jump, police stop or finish. The random generator DS:00D2
         advances in the cap wait and follows its timing, which differs with the
