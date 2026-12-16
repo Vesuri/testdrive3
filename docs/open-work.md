@@ -589,6 +589,13 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       way: the objects' positions and heights over the same game time, within a pass's
       change), and the original alone on the reference for the same sight; plant: one of those
       objects' fields left out of the carried state.
+   i. The revs at 8,000 when the shifter goes from D to 2 (the owner's drive, 2026-12-15): the
+      engine speed (DS:1298, 9 x it the tachometer's RPM) jumps to the top at the shift. Not
+      yet reproduced; it may be the original's own. Check the shift on the host against the
+      original over the same game time (make substep-check's way, the shifter's position and
+      DS:1298 sampled each pass) and on the reference for the same shift; suspect first the
+      fixed step (the shifter's steps a call, the revs' update stepped a tenth of a pass or
+      kept once a pass, as annotations/substep-state.csv has them).
 
 3. The speed work, biggest win first: towards the drawing and the present within a field on
    `a1200-030`, each change under item 2's gates. The basis (MEASURED, 2026-12-12): two aprof
@@ -704,3 +711,10 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       2026-12-15); 0Bh and the unnamed
       effects stay FM.
 
+5. The main menu's music after ACCOLADE PRESENTS (the owner, 2026-12-15): Enter there starts the
+   menu's song while the game loads from disk, and its rhythm track's beat is not tight (the
+   sound does not break). Not yet measured. Suspect first the I/O windows: a tick owed through a
+   long held stretch, as in loading, is older than a restart's latency, so such a restart starts
+   at its window's vertical blank (item 1, AmigaXDev). Measure the key-ons' spacing in ticks
+   against their stamps over that stretch on `a1200-030` (the `-DTD3_TEMPO_PROBE` build's way)
+   and against the reference's OPL trace of the same song; plant: the restarts at the field.
