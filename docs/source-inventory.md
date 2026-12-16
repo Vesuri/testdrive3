@@ -304,6 +304,21 @@ transfers and far transfers whose segment field is a relocated word:
   all sky (colour 116) and the road only in the mirror (MEASURED, one run). Read as A
   shifting up out of Park and Z down or into reverse (INFERRED: the key roles, from the
   series' documentation and these frames).
+- The CERV III's automatic D-to-2 shift can peg the tachometer in the original (owner's
+  drive, 2026-12-15). Z from D selects gear index 4 (0E0A:0212). Once coupled, the
+  engine speed DS:1298 is the road speed DS:1292 multiplied by the gear ratio, 100/10
+  in this gear (096F:07CC-07F4, DERIVED). The tachometer uses DS:1298 shifted right by
+  five and capped at DS:CC26, which is 28 for this dashboard (096F:1289-12B3). On the
+  DOSBox-X reference at 1,800 cycles, shifts with 68, 94, 104 and 117 mph on the first
+  coupled pass in 2 gave engine speeds 680, 940, 1,040 and 1,170 and needle positions
+  21, 28, 28 and 28 out of 28 (MEASURED). A shift with 81 mph in 2 gave 810 and 25/28.
+  On the next pass the automatic shifted back to D at 79 mph, selected gear index 5
+  (139/10), and reached 1,098 and 28/28 (MEASURED). Starting each host comparison from
+  the same state in D, the whole-pass and fixed-step images reached the same peak engine
+  speeds in 2 (550, 830, 950 and 1,130) and the same peak needle positions after the
+  shift (17, 28, 28 and 28), within four game ticks of each other (MEASURED). On
+  a1200-040 the low-speed shift peaked at 21/28 and the shift with 107 mph in 2 reached
+  28/28, the dashboard's 8,000 RPM mark (MEASURED).
 - The random-number generator is 0000:0F30, a linear congruential step on the long word
   DGROUP:00D2 (multiplier 41C64E6Dh, increment 3039h), returning the high word masked to 15
   bits (MEASURED, static). The driving loop calls it once a pass at 078C:0295 and once on
