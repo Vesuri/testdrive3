@@ -82,6 +82,7 @@ PORT_HLE_XDEF	macro
 	endif
 	endm
 PORT_HLE_XREF	macro
+	xref	rt_fields
 	xref	port_frames_draw
 	xref	port_substep
 	xref	port_substep_cap
@@ -102,48 +103,22 @@ rt_hle_code_wheel:
 rt_hle_keep_right:
 	tst.b	port_copy_bypass
 	rts
-; The select screen's car turned by time (annotations/hle.csv menu_spin): the loop's
-; add byte [A92Fh], 2 once a pass (01EE:1727) replaced by 2 for each 29 ticks since the last
-; visit (DS:00A0, the game's ticks; the remainder kept), the drive's pass of the frame cap, as
-; the reference's select screen turns (28.1 ticks a pass at 1,800 cycles, MEASURED); the ticks
-; count from the screen's entry (menu_entry), and a gap of more than a second, 145 ticks (a
-; sub-screen's visit), counts as one pass. The add's flags have no reader (the next instruction
-; tests). With port_menu_spin 0 (the host image) the add runs.
+; Skip the add of 2 at 01EE:1727 when the angle is set at the start of the draw (menu_frame).
+; The next guest instruction overwrites the add's flags.
 rt_hle_menu_spin:
 	tst.b	port_menu_spin
-	beq.s	.run
-	movem.l	d0-d1,-(a7)
-	move.w	($7ffe-$a0,a3),d0	; DS:00A0, the ticks
-	move.w	d0,d1
-	sub.w	port_menu_t0,d1
-	move.w	d0,port_menu_t0
-	cmp.w	#145,d1
-	bls.s	.gap
-	moveq	#29,d1
-.gap:	add.w	d1,d1			; 2 for each 29 ticks
-	add.w	port_menu_acc,d1
-	ext.l	d1
-	divu.w	#29,d1
-	add.b	d1,($7fff-$a92f,a3)	; the car's turn, DS:A92F
-	swap	d1
-	move.w	d1,port_menu_acc
-	movem.l	(a7)+,d0-d1
-	moveq	#1,d7
-.run:	rts
+	rts
 ; The select screen entered (annotations/hle.csv menu_entry, 01EE:1708, once before its loop):
-; the turn's ticks counted from here, its remainder cleared, so the first pass turns by its own
-; ticks, not those since the last visit (from 0 on the first: a jump of the car's turn). The
-; store then runs.
+; start the turn's field clock here. The guest store then runs.
 rt_hle_menu_entry:
 	tst.b	port_menu_spin
 	beq.s	.run
-	move.w	($7ffe-$a0,a3),port_menu_t0	; DS:00A0, the ticks
-	clr.w	port_menu_acc
+	move.l	rt_fields,port_menu_last_field
 	moveq	#0,d7
 .run:	rts
 ; The selection box's blink by time (annotations/hle.csv menu_blink): the loop's colour by the
 ; pass count's parity (01EE:172C-1738: DS:BCED even 0Fh, odd 07h) taken from the ticks instead,
-; DS:00A0 / 29 even 0Fh, odd 07h, a change each 29 ticks as the car's turn (menu_spin); the
+; DS:00A0 / 29 even 0Fh, odd 07h, a change each 29 ticks; the
 ; box's rows converted only when its colour changes. AX holds the colour at 01EE:173B. With
 ; port_menu_spin 0 (the host image) the test runs.
 rt_hle_menu_blink:
@@ -602,10 +577,8 @@ port_opl_delays:
 	dc.l	0
 port_start_waits:
 	dc.l	0
-port_menu_t0:			; menu_spin: the ticks at the last visit, the remainder
-	dc.w	0
-port_menu_acc:
-	dc.w	0
+port_menu_last_field:
+	dc.l	0
 ; The display start's retrace waits skipped (start_wait*): on in the Amiga image, off in the
 ; host image.
 port_start_wait_skip:
@@ -891,15 +864,30 @@ rt_hle_tick_delay:
 ; the last pass's car view and selection box are drawn, so the runtime presents them once
 ; (rt_video_frame), as the drive's head does (port_substep.c); without it every driver return
 ; published a present, and each converted the rows changed since its own buffer's last
-; conversion, the car view twice a frame. The compare then runs.
+; conversion, the car view twice a frame. Then sample the angle for the new draw, after any
+; wait or conversion for the last frame. Set both the target and the rendered yaw so the
+; world's eight-unit turn at 0E0A:5365 cannot overshoot the angle in the preview.
 rt_hle_menu_frame:
 	tst.b	port_menu_frame
-	beq.s	.run
+	beq.s	.angle
 	movem.l	d0-d6/a0-a5,-(a7)
 	bsr	save_regs
 	jsr	rt_video_frame
 	movem.l	(a7)+,d0-d6/a0-a5
 	moveq	#0,d7
+.angle:
+	tst.b	port_menu_spin
+	beq.s	.run
+	cmp.w	#$80,($7ffe-$e55c,a3)	; update only if the guest compare will enter the draw
+	bge.s	.compare
+	move.l	rt_fields,d7
+	sub.l	port_menu_last_field,d7
+	add.l	d7,port_menu_last_field
+	add.b	($7fff-$a92f,a3),d7
+	move.b	d7,($7fff-$a92f,a3)	; target yaw, DS:A92F
+	move.b	d7,($7fff-$a930,a3)	; rendered yaw, DS:A930
+.compare:
+	moveq	#0,d7			; run the guest compare
 .run:	rts
 
 ; The span fill (annotations/hle.csv span_fill, open work 3c), native: a polygon's rows from

@@ -5,7 +5,8 @@ build/host/td3.elf (make host) from its ELF entry, its data files read from the 
 tree (tmp/dos/configured/TD3, copied into memory: the tree stays untouched). Unlike
 tests/host_run.py there is no reference: IRQ0 is posted every --tick instructions of the
 68020 (the sync build takes it at the next poll point), a field (rt_fields) passes every
-second tick, 3DAh cycles by reads (a field of 256: 32 in vertical retrace, then lines of
+second tick by default, or at field_hz relative to the PIT clock when a fixture sets it.
+3DAh cycles by reads (a field of 256: 32 in vertical retrace, then lines of
 8 in horizontal blank and 8 displayed), the PIT count falls by reads,
 and the keys of --keys are pressed (scan bytes into rt_key_ring, IRQ1 posted for each) at
 the visits of generated instruction labels (`T_00176#1=enter`) or at IRQ0 ticks
@@ -273,7 +274,7 @@ class Host:
             self.e.write(s['rt_key_tail'], bytes([(tail + 1) & 0xFF]))
             self.post(9)
 
-    def run(self, keys, until, budget):
+    def run(self, keys, until, budget, *, field_hz: int | None = None):
         timed = sorted((int(t[1:]), k) for t, k in keys if t.startswith('@'))
         steps = [(trigger(t), k) for t, k in keys if not t.startswith('@')]
         goal = trigger(until) if until else None
@@ -306,6 +307,7 @@ class Host:
         self.e.reg_write(U.M68K['sr'], 0x2700)
         self.e.reg_write(U.M68K['a7'], STACK_TOP)
         pc, done, ticks = self.entry, 0, 0
+        field_phase = 0
         t0 = time.monotonic()
         while done < budget:
             self.e.start(pc, 0xFFFFFFFF, count=self.tick)
@@ -316,9 +318,14 @@ class Host:
             if self.divisor:
                 ticks += 1
                 self.post(8)
-                if ticks % 2 == 0:
+                if field_hz is None:
+                    fields = int(ticks % 2 == 0)
+                else:
+                    # One host tick represents a programmed PIT interval.
+                    fields, field_phase = divmod(field_phase + field_hz * self.divisor, 1193182)
+                if fields:
                     f = struct.unpack('>I', self.mem(self.syms['rt_fields'], 4))[0]
-                    self.e.write(self.syms['rt_fields'], struct.pack('>I', (f + 1) & 0xFFFFFFFF))
+                    self.e.write(self.syms['rt_fields'], struct.pack('>I', (f + fields) & 0xFFFFFFFF))
             while timed and timed[0][0] <= ticks:
                 self.press(timed.pop(0)[1])
             self.key_fill()
