@@ -582,6 +582,17 @@ including two 50-field windows with a new frame every field. The debugger lost
 the connection before the planned 450 fields. The higher clocks exercise the
 timing under headroom in the emulator.
 
+- **Preview after game over.** At the last-life branch (0E0A:0489), the game
+  sets DS:008A to 3. This bypasses the driving loop's frame copy at 078C:0285,
+  which normally clears fixed-step draw suppression. The drive exit at
+  078C:03BE also clears it, before the menu calls the shared 3D renderer.
+  The DOS reference shows the car rotating on return from the last-life
+  crash (MEASURED). `make game-over-check` sets draw suppression at the last-life
+  branch and compares the blue body of the returning car with the opening menu
+  at the same angles. The four frames overlap by 96–98%. The plant carries draw
+  suppression into the preview and shows no car body in any of the four frames
+  (MEASURED).
+
 - **Climb speed.** DS:CE5A–CE5D stores the starting height at 096F:01C0–01C3. The drag at
   096F:0D04 subtracts it from the current height. The fixed step keeps the first height
   through the pass that commits the speed change. Refreshing the height every step made

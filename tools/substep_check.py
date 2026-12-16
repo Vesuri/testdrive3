@@ -62,8 +62,12 @@ drive: the odometer about ten times too fast).
 
 --preview leaves the race (the keys given end with Esc and Y) and checks the main select
 screen's car preview: the 3D drawing's frame sites it reaches outside the driving loop are never
-left out (port_substep_omit, cleared by the run's frame copy); --plant omit leaves it set
+left out (port_substep_omit, cleared by the frame copy and the drive exit); --plant omit leaves it set
 as the loop is left: it must fail.
+
+--game-over compares the preview car's body before and after a race ends in a crash.
+It makes the first crash the last life and seeds an undrawn step at the game-over
+branch. --plant drive-exit preserves that draw suppression on entry to the preview.
 
 --start-race runs from the drive's first heads, the car standing, through the start and the
 shifts (start_race()), the fixed step against the original; --plant keys takes the key every run.
@@ -885,7 +889,7 @@ def preview(keys, a):
 
 
 def crash(keys, a):
-    """Into a crash (open work 2g): from --start the accelerator held until a pass runs past
+    """Into a crash: from --start the accelerator held until a pass runs past
     the budget of --pause host instructions (the crash's "you have N lives left", a key
     awaited), then the accelerator released and Enter pressed; the restart (078C:0879, T_08139)
     sets the speed DS:124A to 0. The original's car stands after it (MEASURED: 0 over 80
@@ -951,6 +955,102 @@ def crash(keys, a):
     return 0
 
 
+def game_over(keys, a):
+    """Drive into a crash and compare the preview car's body at equal yaw across game over."""
+    import host_play as H
+    h = H.Host(H.ELF, H.TREE, a.tick)
+    s = h.syms
+    omit = s['port_substep_omit']
+    h.e.write(s['port_substep'], b'\2')
+    # Match the guest's angles in the two visits. Menu spin has its own gate.
+    h.e.write(s['port_menu_spin'], b'\0')
+    before, after = [], []
+    last_life = False
+    replied = False
+    score_pages = set()
+    callbacks = []
+
+    def guest_byte(off):
+        return h.guest(DGROUP + off, 1)[0]
+
+    def on(label, f):
+        hook = U.CODE_CB(lambda *_: f())
+        callbacks.append(hook)
+        h.e.hook_range(U.HOOK_CODE, hook, s[label], s[label])
+
+    def crash_prompt():
+        if guest_byte(0x86) == 5:
+            print('GAME OVER CHECK: crash prompt reached', flush=True)
+            h.e.write(H.TOP - (DGROUP + 0x9DA), b'\1')
+            h.press('up-')
+            h.press('left-')
+
+    def answer():
+        nonlocal replied
+        if guest_byte(0x86) == 5 and not replied:
+            replied = True
+            print('GAME OVER CHECK: answering the last-life message', flush=True)
+            h.press('enter')
+
+    def end():
+        nonlocal last_life
+        last_life = guest_byte(0x9DA) == 0
+        print(f'GAME OVER CHECK: game-over branch, {guest_byte(0x9DA)} lives', flush=True)
+        h.e.write(omit, b'\1')
+
+    def score(page):
+        if last_life and page not in score_pages:
+            score_pages.add(page)
+            h.press('enter')
+
+    def preview_start():
+        if last_life and a.plant == 'drive-exit':
+            h.e.write(omit, b'\1')
+
+    def preview_frame():
+        frames = after if last_life else before
+        if len(frames) == 4:
+            return
+        # Isolate the default CERV III's blue body from the landscape and wheels.
+        frame = h.guest(0xA0000, 320 * 200)
+        car = bytes(pixel in (1, 9, 75) for y in range(68, 109)
+                    for pixel in frame[y * 320 + 88:y * 320 + 233])
+        frames.append((guest_byte(0xA930), car))
+        if len(after) == 4:
+            h.reached = True
+            h.e.stop()
+
+    # The normal five-life route can display two score pages before returning.
+    for label, f in (('T_0E4A8', crash_prompt), ('T_0190C', answer), ('T_0E529', end),
+                     ('T_06C4A', lambda: score(1)), ('T_065E3', lambda: score(2)),
+                     ('T_035D5', preview_start), ('T_035ED', preview_frame)):
+        on(label, f)
+    h.run(keys, '', a.budget)
+    if not (replied and last_life and h.reached and len(before) == len(after) == 4):
+        print(f'GAME OVER CHECK FAIL: route incomplete ({len(before)} initial frames, '
+              f'{len(after)} returning frames, {len(score_pages)} score pages, '
+              f'{h.stop_why or h.exit or "budget"})')
+        return 1
+    if [yaw for yaw, _ in before] != [yaw for yaw, _ in after]:
+        print('GAME OVER CHECK FAIL: different preview angles')
+        return 1
+    if any(sum(car) < 1000 for _, car in before) or len({car for _, car in before}) < 2:
+        print('GAME OVER CHECK FAIL: the initial preview did not show a rotating car')
+        return 1
+    overlaps = []
+    for (_, first), (_, second) in zip(before, after):
+        common = sum(x & y for x, y in zip(first, second))
+        combined = sum(x | y for x, y in zip(first, second))
+        overlaps.append(100 * common // combined)
+    # Equal yaw can still move the polygon edges. The DOS and Amiga previews
+    # overlap by 96% at entry on this route.
+    if min(overlaps) < 90 or len({car for _, car in after}) < 2:
+        print(f'GAME OVER CHECK FAIL: returning preview differs, car body overlap {overlaps}%')
+        return 1
+    print(f'GAME OVER CHECK PASS: rotating car, body overlap {overlaps}% at matched angles')
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--keys', required=True)
@@ -958,10 +1058,11 @@ def main() -> int:
     ap.add_argument('--ticks', type=int, default=2900)
     ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long',
                                        'slope', 'scenery', 'near', 'restart', 'grade', 'shake', 'animation',
-                                       'contact', 'steering', 'radar', 'slope-target'])
+                                       'contact', 'steering', 'radar', 'slope-target', 'drive-exit'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
-    ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview, host instructions')
+    ap.add_argument('--game-over', action='store_true', help='check the preview after a last-life crash')
+    ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview or --game-over, host instructions')
     ap.add_argument('--climb', action='store_true')
     ap.add_argument('--mode', choices=['f', 'fixed'], default='f')
     ap.add_argument('--tick', type=int, default=40_000, help='host instructions an IRQ0 tick')
@@ -980,6 +1081,8 @@ def main() -> int:
     ap.add_argument('--draw-all', action='store_true', help='with --mode fixed, every step drawn (a control)')
     a = ap.parse_args()
     keys = [tuple(x.split('=', 1)) for x in a.keys.split(',') if x]
+    if a.game_over:
+        return game_over(keys, a)
     if a.crash:
         return crash(keys, a)
     if a.skid:

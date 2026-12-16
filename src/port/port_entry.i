@@ -604,6 +604,7 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_frame_site_cars
 	xdef	rt_hle_frame_site_road
 	xdef	rt_hle_frame_site_copy
+	xdef	rt_hle_frame_drive_exit
 	xdef	rt_hle_substep_head
 	xdef	rt_hle_substep_position
 	xdef	rt_hle_substep_steer_ticks
@@ -667,10 +668,14 @@ rt_hle_frame_site_road:
 	seq	port_substep_road_active
 	rts
 rt_hle_frame_site_copy:
-	tst.b	port_substep_omit	; the run's last drawing: clear the flag for the next scene
+	tst.b	port_substep_omit	; the run's last drawing
 	sne	d7
 	clr.b	port_substep_omit
 	tst.b	d7
+	rts
+rt_hle_frame_drive_exit:
+	; Game over can leave before the frame copy. The preview shares the drawing routines.
+	clr.b	port_substep_omit	; EQ: run the original instruction
 	rts
 
 ; The sub-stepped world's hooks (annotations/hle.csv substep_*, src/port/port_substep.c): the

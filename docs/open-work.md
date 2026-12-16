@@ -178,7 +178,6 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    machine allows. Aim for a new frame every PAL field with enough CPU headroom. Slowdown
    on machines that cannot keep up is acceptable (owner, 2026-12-16). Compare handling and
    event timing with DOS over the same elapsed game time (`make substep-check`).
-   The reported crash-to-preview corruption (2g) takes priority among the fidelity bugs.
 
    d. Measure steering latency on the fixed-step build with paired runs from one state,
       with and without a key. Compare when the guest reads the input, the car first turns
@@ -243,14 +242,6 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         carried on a jump, police stop or finish. The random generator DS:00D2
         advances in the cap wait and follows its timing, which differs with the
         draw schedule.
-
-   g. The main select screen after a game that ended in a crash (the owner's drive,
-      2026-12-15): the preview shows a corrupted image of the broken windshield instead of
-      the rotating car. Not yet reproduced. Check the original on the reference (a game ended
-      in a crash, then the select screen) against the fixed step on the host: the crash's
-      windshield drawing state (or the frame sites' flags) carried out of the driving loop
-      into the preview's 3D drawing, as with the preview without the car fixed in 2f. A route
-      into a crash that ends the game, the preview's frame compared; plant: that state left set.
 
    h. Other objects out of place (the owner's drives, 2026-12-15): at least one car flying
       and a train's locomotive off its tracks. Not yet reproduced; it may be the original's own.

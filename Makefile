@@ -34,6 +34,7 @@ help:
 	@echo 'make substep-check  the sub-stepped world (port_substep.c) on the host image against the original over the same time: passes, clock, position, heading; then the plant'
 	@echo 'make frame-cap      the frame cap on the host image: every driving pass 29 ticks or more, an uncapped control shorter; FRAME CAP PASS'
 	@echo 'make menu-spin      the select screen'"'"'s car turns one unit per PAL or NTSC field at three machine speeds; MENU SPIN PASS'
+	@echo 'make game-over-check compare the car preview before a race and after a last-life crash'
 	@echo 'make two-minutes    the copy-protection bypass on the host image: driving past 2:00 as the right answer does, a cleared flag ending at 2:00; TWO MINUTES PASS'
 	@echo 'make host-run       gate 4 (lockstep): the host image against the newest host reference to question, right and drive, then the plants'
 	@echo 'make amiga          the Amiga image amiga/out/Td3.exe (production: IRQ0 from a CIA timer, AGA 256 colours, silent, the fixed step: the world a tenth of a pass a run)'
@@ -391,7 +392,7 @@ SUBSTEP_QUIT := $(HOST_PLAY_KEYS),@28000=esc,@28700=y
 # step; its plant (built every step) must fail on the count. The check of the objects near
 # the car (0E0A:5EFD) once a pass, straight and with right held, the world as the run checking
 # every step; its plant must fail on the count. Into a crash with the throttle held from pass
-# 400 (--crash, open work 2g): its pause answered with Enter, the car after the restart stands,
+# 400 (--crash): its pause answered with Enter, the car after the restart stands,
 # as the original's; its plant (the restart's run put back as any step's) must fail on the speed
 # put back. The fixed step's climb also compares the speed lost over the full pass's rise.
 # The shake and animation probes compare the guest countdowns against a whole pass a frame.
@@ -399,6 +400,17 @@ SUBSTEP_QUIT := $(HOST_PLAY_KEYS),@28000=esc,@28700=y
 # With right held the terrain check observes material at the physics and scene calls.
 # The fixed step also checks held left and crosses the original skid threshold.
 SUBSTEP_HOLD := @15000=enter,@16500=enter,@19000=a,@19300=a,@19600=a,@20000=up+
+
+.PHONY: game-over-check
+game-over-check: host
+	@$(ENV) ulimit -t 900 && mkdir -p tmp/work && \
+	probe=(python3 tools/substep_check.py --game-over --tick 30000 --budget 2400000000 --keys '$(SUBSTEP_HOLD),@27000=left+'); \
+	nice -n 10 "$${probe[@]}" && \
+	if nice -n 10 "$${probe[@]}" --plant drive-exit > tmp/work/game-over-plant.log; then \
+		echo 'game over plant: escaped'; exit 1; \
+	fi && \
+	grep '^GAME OVER CHECK FAIL: returning preview differs' tmp/work/game-over-plant.log
+
 substep-check: host
 	@$(ENV) ulimit -t 6000; ok=0; pids=; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' \

@@ -47,9 +47,8 @@ uint8_t port_substep_ticks = TD3_SUBSTEP_TICKS;
  * whether the run leaves the drawing out (the frame_site hooks then skip their calls). */
 uint8_t port_substep_cap = TD3_SUBSTEP_TICKS;
 uint8_t port_substep_skip;
-/* The frame_site hooks' copy of port_substep_skip (port_entry.i): set at the head, cleared by
- * the run's last drawing (the frame copy), so the 3D drawing reached outside the driving loop
- * (the main select screen's car preview, after a race is left mid-run) is never left out. */
+/* The frame_site hooks' copy of port_substep_skip (port_entry.i). The driving head sets it.
+ * The frame copy and the drive exit both clear it before another scene uses the renderer. */
 uint8_t port_substep_omit;
 uint8_t port_substep_near = 1;    /* 0 (a harness's plant): 0E0A:5EFD every step */
 uint8_t port_substep_surface = 1; /* 0 (a harness's plant): the slope left as the last drawn run's search found it */
