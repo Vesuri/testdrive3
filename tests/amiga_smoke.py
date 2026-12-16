@@ -55,6 +55,16 @@ names its failure:
   end, so every driver return presents): TD3_DISPLAY_FAIL naming the presents (the shake run);
 - delay: an image built with TD3_PLANT_DELAY (the native tick delay ends at once, port_delay.c):
   TD3_DELAY_FAIL from amiga/delay.gdb;
+(The good runs also include the Workbench stand-in, an image built with TD3_SMOKE_OS_DISPLAY:
+each I/O window turns sprite DMA on and sets the other beam timing; it must pass the smoke
+with its windows counted.)
+- spritedma and spriteptr: images built with TD3_PLANT_SPRITE_DMA (endIO leaves the sprite DMA
+  the OS turns on in the I/O windows; built with TD3_SMOKE_OS_DISPLAY, which turns it on in each, as
+  Workbench does and the emulated boot does not) and TD3_PLANT_SPRITE_PTR (the lists load no sprite
+  pointers): TD3_SMOKE_FAIL naming the sprites;
+- beamcon0: an image built with TD3_PLANT_BEAMCON0 (the copper list leaves BEAMCON0 as found;
+  TD3_SMOKE_OS_DISPLAY sets the other timing, NTSC on PAL, in each I/O window): TD3_SMOKE_FAIL
+  naming the rate (the fields come at NTSC's 60 a second);
 - bplcon4: an image built with TD3_PLANT_BPLCON4 (BPLCON4's XOR mask 01h: every shown pen
   flipped in bit 0, which the copper decoding does not model): TD3_DISPLAY_FAIL from the real
   video.
@@ -137,6 +147,9 @@ PLANTS = {
     "proj": {"cflags": "-DTD3_PLANT_PROJ", "expect": "passes: the projection"},
     "span": {"cflags": "-DTD3_PLANT_SPAN", "expect": "passes: the span fill"},
     "pair": {"cflags": "-DTD3_PLANT_PAIR", "expect": "passes: the pair search"},
+    "beamcon0": {"cflags": "-DTD3_PLANT_BEAMCON0 -DTD3_SMOKE_OS_DISPLAY", "expect": "passes: the rate"},
+    "spritedma": {"cflags": "-DTD3_PLANT_SPRITE_DMA -DTD3_SMOKE_OS_DISPLAY", "expect": "passes: the sprites"},
+    "spriteptr": {"cflags": "-DTD3_PLANT_SPRITE_PTR", "expect": "passes: the sprites"},
     "frameend": {"cflags": "-DTD3_PLANT_FRAME_END", "fixture": SHAKE, "expect": "the presents, more than one a frame"},
     "withdraw": {"cflags": "-DTD3_PLANT_WITHDRAW", "expect": "passes: the frames"},
     "stick": {"cflags": "-DTD3_PLANT_NO_STICK", "fixture": JOYSTICK, "expect": "TD3_JOY_FAIL"},
@@ -334,7 +347,7 @@ def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,kit,delay,opl,frame,sort,proj,span,pair,bplcon4", help="the plants to run ('' none)")
+    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,kit,delay,opl,frame,sort,proj,span,pair,spritedma,spriteptr,beamcon0,bplcon4", help="the plants to run ('' none)")
     ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
     ap.add_argument("--no-quit", action="store_true", help="leave out the quit run and its plant")
     ap.add_argument("--no-shake", action="store_true", help="leave out the shake run and its plant")
@@ -360,6 +373,18 @@ def main() -> int:
             if not passed:
                 print(out[-3000:])
             ok &= passed
+        # The Workbench stand-in (Td3.cpp TD3_SMOKE_OS_DISPLAY): the OS's sprite DMA and beam
+        # timing in every I/O window, which the image must undo (the spritedma and beamcon0
+        # plants are built with it too).
+        built = build_plant("osdisplay", "-DTD3_SMOKE_OS_DISPLAY")
+        out = smoke(*built) if built else ""
+        for l in lines(out):
+            print("good osdisplay:", l)
+        passed = bool(built) and all(any(l.startswith(t) for l in out.splitlines()) for t in ("TD3_SMOKE_OK ", "TD3_DISPLAY_OK "))
+        print("good osdisplay run:", "TD3_SMOKE_OK TD3_DISPLAY_OK" if passed else "FAIL")
+        if not passed:
+            print(out[-3000:])
+        ok &= passed
     plants = [p for p in a.plants.split(",") if p] + (["stick"] if not a.no_joystick else []) + (
         ["answer"] if not a.no_quit else []) + (["still", "waits", "frameend"] if not a.no_shake else []) + (
         ["td2"] if not a.no_td2 else [])

@@ -169,6 +169,41 @@ if !($onsets > 0 && $late * 20 <= $onsets)
   printf "TD3_SMOKE_FAIL at %d passes: the note timing\n", $passes
   quit 1
 end
+# The sprites: sprite DMA off (the OS turns it on in the I/O windows, which run before
+# here; the emulated boot's do not, so an image built with Td3.cpp's TD3_SMOKE_OS_DISPLAY stands
+# in, its windows counted; endIO takes it back) and all eight SPRxPT of both lists on the blank sprite.
+set $spr_dma = *(unsigned short *)0xdff002 & 0x20
+set $spr_bad = 0
+set $b = 0
+while $b < 2
+  set $c = Td3::application->display->copper[$b]
+  set $n = 0
+  while $n < 8
+    set $hi = 0x10000
+    set $lo = 0x10000
+    set $i = 0
+    while $i < 64
+      if ($c[$i] >> 16) == 0x120 + 4 * $n
+        set $hi = $c[$i] & 0xffff
+      end
+      if ($c[$i] >> 16) == 0x122 + 4 * $n
+        set $lo = $c[$i] & 0xffff
+      end
+      set $i = $i + 1
+    end
+    if ($hi << 16 | $lo) != (unsigned int)amiga_null_sprite || $hi == 0x10000
+      set $spr_bad = $spr_bad + 1
+    end
+    set $n = $n + 1
+  end
+  set $b = $b + 1
+end
+set $spr_words = amiga_null_sprite[0] | amiga_null_sprite[1] | amiga_null_sprite[2] | amiga_null_sprite[3]
+printf "TD3_SMOKE_SPRITES dma=%u off_blank=%u blank_words=%08x io_fields=%u os_windows=%u\n", $spr_dma, $spr_bad, $spr_words, amiga_io_frames, amiga_smoke_os_windows
+if $spr_dma || $spr_bad || $spr_words || amiga_null_sprite == 0 || (amiga_smoke_os_build && amiga_smoke_os_windows == 0)
+  printf "TD3_SMOKE_FAIL at %d passes: the sprites\n", $passes
+  quit 1
+end
 printf "TD3_SMOKE_OK passes=%d fields=%u ticks=%u divisor=%u\n", $passes, $fields, $cia, rt_pit_divisor
 # Then the display phase: the shown buffer dumped against the guest's frame and DAC.
 set $want_shake = 0

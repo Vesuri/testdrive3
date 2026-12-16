@@ -1,4 +1,4 @@
-/* Adapted from Ultima Underworld src/platform/amiga/Uw.cpp at be7b027 (manifest/references.tsv). */
+/* Adapted from Ultima Underworld src/platform/amiga/Uw.cpp at be7b027, the sprites from Comanche src/platform/amiga/Comanche.cpp at ac74aca (manifest/references.tsv). */
 #include <proto/exec.h>
 #include <proto/graphics.h>
 #include <exec/execbase.h>
@@ -68,7 +68,24 @@ volatile uint16_t amiga_restore_status = 0;
 uint32_t amiga_chip_free = 0, amiga_chip_largest = 0;
 volatile uint32_t amiga_frames = 0;    // vertical blanks since the takeover (debug fixtures)
 volatile uint32_t amiga_io_frames = 0; // of those, inside I/O windows (host-timed disk I/O)
+// The blank sprite every SPRxPT of both lists loads (Chip RAM, cleared): the OS turns
+// sprite DMA on in the I/O windows (Comanche, MEASURED: DMACONR 038F before one, 03FF
+// after), and pointers left where the OS had them fetch garbage.
+uint32_t* amiga_null_sprite = 0;
+// make smoke's stand-in for Workbench, built with TD3_SMOKE_OS_DISPLAY (a debugger write never
+// reaches the emulated memory): each I/O window turns sprite DMA on and sets the other beam
+// timing, as a Workbench screen mode can and the emulated boot's OS does not (MEASURED:
+// DMACONR 038F after its windows). amiga/smoke.gdb reads both.
+// Both referenced in takeOver: unreferenced, the linker's section GC drops them and the
+// debugger reads whatever lies at the stale address.
+#ifdef TD3_SMOKE_OS_DISPLAY
+volatile uint32_t amiga_smoke_os_build = 1;
+#else
+volatile uint32_t amiga_smoke_os_build = 0;
+#endif
+volatile uint32_t amiga_smoke_os_windows = 0;
 }
+#define NULL_SPRITE_BYTES 16    // the control words of a 64-bit fetch, all zero
 
 // Heap storage: a default Shell stack is only 4 KiB. All allocations precede
 // takeover; DMA reads only the two Chip bitmaps and their complete lists.
@@ -278,6 +295,8 @@ Td3::Td3() :
         display->screen[b] = (uint8_t*)AllocMem(SCREEN_BYTES, MEMF_CHIP | MEMF_CLEAR);
         if (!display->screen[b]) return;
     }
+    amiga_null_sprite = (uint32_t*)AllocMem(NULL_SPRITE_BYTES, MEMF_CHIP | MEMF_CLEAR);
+    if (!amiga_null_sprite) return;
     for (uint16_t b = 0; b < 2; ++b) {
         display->copper[b] = (uint32_t*)AllocMem(COPPER_LONGS * 4, MEMF_CHIP | MEMF_CLEAR);
         if (!display->copper[b]) return;
@@ -293,6 +312,12 @@ Td3::Td3() :
         // 3-7; FMODE 3 fetches the same 320 pixels at the same place from $38,
         // and from $18 one 64-pixel word more before them (the shake's scroll;
         // sprites 0-7 lose their slots, and none is shown).
+        // The machine's own beam timing (PAL or NTSC, from DisplayFlags): a Workbench screen
+        // mode's BEAMCON0 can outlive LoadView(NULL) or come back in an I/O window, and the
+        // fetch from $18 needs the standard line (INFERRED from the owner's A1200).
+#ifndef TD3_PLANT_BEAMCON0     /* tests/amiga_smoke.py: the timing left as found */
+        display->copper[b][at++] = copperMove(beamcon0, amiga_ntsc ? 0x0000 : 0x0020);
+#endif
         display->copper[b][at++] = copperMove(ddfstrt, 0x18);
         display->copper[b][at++] = copperMove(ddfstop, 0xb0);
         display->copper[b][at++] = copperMove(bpl1mod, (uint16_t)-8);
@@ -302,6 +327,14 @@ Td3::Td3() :
         display->copper[b][at++] = copperMove(bplcon4, 0x0100);
 #else
         display->copper[b][at++] = copperMove(bplcon4, 0x0000);
+#endif
+        // Sprite DMA stays off, and all eight pointers load the blank sprite each field
+        // for the I/O windows, where the OS turns it on (amiga_null_sprite).
+#ifndef TD3_PLANT_SPRITE_PTR    /* tests/amiga_smoke.py: the pointers left where the OS had them */
+        for (uint16_t n = 0; n < 8; ++n) {
+            display->copper[b][at++] = copperMove(spr1pth + (n << 2), (uint16_t)((uint32_t)amiga_null_sprite >> 16));
+            display->copper[b][at++] = copperMove(spr1ptl + (n << 2), (uint16_t)(uint32_t)amiga_null_sprite);
+        }
 #endif
         display->scrollIndex = at;
         at += 1 + SCREEN_PLANES * 2;
@@ -341,6 +374,10 @@ Td3::~Td3()
         }
         delete display;
     }
+    if (amiga_null_sprite) {
+        FreeMem(amiga_null_sprite, NULL_SPRITE_BYTES);
+        amiga_null_sprite = 0;
+    }
     Audio::end();
     AmigaHardware::releaseBlitterQueue();
     if (GfxBase) {
@@ -361,6 +398,10 @@ void Td3::run()
 // and EXTER stay on Exec).
 void Td3::takeOver()
 {
+    amiga_smoke_os_windows = 0;
+    if (amiga_smoke_os_build) {
+        plat_log("TD3 smoke: the Workbench stand-in in each I/O window");
+    }
     oldActiView = GfxBase->ActiView;
     oldCopperList = (uint32_t*)GfxBase->copinit;
     oldEnabledDMAChannels = AmigaHardware::enabledDMAChannels();
@@ -378,10 +419,9 @@ void Td3::takeOver()
     oldLedFilter = *ciaapraPointer & CIAF_LED;
     *ciaapraPointer |= CIAF_LED;
 
-    // Clear sprites
-    uint32_t* spriteData = (uint32_t*)spr1dataPointer;
-    for (uint16_t i = 0; i < 8; i++) {
-        *spriteData++ = 0;
+    // Disarm the sprites: a write to SPRxCTL disarms one, a write to its data arms it.
+    for (uint16_t n = 0; n < 8; n++) {
+        spr1ctlPointer[n * 4] = 0;
     }
 
     // Own the VERTB and SOFTINT vectors rather than joining exec's server chain
@@ -559,6 +599,13 @@ void Td3::beginIO()
     ioAudioInterrupt.is_Data = 0;
     ioAudioInterrupt.is_Code = (void (*)())ioAudioHandler;
     AddIntServer(INTB_VERTB, &ioKeyboardInterrupt);
+#ifdef TD3_SMOKE_OS_DISPLAY
+    {
+        AmigaHardware::setDMAChannels(DMAF_SPRITE, true);
+        *beamcon0Pointer = amiga_ntsc ? 0x0020 : 0x0000;
+        ++amiga_smoke_os_windows;
+    }
+#endif
     Enable();
     Permit();
 }
@@ -585,7 +632,11 @@ void Td3::endIO()
     amiga_frames += fields;
     rt_fields += fields;
     amiga_io_frames += fields;
+#ifdef TD3_PLANT_SPRITE_DMA     /* tests/amiga_smoke.py: the OS's sprite DMA left on */
     AmigaHardware::setDMAChannels(DMAF_DISK | DMAF_BLITTER, false);
+#else
+    AmigaHardware::setDMAChannels(DMAF_DISK | DMAF_BLITTER | DMAF_SPRITE, false);   // the OS's too
+#endif
     AmigaHardware::setInterrupts(TAKEOVER_INTERRUPTS, true);
     Enable();
 }
