@@ -384,10 +384,13 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         full renderer's terrain values on 265 wholly undrawn passes across four
         routes. A sparse contact probe also matched the contact records, sound and
         polygon, point and gameplay changes on those poses. Omitting a qualifying
-        record dropped the held-left contact effects. The rebuild sort's equal-key
-        order differs from the ordinary sort's ([source inventory](source-inventory.md),
-        "The fixed step"). Preserve the original ordering on rebuilds and price the
-        complete query on the Amiga before enabling it.
+        record dropped the held-left contact effects. The follow-up preserves the
+        original projection and sort on rebuilds, and compacts the terrain traversal
+        in the original order. Both changes passed on 265 matched poses and their
+        omission plants were caught. The native terrain bounds loop took 2.06–2.20 ms
+        per call on two standalone `a1200-030` inputs ([source inventory](source-inventory.md),
+        "The fixed step"). Price the complete in-game query on the Amiga before
+        enabling it.
       - Keep the nearby polygon records available to the world readers if their writes
         are deferred. The record indexes and the first polygon's vertex also feed the
         world ([source inventory](source-inventory.md), "The fixed step"). Restricting

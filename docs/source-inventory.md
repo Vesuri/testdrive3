@@ -690,7 +690,29 @@ uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
   indices 1, 3, 2, 0 through the ordinary sort at 7A05, and 3, 1, 2, 0 through
   the rebuild sort at 7917 (MEASURED). Preserve 7917's ordering on rebuilds when
   equal-depth contacts can affect gameplay. The counts are host work counts.
-  The complete query has yet to be priced on the Amiga.
+- **Preserving rebuilds and compacting the terrain traversal.** A follow-up
+  runs the original projection and sort on list rebuilds, then borrows a
+  shorter list for the road traversal from 0E0A:315C through 31E3. The retained
+  polygons keep their order and the probe restores the keys, pointers and
+  count when the traversal returns. Over 265 matched wholly undrawn passes it
+  preserved all 14 rebuilds reached, matched the terrain and contact results
+  as well as the gameplay fields at 7781, and removed 113,475 polygon visits
+  (MEASURED). The rebuild-omission plant changed the depth keys, record order
+  and reset fields. The terrain-candidate omission plant changed the road
+  material from 10h to FFh. Over 20 straight and 38 held-left samples without
+  a list rebuild, the generated work from the projection site through
+  the terrain calculation fell from 2,010,835 to 1,127,717 instructions on the
+  straight route and from 3,388,936 to 2,014,674 on held-left (MEASURED on the
+  host, excluding the probe's selection and compaction).
+  A native bounds loop that records each point's sides of the camera axes once
+  matched the candidates of the per-polygon loop on all four routes. In a
+  standalone `a1200-030` aprof fixture with the MMU off, two runs of 128 calls
+  per loop on identical inputs gave 3.401 ms per call checking the axes per
+  polygon and 2.061–2.063 ms checking each point once on the straight input
+  (490 polygons, 463 points). The climb input (529 polygons, 541 points) took
+  3.548 ms and 2.200–2.203 ms respectively. Both loops returned the same
+  candidate on each input (MEASURED). The complete in-game query, including
+  contact selection, compaction and rebuild work, still needs an Amiga price.
 - **Scenery and nearby objects.** The host checks run with the same IRQ0 and draw schedule
   on both sides. They compare world state and count calls to the scenery tables and the
   nearby-object check. Posting IRQ0 every N translated instructions in these comparisons
