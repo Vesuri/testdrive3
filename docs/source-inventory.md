@@ -606,6 +606,23 @@ once-a-pass cadence. The scenery tables are built in drawn steps.
 On `a1200-030` the race clock advanced by 45 fifths of a second over a 450-field
 uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
 
+On the default image, a scripted straight drive with throttle held was sampled
+at every PAL field for 450 fields. `a1200-040` showed 124 frames (13.8 FPS) and
+`a1200-060` showed 130 (14.4 FPS). In each run the displayed frame count equalled
+the drawn step count, the longest run without a fresh display was four fields,
+and the race clock advanced 45 fifths over 1,313 game ticks (MEASURED in FS-UAE).
+The 68060 preset's CPU model does not reproduce accelerator timing.
+In a separate CPU-headroom check with the `a1200-030` preset and the MMU off,
+the 50 MHz run queued and showed 103 frames in 450 fields. With the emulated
+CPU clock raised to 200 MHz it queued 448 and showed 425 (47.2 FPS, MEASURED).
+These are independent counts at the Amiga display queue and the vertical-blank
+handoff. The 25 vertical blanks without a new frame had no buffer pending.
+The counter for deferrals past the beam deadline never incremented. At 400 MHz
+the first 300 fields produced 302 drawn steps and 288 shown frames (48.0 FPS),
+including two 50-field windows with a new frame every field. The debugger lost
+the connection before the planned 450 fields. The higher clocks exercise the
+timing under headroom in the emulator.
+
 - **Climb speed.** DS:CE5A–CE5D stores the starting height at 096F:01C0–01C3. The drag at
   096F:0D04 subtracts it from the current height. The fixed step keeps the first height
   through the pass that commits the speed change. Refreshing the height every step made

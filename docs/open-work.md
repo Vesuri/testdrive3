@@ -177,7 +177,11 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    steps (design "Frame rate"; shared `playbooks/fixed-time-simulation.md` and
    `simulation-and-presentation.md`): the world at true speed, and frames as fast as the
    machine allows, aiming at 50 a second (a new one every field) on `a1200-030`: an
-   aspiration, not a hard target (owner, 2026-12-07). The world step stays the original's: one
+   aspiration, not a hard target (owner, 2026-12-07). Prioritize smooth motion and presentation
+   on machines that can keep up, and the reported crash-to-preview corruption (2g). Slowdown
+   on machines that cannot keep up is acceptable (owner, 2026-12-16). The default draws the
+   state of each drawn fixed step (2e–f). The work in 2a–c describes the earlier renderer that
+   mixes two whole-pass snapshots. In that approach the world step stays the original's: one
    driving pass, 0.2 s of race clock and physics, due every 29 CIA ticks (5.02 a second,
    B6C2 = 29, as the frame cap holds it now), so a tick is the capped port's pass and is
    checked against it; about 10 frames a tick show the world mixed between the last two
@@ -402,9 +406,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         `a1200-fast`. The race clock again advanced 7.0 seconds in 9.0 emulated
         seconds in both rebuild arms and the cached control. The rebuild still
         adds 69.25 ms against cached terrain ([source inventory](source-inventory.md),
-        "The fixed step"). Measure whether combining the bounds and key scans and
-        replacing the companion pointer initialization can bring the query's cost
-        down further.
+        "The fixed step"). Further work on the missed-draw query is deferred. Combining the
+        bounds and key scans and replacing the companion pointer initialization are candidates
+        for the next measurement when this path is revisited.
       - Keep the nearby polygon records available to the world readers if their writes
         are deferred. The record indexes and the first polygon's vertex also feed the
         world ([source inventory](source-inventory.md), "The fixed step"). Restricting
@@ -431,6 +435,10 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    camera's distance along the road grows every frame, no step back at a tick or a
    segment crossing); the frame rate (frames shown a second on each preset over one
    route, against 50 on `a1200-030`, reported, not a pass condition; the display check at a frame between ticks); the owner's drive.
+   On the default fixed step with extra emulated CPU headroom, some PAL fields still
+   repeated the previous frame even when the draw rate reached about 50 a second.
+   Trace when the buffers are queued relative to vertical blank and check camera motion
+   across bends and segment boundaries ([source inventory](source-inventory.md), "The fixed step").
    g. The main select screen after a game that ended in a crash (the owner's drive,
       2026-12-15): the preview shows a corrupted image of the broken windshield instead of
       the rotating car. Not yet reproduced. Check the original on the reference (a game ended
