@@ -377,9 +377,12 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         position and 830 off in heading, against limits of 811 and 669 (MEASURED).
         Replaying the original pass's BA39, BA4F, BC90 and BC91 at the steering call
         put both errors inside those limits (747 and 467, 910 fixed steps supplied
-        from 92 original passes, MEASURED). Isolate the search so the world can
-        compute those inputs from its own position on undrawn steps. Check the
-        result against the original on the same route. The span from 6610
+        from 92 original passes, MEASURED). Forcing the scenery, projection,
+        background and road calls on undrawn pass boundaries instead increased
+        the errors to 1,283 and 1,004 and reduced drawn steps from 169 to 122
+        over the same 2,900 host ticks (MEASURED). Isolate the search so the world
+        can compute those inputs from its own position on undrawn steps. Check
+        the result against the original on the same route. The span from 6610
         read by 0E0A:13F9D also differs on undrawn steps, with no effect measured yet.
       - The nearby records from 0E0A:4C5F still need to be built every step. Restricting
         them to drawn steps and steps completing a pass stalled the start under held
