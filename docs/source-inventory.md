@@ -673,6 +673,24 @@ uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
   Replay through the full renderer at the same pose confirmed the terrain values
   in 265 wholly undrawn passes. The held-left route also reached two writes to the
   shake countdown at 4499 that the reduced path missed (MEASURED).
+- **Roadside contact on an undrawn pass.** 0E0A:33F0 scans polygon depth keys up
+  to DS:9477. The contact materials are 01h, 02h and 18h–1Bh. Flags 60h use the
+  maximum of the two point distances for the key (DERIVED). The host probe bounds
+  the distances of the contact materials, retains records whose arithmetic may
+  wrap, and gives the original 33F0 only the records within its cutoff. Across
+  265 wholly undrawn passes on straight, climb, held-right and held-left routes,
+  the bounds rejected 11,931 of 11,933 contact-material records and the probe
+  computed four exact point distances. The terrain values, contact records in
+  order, sound requests, and changes to polygon, point and gameplay data matched
+  the full renderer. The unplanted held-left run reached one qualifying record
+  using sound 4 and changing ten bytes. Dropping the qualifying record missed
+  both its contact writes and sound request at two matched poses on the planted
+  run (MEASURED). The routes rebuilt the list 24 times and had no qualifying
+  equal-key pair. A four-record fixture with keys 40, 10, 30, 10 gave original
+  indices 1, 3, 2, 0 through the ordinary sort at 7A05, and 3, 1, 2, 0 through
+  the rebuild sort at 7917 (MEASURED). Preserve 7917's ordering on rebuilds when
+  equal-depth contacts can affect gameplay. The counts are host work counts.
+  The complete query has yet to be priced on the Amiga.
 - **Scenery and nearby objects.** The host checks run with the same IRQ0 and draw schedule
   on both sides. They compare world state and count calls to the scenery tables and the
   nearby-object check. Posting IRQ0 every N translated instructions in these comparisons

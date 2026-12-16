@@ -382,10 +382,12 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         steps from 168 to 153 across 2,900 host ticks, with the pass's surface held in
         both runs (MEASURED). The bounds and sparse-heading probe reproduced the
         full renderer's terrain values on 265 wholly undrawn passes across four
-        routes. The left route exposed two shake writes at 4499 that the reduced
-        path misses ([source inventory](source-inventory.md), "The fixed step").
-        Identify the roadside-object contact inputs and price the complete query
-        on the Amiga before enabling it.
+        routes. A sparse contact probe also matched the contact records, sound and
+        polygon, point and gameplay changes on those poses. Omitting a qualifying
+        record dropped the held-left contact effects. The rebuild sort's equal-key
+        order differs from the ordinary sort's ([source inventory](source-inventory.md),
+        "The fixed step"). Preserve the original ordering on rebuilds and price the
+        complete query on the Amiga before enabling it.
       - Keep the nearby polygon records available to the world readers if their writes
         are deferred. The record indexes and the first polygon's vertex also feed the
         world ([source inventory](source-inventory.md), "The fixed step"). Restricting
