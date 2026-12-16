@@ -795,6 +795,37 @@ marked). Image offsets of `TD3.EXE`.
   the long route, about one 320 × 200 frame a pass) (MEASURED, the VGA aggregate; the buffer
   layout is DERIVED from the code).
 
+### Rhythm timing after ACCOLADE PRESENTS
+
+MEASURED on the pinned DOSBox-X reference at fixed 1,800 cycles and on PAL `a1200-030`.
+On DOS, one Enter at TD3.EXE 02043 (01EE:0163, the wait after the logo fade-in) reaches the
+main select loop at 01EE:1708. The OPL trace shows the menu song's first hi-hat and bass drum
+rising edges on BDh 0.30 ms apart. Its first two drum groups are 163.13 ms apart. The beat
+then uses intervals of 24 or 25 ticks at the programmed PIT rate. On the Amiga, one Enter
+at the visible ACCOLADE PRESENTS logo reaches the main select screen. Diagnostic images
+record CIA tick time, deliveries run and owed, the drum key-on stamp copied by the field
+task, and the beam position at the DMACON enable of a rhythm voice (channel `FM_DRUMS` in
+`paula_out.c`). The audio backend's field count includes the VBlanks served by Exec
+inside I/O windows.
+
+During the load, DOS services hold guest IRQ0 across successive I/O windows. The number
+of owed deliveries above those run reaches 12 in one run and 10 in another. In the latter,
+the hold spans a series of short windows of 0.5–1.7 ms each, with the count of delivered
+ticks unchanged between them. The last title drum group and first menu drum restart play
+13.74 ms apart in the first run and 68.50 ms apart in the second. The owed-tick scheduler
+keeps the clock for pending restarts, but the guest's key-on writes reach it in bursts
+around the song change. The longer timed run records zero late restarts, including both
+starts at the transition. The first interval within the menu song is 157.64 ms in the
+first Amiga run and 164.54 ms in the second, against 163.13 ms in DOS.
+
+From the third menu drum group, all 23 measured Paula intervals in the longer run match
+the OPL intervals within 0.84 ms and their guest stamp differences within 0.34 ms. A
+second run with the individual BDh writes traced matches 15 intervals within 0.78 ms.
+With `TD3_PLANT_FIELD_ONSETS` clearing the key-on stamps before the Paula queue, 18 of the
+same 23 intervals miss the reference by more than one PIT tick (about 6.87 ms), with a
+34.52 ms maximum error. Seventeen miss the guest stamp differences by more than one tick.
+All Amiga runs use dummy audio. These are measured start times at the hardware interface.
+
 ## Not yet known
 
 The `.DAT` container and `.LZ` formats, the code behind the unresolved indirect transfers,

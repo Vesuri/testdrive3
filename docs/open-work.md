@@ -703,11 +703,3 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
       0Ah and 0Ch, a traffic sign's hit, play shortcrash and 6, driving into water, crash (owner,
       2026-12-15); 0Bh and the unnamed
       effects stay FM.
-
-5. The main menu's music after ACCOLADE PRESENTS (the owner, 2026-12-15): Enter there starts the
-   menu's song while the game loads from disk, and its rhythm track's beat is not tight (the
-   sound does not break). Not yet measured. Suspect first the I/O windows: a tick owed through a
-   long held stretch, as in loading, is older than a restart's latency, so such a restart starts
-   at its window's vertical blank (item 1, AmigaXDev). Measure the key-ons' spacing in ticks
-   against their stamps over that stretch on `a1200-030` (the `-DTD3_TEMPO_PROBE` build's way)
-   and against the reference's OPL trace of the same song; plant: the restarts at the field.
