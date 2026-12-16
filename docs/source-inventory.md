@@ -412,11 +412,14 @@ transfers and far transfers whose segment field is a relocated word:
   apart. It converted 4–50 rows a pass (`amiga_convert_rows`), 22.5 on average: the c2p takes
   only the rows that changed, and the early drive changes few. The work is about 2 fields a
   pass, so with the cap's wait gone a whole pass would take about 2 fields, some 25 a second
-  (DERIVED); a frame without the world's calls takes less, by the split open work 2a and 2b
-  find. A control with only the marks around 07B09 gave 1.15–1.23 fields there, so the marks
-  do not change the price; an earlier image, with a breakpoint set in the platform's code that
-  never stopped, measured 1.86–1.96 fields there, a difference not explained (the code's
-  placement or the breakpoint).
+  (DERIVED). A frame that omits the world's calls would take less. A control with only the
+  marks around 07B09 gave 1.15–1.23 fields there, so the marks do not change the price. An
+  earlier image measured 1.86–1.96 fields there with an unused breakpoint in the platform
+  code. The cause of the difference is unresolved.
+  The current whole-pass comparison build completed the same timing fixture on `a1200-030`
+  with all six passes converting rows and taking 9.93–9.96 fields apiece. The debugger
+  records the first visit to the wait in each pass. The swapped-mark plant was caught
+  (MEASURED).
 - **The drawing's seam** (`make render-seam`, `tools/render_seam.py`: the pass map of passes
   150–157, 400–407 and 1050–1057, the early drive, the car under way and the heaviest stretch,
   and of the same route with the steering held, left at passes 380–395 (mapped over 380–403),
@@ -480,50 +483,6 @@ transfers and far transfers whose segment field is a relocated word:
   word (the first every pass at 1113-1157 on the straight route, the third at 142-147);
   A437, a word of the record at A431, steps by 1000h and 800h from pass 1114; E50F by 1
   with the steering. 9A39, B383 and BCD7 (from two writers) change on none of the routes.
-- **Frames between ticks** (`make frames`, `tools/frames.py`; MEASURED on the host image over
-  passes 150-160 straight, 118-128 with the red car close ahead and 424-434 with right held). At each pass head, 5 frames between
-  the last two ticks (alphas 0, 1/4, ..., 1) run the view's calls (0E0A:384B, 351B, 33F0 when
-  DS:9441 is 0, 363B, 4C6C, 76D4) and the frame copy 0C15:13D6 through guest calls, each on
-  its site's registers from the nearer tick with the inputs of
-  `annotations/render-inputs.csv` mixed (`continuous` rows word by word, the rest the nearer
-  tick's). Without more, the frame at alpha 0 differs from the tick's: the race clock's
-  digit (drawn into VRAM by the world, 0EA0:00BC), a dashboard digit at x 96-98, rows
-  161-165 (the dashboard draws into VRAM only on a change against what it keeps, so frames
-  with the nearer tick's inputs leave it as the last tick drew it), and pixels of the view
-  (the drawing reads state its run before left: 0E0A:351B reads the 10-byte entries at linear
-  4C09Ah that 0E0A:4C6C writes later in the pass, 07B09 reads 8B18h, BAE8h and L4FCCC, among
-  1,100 bytes of its scratch read before written in one frame). With the view's scratch,
-  the side effects and the frame buffer put back from the nearer tick at each frame's start,
-  every pixel the frames write at alpha 0 and 1 equals the ticks' frames, and the heads after
-  them equal a control's run without frames, once the frames' present state is put back
-  (rt_present_due raises a poll, moving the tick's instructions). The frame copy reads 3DAh
-  in every frame. Near the red car (passes 118-129) the drawing reaches past the lists
-  measured without it: wider slices of 0E0A:4C5F's tables (28A6, 3526, 41A6, 516 bytes each),
-  more record words, 1,250 bytes 4C5F writes at linear 4D170h-4D651h (the near car's
-  drawing data, INFERRED: structured, mixed word by word they draw garbage, so the nearer
-  tick's), about 3,000 bytes of scratch, and seven side effects the cars' drawing 0E0A:4C6C
-  leaves for 4C5F's next pass (BC75, CE74, CFA0, D0CC, D75C, D884, D9AC); without them the
-  frames at alpha 0 differ from the tick in 200-380 pixels of the car and leave 327 bytes
-  changed. A stretch load's data and the tables' used extent change with the scene (the
-  four tables 07B09 keeps about 130h apart from 88B8 are written further at pass 420 of
-  `make sched-check`'s route than in any window), so those writers and the view's scratch
-  are listed as spans merged over the windows, gaps up to 100h filled, the scratch never
-  over a listed input. The
-  frame copy's own state is DS:BA8A (BA88 copied at 0C15:1436, unless BA36 is set: the rows
-  it last copied), read by no world call; else it writes only VRAM (with IRQ0's own writes
-  during it).
-- **The frame scheduler** (`src/port/port_frames.c`; `make sched-check`, `tools/sched_check.py`;
-  MEASURED). On the host image with the scheduler on, over host-play's route with its Up taps
-  at pass heads and right held from pass 380 to 460, at 160,000 instructions a host tick (at
-  host-play's 40,000 a frame costs nearly the whole wait and the scheduler, which draws
-  only frames that finish a field before the cap, draws almost none): every frame leaves
-  guest memory but the frame buffer, VRAM, the free stack and IRQ0's written footprint as
-  it found it. Frames that overran the cap lengthened the pass (46 host ticks a pass for
-  30; on `a1200-030` 366 fields for the smoke's 30 passes against 309), which also changes
-  the steering (its step grows with B6C2); with the copy skipped only when a frame should
-  fit, judged by the pass's own ticks at the copy, 311-314. The wait loop at 078C:031D-0333
-  calls the generator 0000:0F30 on every spin, so frames there change the random sequence
-  as a slower machine would.
 - **The world in fifths of a pass** (`make substep-probe`, `tools/substep_probe.py`; MEASURED).
   The host image's whole machine (its .data and .bss, guest RAM and the state block, the C
   stack, the heap, the registers and the harness's files, keys and ticks) put back at a pass

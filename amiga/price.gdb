@@ -36,6 +36,7 @@ break T_07B13
 break T_07B45
 break T_07B4F
 break T_07BDD
+set $wait_break = $bpnum
 set $passes = 0
 td3_at "T_0794A"
 while $passes < 6 && !amiga_guest_ended
@@ -43,6 +44,7 @@ while $passes < 6 && !amiga_guest_ended
   if (long) $pc == (long) &T_0794A
     set $passes = $passes + 1
     td3_at "T_0794A"
+    eval "enable %d", $wait_break
   end
   if (long) $pc == (long) &T_07AFA
     td3_at "T_07AFA"
@@ -64,6 +66,7 @@ while $passes < 6 && !amiga_guest_ended
   end
   if (long) $pc == (long) &T_07BDD
     td3_at "T_07BDD"
+    eval "disable %d", $wait_break
   end
 end
 printf "TD3_PRICE_DONE passes %d, fields %u\n", $passes, amiga_frames

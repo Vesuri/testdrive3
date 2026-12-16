@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 ENV := . amiga/env.sh &&
 
-.PHONY: td2-player help verify-input dos-disks inspect test-inspect dos-install dos-play opl-traces pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls fkeys gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey frames sched-check substep-probe predict-probe substep-check world-alone frame-cap menu-spin host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price speed-profile native-check amiga-play package dos-oracle check donor-sound install-helper
+.PHONY: td2-player help verify-input dos-disks inspect test-inspect dos-install dos-play opl-traces pace price entry ref joy read-watch quit dos-probe port-check vendor-check indirect-sweep frame-calls fkeys gen static-map-check surface-check x86-diff m68k-diff host host-play pass-map render-seam skip-draw input-survey substep-probe substep-check world-alone frame-cap menu-spin host-run amiga amiga-pass amiga-25 amiga-fixed smoke amiga-price speed-profile native-check amiga-play package dos-oracle check donor-sound install-helper
 
 help:
 	@echo 'make verify-input   verify the staged floppy archive (manifest/originals.sha256)'
@@ -30,11 +30,8 @@ help:
 	@echo 'make m68k-diff      gate 4 (lowering): the 68020 code against the original on Unicorn 68020, instructions and the program blocks, then the plants'
 	@echo 'make host           the host image for Unicorn 68020: build/host/td3.elf (the runtime, src/port/, the generated program)'
 	@echo 'make host-play      a free host run (no reference) through the bypass into the drive; HOST PLAY REACHED'
-	@echo 'make frames         frames between ticks on the host image through guest calls: alpha 0 and 1 equal to the ticks, the ticks unchanged; FRAMES PASS, then the plants'
 	@echo 'make substep-probe  the world in fifths of a pass against the original (open work 2e), a measurement; its restore check and plant'
 	@echo 'make substep-check  the sub-stepped world (port_substep.c) on the host image against the original over the same time: passes, clock, position, heading; then the plant'
-	@echo 'make predict-probe  frames predicted by sub-steps from the original pass (open work 2e), a measurement; the authority checked against a control, its plant'
-	@echo 'make sched-check    the frame scheduler itself (port_frames.c) on the host image: every frame leaves only the frame buffer, VRAM, the stack and IRQ0 changed; then the plant'
 	@echo 'make frame-cap      the frame cap on the host image: every driving pass 29 ticks or more, an uncapped control shorter; FRAME CAP PASS'
 	@echo 'make menu-spin      the select screen'"'"'s car turns one unit per PAL or NTSC field at three machine speeds; MENU SPIN PASS'
 	@echo 'make two-minutes    the copy-protection bypass on the host image: driving past 2:00 as the right answer does, a cleared flag ending at 2:00; TWO MINUTES PASS'
@@ -176,16 +173,7 @@ RT_CFLAGS = -m68020 -O2 -ffreestanding -nostdlib -fomit-frame-pointer \
 	-ffunction-sections -fdata-sections
 RUNTIME_C = $(filter-out src/runtime/snapshot.c,$(wildcard src/runtime/*.c))
 HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o \
-	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/port_frames.o build/host/port_substep.o build/host/port_delay.o build/host/program.o
-
-# The frame scheduler's tables (tools/frame_tables.py, open work 2c): from the annotations the
-# host gate make frames reads too.
-build/gen/port_frames.h: tools/frame_tables.py tools/frames.py annotations/guest-calls.csv \
-		annotations/render-inputs.csv annotations/render-scratch.csv annotations/render-effects.csv
-	@python3 tools/frame_tables.py $@
-build/host/port_frames.o: src/port/port_frames.c build/gen/port_frames.h src/runtime/runtime.h Makefile
-	@mkdir -p $(dir $@)
-	$(CROSS)gcc $(RT_CFLAGS) -Ibuild/gen -c -o $@ $<
+	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/port_substep.o build/host/port_delay.o build/host/program.o
 
 # The sub-stepped world's table (tools/substep_tables.py, open work 2e).
 build/gen/port_substep.h: tools/substep_tables.py annotations/substep-state.csv
@@ -227,7 +215,7 @@ host-play: host
 	@$(ENV) ulimit -t 1500; nice -n 10 python3 tools/host_play.py --budget 3000000000 \
 		--keys '$(HOST_PLAY_KEYS)' --until 'T_0794A#200' --png tmp/work/host-play.png
 
-# The driving pass's map (tools/pass_map.py, open work 2a): host-play's free run to pass 150,
+# The driving pass's map (tools/pass_map.py, open work 2f): host-play's free run to pass 150,
 # then 4 passes with every guest instruction and access attributed to its call path; then each
 # plant (the SP read unmirrored, an interrupt ended at its exit label before its frame's pop,
 # the BIOS tick count left out of what an exit may touch, the blocks unflushed) must fail.
@@ -287,13 +275,13 @@ host-run: host
 # The Amiga image (P5, docs/phases.md): the generated program (production: no TD3_SYNC), the
 # runtime and src/platform/amiga/, built by amiga/Makefile (after Ultima Underworld's), with the
 # fixed step (amiga/Makefile's PACE_CFLAGS; owner, 2026-12-09).
-amiga: build/gen/port_frames.h build/gen/port_substep.h
+amiga: build/gen/port_substep.h
 	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
 	@$(ENV) nice -n 10 $(MAKE) -s -C amiga -j"$$AMIGA_JOBS"
 
 # The original's pacing, a whole pass a frame (port_substep 0), for the pass's price and to
 # compare: build/amiga-pass/out/Td3.exe.
-amiga-pass: build/gen/port_frames.h build/gen/port_substep.h
+amiga-pass: build/gen/port_substep.h
 	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
 	@mkdir -p build/amiga-pass; test -e build/amiga-pass/Makefile || ln -s ../../amiga/Makefile build/amiga-pass/Makefile
 	@$(ENV) nice -n 10 $(MAKE) -s -C build/amiga-pass -j"$$AMIGA_JOBS" REPO=../.. PACE_CFLAGS=
@@ -304,7 +292,7 @@ amiga-pass: build/gen/port_frames.h build/gen/port_substep.h
 # 12 is 12.1, 10 is 14.6); another value builds into build/amiga-25-<ticks>.
 SUBSTEP_TICKS ?= 6
 SUBSTEP_DIR = build/amiga-25$(if $(filter 6,$(SUBSTEP_TICKS)),,-$(SUBSTEP_TICKS))
-amiga-25: build/gen/port_frames.h build/gen/port_substep.h
+amiga-25: build/gen/port_substep.h
 	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
 	@mkdir -p "$(SUBSTEP_DIR)"; test -e "$(SUBSTEP_DIR)/Makefile" || ln -s ../../amiga/Makefile "$(SUBSTEP_DIR)/Makefile"
 	@$(ENV) nice -n 10 $(MAKE) -s -C "$(SUBSTEP_DIR)" -j"$$AMIGA_JOBS" REPO=../.. PACE_CFLAGS="-DTD3_SUBSTEP -DTD3_SUBSTEP_TICKS=$(SUBSTEP_TICKS)"
@@ -314,7 +302,7 @@ amiga-25: build/gen/port_frames.h build/gen/port_substep.h
 # least ticks (0 by default, as the default image), build/amiga-fixed-<ticks>/out/Td3.exe.
 FIXED_TICKS ?= 0
 FIXED_DIR = build/amiga-fixed-$(FIXED_TICKS)
-amiga-fixed: build/gen/port_frames.h build/gen/port_substep.h
+amiga-fixed: build/gen/port_substep.h
 	@test -f build/gen/program.s || { echo 'no generated program: run make gen'; exit 1; }
 	@mkdir -p "$(FIXED_DIR)"; test -e "$(FIXED_DIR)/Makefile" || ln -s ../../amiga/Makefile "$(FIXED_DIR)/Makefile"
 	@$(ENV) nice -n 10 $(MAKE) -s -C "$(FIXED_DIR)" -j"$$AMIGA_JOBS" REPO=../.. PACE_CFLAGS="-DTD3_SUBSTEP_FIXED -DTD3_SUBSTEP_TICKS=$(FIXED_TICKS)"
@@ -327,7 +315,7 @@ amiga-fixed: build/gen/port_frames.h build/gen/port_substep.h
 smoke: amiga install-helper
 	@$(ENV) ulimit -t 1800; nice -n 10 python3 tests/amiga_smoke.py
 
-# The drawing's seam (tools/render_seam.py, open work 2a and 2b): the pass map of passes 150-157,
+# The drawing's seam (tools/render_seam.py, open work 2f): the pass map of passes 150-157,
 # 400-407 and 1050-1057 with DGROUP kept at every head, and of host-play's route with the
 # steering held (left at passes 380-395, mapped over 380-403; right from 380, then 460-467: its message
 # box), then the drawing calls of annotations/render-calls.csv: the screen written by drawing
@@ -351,7 +339,7 @@ render-seam: host
 	  grep -q 'RENDER SEAM FAIL' "tmp/work/render-seam-plant-$$p.log" && echo "render seam plant $$p: caught" \
 	  || { echo "render seam plant $$p: not caught"; exit 1; }; done
 
-# The drawing's inputs over long routes (tools/input_survey.py, open work 2a): host-play's route
+# The drawing's inputs over long routes (tools/input_survey.py, open work 2f): host-play's route
 # straight to pass 4000, with right held from pass 380 to 4000 and with left held from 380 to the
 # crash at 609, every region of annotations/render-inputs.csv read at each pass head; its survey
 # column must give each region's changes on every route; the plant (a region read 100h on) must fail.
@@ -367,20 +355,6 @@ input-survey: host
 	if nice -n 10 python3 tools/input_survey.py --keys '$(HOST_PLAY_KEYS)' --check --plant \
 		>> tmp/work/input-survey-plant.log; then echo 'input survey plant: not caught'; exit 1; \
 	else echo 'input survey plant: caught'; fi
-
-# The frame scheduler itself, src/port/port_frames.c in the host image with port_frames set,
-# over host-play's route with the Up taps at pass heads and right held from pass 380 to 460, at
-# four times host-play's instructions a tick (a faster machine: the cap binds and frames fit,
-# as on the Amiga): every frame (its entry to its return) leaves all of guest memory but the
-# frame buffer, VRAM, the free stack and IRQ0's written footprint as it found it; the plant
-# (a put-back span's length zeroed in the image's table) must fail it.
-sched-check: host
-	@$(ENV) ulimit -t 3000; ok=0; \
-	nice -n 10 python3 tools/sched_check.py --keys '$(HOST_PLAY_KEYS)' > tmp/work/sched-check.log 2>&1 & good=$$!; \
-	nice -n 10 python3 tools/sched_check.py --keys '$(HOST_PLAY_KEYS)' --plant putback \
-		> tmp/work/sched-check-plant.log 2>&1 & plant=$$!; \
-	wait $$good || ok=1; wait $$plant || ok=1; \
-	cat tmp/work/sched-check.log tmp/work/sched-check-plant.log; test $$ok -eq 0
 
 # The sub-stepped world (src/port/port_substep.c, open work 2e) on the host image against the
 # original over 2,900 of the game's ticks from pass 400, straight and with right held: the pass
@@ -594,50 +568,7 @@ substep-probe: host
 	for r in straight right restore plant; do grep -v '^log:' "tmp/work/substep-$$r.log" | tail -n 4; done; \
 	test $$ok -eq 0
 
-# Frames predicted from the original's pass (tools/predict_probe.py, open work 2e), a
-# measurement: from pass 400, straight and with right held, 100 passes, the correction at each
-# head of a 5-sub-step prediction against the authority, and right pressed partway through pass
-# 400 on the straight (when the frames turn, predicted and interpolated); the authority equal to
-# a control at every head (the exit status), the plant (the machine not put back) caught.
-predict-probe: host
-	@$(ENV) ulimit -t 20000; ok=0; pids=; \
-	nice -n 10 python3 tools/predict_probe.py --keys '$(HOST_PLAY_KEYS)' --start 400 --passes 100 \
-		> tmp/work/predict-straight.log 2>&1 & pids="$$pids $$!"; \
-	nice -n 10 python3 tools/predict_probe.py --keys '$(SUBSTEP_RIGHT)' --start 400 --passes 100 \
-		> tmp/work/predict-right.log 2>&1 & pids="$$pids $$!"; \
-	nice -n 10 python3 tools/predict_probe.py --keys '$(HOST_PLAY_KEYS)' --start 395 --passes 10 \
-		--press 400 --press-at 3 > tmp/work/predict-press.log 2>&1 & pids="$$pids $$!"; \
-	nice -n 10 python3 tools/predict_probe.py --keys '$(HOST_PLAY_KEYS)' --start 400 --passes 5 \
-		--plant > tmp/work/predict-plant.log 2>&1 & plant=$$!; \
-	for q in $$pids; do wait $$q || ok=1; done; wait $$plant && ok=1; \
-	for r in straight right; do grep -v '^log:' "tmp/work/predict-$$r.log" | tail -n 7; done; \
-	grep -v '^log:' tmp/work/predict-press.log | tail -n 4; \
-	grep -q 'PREDICT PROBE FAIL' tmp/work/predict-plant.log && echo 'predict probe plant: caught' \
-		|| { echo 'predict probe plant: not caught'; ok=1; }; test $$ok -eq 0
-
-# Frames between ticks (tools/frames.py, open work 2c): at every head of host-play's route over
-# passes 150-160, 118-128 (the red car close ahead) and with right held over 424-434, 5 frames between the last two ticks drawn
-# through annotations/guest-calls.csv's entries, each against a control without frames: alpha 0
-# and 1 equal to the ticks' frames where they wrote, nothing but the frame buffer and VRAM left
-# changed, the heads equal; the plants (an input left out of the mix, one not put back) must fail.
-frames: host
-	@$(ENV) ulimit -t 3000; ok=0; pids=; \
-	nice -n 10 python3 tools/frames.py --keys '$(HOST_PLAY_KEYS)' --start 150 --passes 10 \
-		> tmp/work/frames-straight.log 2>&1 & pids="$$pids $$!"; \
-	nice -n 10 python3 tools/frames.py --keys '$(HOST_PLAY_KEYS)$(SEAM_KEYS_right)' --start 424 --passes 10 \
-		> tmp/work/frames-right.log 2>&1 & pids="$$pids $$!"; \
-	nice -n 10 python3 tools/frames.py --keys '$(HOST_PLAY_KEYS)' --start 118 --passes 10 \
-		> tmp/work/frames-near.log 2>&1 & pids="$$pids $$!"; \
-	for p in mix putback; do nice -n 10 python3 tools/frames.py --keys '$(HOST_PLAY_KEYS)' --start 150 \
-		--passes 4 --plant $$p > "tmp/work/frames-plant-$$p.log" 2>&1 & pids="$$pids $$!"; done; \
-	for q in $$pids; do wait $$q; done; \
-	for r in straight right near; do tail -n 1 "tmp/work/frames-$$r.log"; \
-		grep -q '^FRAMES PASS' "tmp/work/frames-$$r.log" || ok=1; done; \
-	for p in mix putback; do if grep -q '^FRAMES FAIL' "tmp/work/frames-plant-$$p.log"; then \
-		echo "frames plant $$p: caught"; else echo "frames plant $$p: not caught"; ok=1; fi; done; \
-	test $$ok -eq 0
-
-# The drawing left out of every other pass (tools/skip_draw.py, open work 2b): host-play's route
+# The drawing left out of every other pass (tools/skip_draw.py, open work 2f): host-play's route
 # with left held (passes 381-420) and with right held (425-464), each against a control, guest RAM
 # equal at every head but for the frame buffer, VRAM, the stack and the drawing's own state
 # (annotations/render-scratch.csv), the side effects of annotations/render-effects.csv standing in

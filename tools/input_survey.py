@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The drawing's inputs over long routes (open work 2a): make input-survey.
+"""The drawing's inputs over long routes (open work 2f): make input-survey.
 
 The host image (build/host/td3.elf, `make host`) run freely as tools/host_play.py runs it
 (IRQ0 by instruction count, the frame cap on), with host-play's route and one of ROUTES'

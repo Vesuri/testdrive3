@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The drawing's seam in the driving pass (open work 2a and 2b): make render-seam.
+"""The drawing's seam in the driving pass (open work 2f): make render-seam.
 
 Reads pass maps (tools/pass_map.py --dgroup, the host image's free run: every guest access
 attributed to its call path, DGROUP kept at every pass head) and the drawing calls declared in

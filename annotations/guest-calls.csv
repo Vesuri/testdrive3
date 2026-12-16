@@ -1,8 +1,0 @@
-name,module,offset,reason
-frame_project,TD3.EXE,11472,"a frame between ticks (open work 2c): 0E0A:384B, the projection, at 0E0A:33D2 (render-calls.csv)"
-frame_objects,TD3.EXE,11475,"a frame between ticks: 0E0A:351B, the scenery objects' projection, at 0E0A:33D5"
-frame_between,TD3.EXE,1147F,"a frame between ticks: 0E0A:33F0, run at 0E0A:33DF when DS:9441 is 0"
-frame_background,TD3.EXE,11482,"a frame between ticks: 0E0A:363B, the background, at 0E0A:33E2"
-frame_cars,TD3.EXE,11485,"a frame between ticks: 0E0A:4C6C, the cars' screen entries, at 0E0A:33E5"
-frame_road,TD3.EXE,07B09,"a frame between ticks: 0E0A:76D4, the road and the objects, at 078C:0249"
-frame_copy,TD3.EXE,07B45,"a frame between ticks: 0C15:13D6, frame_copy, the frame buffer to VRAM, at 078C:0285"

@@ -57,7 +57,7 @@ OBJECTS = obj/start.o obj/main.o obj/Td3.o obj/Input.o obj/Audio.o obj/GCCRuntim
 	obj/framework_copper_list.o obj/framework_palette24.o \
 	obj/gcc8_c_support.o obj/gcc8_a_support.o obj/memory.o obj/version.o \
 	obj/amiga_platform.o obj/file_buffer.o obj/fm_paula.o obj/paula_out.o obj/td2_paula.o obj/amiga_run.o obj/DisplayC2P.o obj/rt_entry.o \
-	$(patsubst $(RUNTIME)/%.c,obj/rt_%.o,$(RUNTIME_C)) obj/port_frames.o obj/port_substep.o obj/port_delay.o obj/program.o
+	$(patsubst $(RUNTIME)/%.c,obj/rt_%.o,$(RUNTIME_C)) obj/port_substep.o obj/port_delay.o obj/program.o
 
 # The world's pacing (docs/design.md, "Frame rate"): the fixed step, a tenth of a pass a run with
 # no least ticks a frame (a frame drawn as soon as the last is done), by default (owner,
@@ -161,11 +161,6 @@ obj/DisplayC2P.o: $(AMIGA_SRC)/DisplayC2P.s $(AMIGA_SRC)/kalms/KalmsC2PRectRever
 
 obj/rt_%.o: $(RUNTIME)/%.c | obj
 	$(CC) $(CCFLAGS) $(RTFLAGS) -c -o $@ "$<"
-
-# The frame scheduler (open work 2c): its tables are tools/frame_tables.py's (make gen's
-# directory; the top-level `make amiga` writes them first).
-obj/port_frames.o: $(PORT)/port_frames.c $(GEN)/port_frames.h | obj
-	$(CC) $(CCFLAGS) $(RTFLAGS) -I"$(GEN)" -c -o $@ "$<"
 
 # The world's pacing: PACE_CFLAGS (the fixed step by default, TD3_SUBSTEP for make amiga-25).
 obj/port_substep.o: $(PORT)/port_substep.c $(GEN)/port_substep.h | obj

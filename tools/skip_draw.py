@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The drawing left out of alternate passes (open work 2b): make skip-draw.
+"""The drawing left out of alternate passes (open work 2f): make skip-draw.
 
 The host image (build/host/td3.elf, `make host`) run freely as tools/host_play.py runs it
 (IRQ0 by instruction count, the frame cap on, the same keys), twice: a control, and a run that

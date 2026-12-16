@@ -40,8 +40,6 @@ PORT_HLE_XDEF	macro
 	xdef	port_copy_bypass
 	xdef	rt_hle_frame_cap
 	xdef	port_frame_cap
-	xdef	port_frames
-	xdef	port_frames_waited
 	xdef	port_delay_native
 	xdef	rt_hle_menu_spin
 	xdef	rt_hle_menu_blink
@@ -83,7 +81,6 @@ PORT_HLE_XDEF	macro
 	endm
 PORT_HLE_XREF	macro
 	xref	rt_fields
-	xref	port_frames_draw
 	xref	port_substep
 	xref	port_substep_cap
 	xref	port_substep_skip
@@ -146,10 +143,6 @@ PORT_FRAME_CAP_TICKS	equ	29		; 145.65 Hz / 29 = 5.02 passes a second (owner, 202
 ; open work 2f, the frame's remaining ticks, 0 in a run without the drawing); a cap below
 ; the original's 5 ends the wait at the cap (AX raised to 5 for the guest's compare: a value
 ; the original has there whenever its wait ends, and the head reads only AL's load at 008A).
-; With port_frames (open work 2c) each visit below the cap first draws a frame between the
-; last two ticks at alpha AX / 29 (port_frames.c; a no-op without both ticks recorded), and
-; the visit at or above it draws the pass's last at alpha 1 if none was drawn, then marks the
-; pass's wait ended (port_frames_waited) for the next pass's first site.
 rt_hle_frame_cap:
 	tst.b	port_frame_cap
 	beq.s	.eq
@@ -161,31 +154,13 @@ rt_hle_frame_cap:
 	cmp.w	d7,d0
 	blo.s	.below
 	cmp.w	#5,d0			; at the cap: below the original's 5 the wait ends here
-	bhs.s	.done
+	bhs.s	.eq
 	moveq	#5,d0
-	bra.s	.done
-.cap:	cmp.w	d7,d0
-	bhs.s	.done
-.below:
-	tst.b	port_frames
-	beq.s	.hold
-	bsr.s	.draw
-.hold:	clr.w	d0
-.eq:	ori.b	#4,ccr
-	rts
-.done:	tst.b	port_frames
-	beq.s	.eq
-	bsr.s	.draw
-	st	port_frames_waited
 	bra.s	.eq
-.draw:	movem.l	d0-d6/a0-a5,-(a7)
-	bsr	save_regs
-	moveq	#0,d7
-	move.w	d0,d7
-	move.l	d7,-(a7)
-	jsr	port_frames_draw
-	addq.l	#4,a7
-	movem.l	(a7)+,d0-d6/a0-a5
+.cap:	cmp.w	d7,d0
+	bhs.s	.eq
+.below:	clr.w	d0
+.eq:	ori.b	#4,ccr
 	rts
 ; The OPL write's delays (annotations/hle.csv opl_delay_*): with port_opl_delay_short the
 ; count of status reads is 1 (CX = 1, the guest's mov skipped: NE) and port_opl_delays counts
@@ -528,16 +503,6 @@ port_copy_bypass:
 	dc.b	1
 port_frame_cap:
 	dc.b	1
-; The frame scheduler: on in the Amiga image, off in the host image (a sync build; its gates
-; measure the original's passes, and make frames draws its own) unless a harness sets it.
-port_frames:
-	ifd	TD3_SYNC
-	dc.b	0
-	else
-	dc.b	1
-	endif
-port_frames_waited:
-	dc.b	0
 ; The tick delay native (port_delay.c): on in the Amiga image, off in the host image (a sync
 ; build: no tick arrives while a native wait spins, so the original's INT 1Ah polls run).
 port_delay_native:
@@ -631,10 +596,6 @@ port_proj_plant:
 	section	.text,code
 	endm
 
-; The frame scheduler's recording hooks (annotations/hle.csv frame_site_*, the order of
-; annotations/guest-calls.csv): the guest registers saved into rt_r, port_frame_site(id)
-; records the site; NE (it returned nonzero) skips the guest call: only the frame copy, when
-; the pass's frames copy instead. Every register kept; d7 is scratch at a hook.
 PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_frame_site_project
 	xdef	rt_hle_frame_site_objects
@@ -643,7 +604,6 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_frame_site_cars
 	xdef	rt_hle_frame_site_road
 	xdef	rt_hle_frame_site_copy
-	xref	port_frame_site
 	xdef	rt_hle_substep_head
 	xdef	rt_hle_substep_position
 	xdef	rt_hle_substep_steer_ticks
@@ -688,56 +648,28 @@ PORT_HLE_CALL_XDEF	macro
 	xref	rt_video_frame
 	endm
 PORT_HLE_CALL_CODE	macro
+; The fixed step's drawing sites (annotations/hle.csv frame_site_*). NE skips drawing while
+; another step is owed. The cars' first step still runs the once-per-pass animation.
 rt_hle_frame_site_project:
-	moveq	#0,d7
-	bra.s	frame_site
 rt_hle_frame_site_objects:
-	moveq	#1,d7
-	bra.s	frame_site
 rt_hle_frame_site_between:
-	moveq	#2,d7
-	bra.s	frame_site
 rt_hle_frame_site_background:
-	moveq	#3,d7
-	bra.s	frame_site
+	tst.b	port_substep_omit
+	rts
 rt_hle_frame_site_cars:
 	cmp.b	#1,port_substep_car_clock
-	beq.s	.clock
-	moveq	#4,d7
-	bra.s	frame_site
-.clock:
+	bne.s	rt_hle_frame_site_project
 	rts				; EQ: run the animation even when drawing is skipped
 rt_hle_frame_site_road:
 	cmp.b	#2,port_substep
-	bne.s	.road_site
+	bne.s	rt_hle_frame_site_project
 	tst.b	port_substep_omit
 	seq	port_substep_road_active
-.road_site:
-	moveq	#5,d7
-	bra.s	frame_site
+	rts
 rt_hle_frame_site_copy:
-	moveq	#6,d7
-frame_site:
-	tst.b	port_substep		; the (fixed) sub-step's frames come from its runs: nothing
-	bne.s	.sub			; recorded, also before its first drive (the select screen)
-	tst.b	port_frames
-	beq.s	.sub
-	movem.l	d0-d6/a0-a5,-(a7)
-	bsr	save_regs
-	move.l	d7,-(a7)
-	jsr	port_frame_site
-	addq.l	#4,a7
-	move.l	d0,d7
-	movem.l	(a7)+,d0-d6/a0-a5
-	tst.l	d7
-	rts
-.sub:	cmp.b	#6,d7			; the fixed step's world alone: NE skips the call
-	beq.s	.copy
-	tst.b	port_substep_omit
-	rts
-.copy:	tst.b	port_substep_omit	; the run's last drawing: the sites' flag cleared after it,
-	sne	d7			; so a drawing reached outside the loop (the menu's car
-	clr.b	port_substep_omit	; preview after the race is left) is never left out
+	tst.b	port_substep_omit	; the run's last drawing: clear the flag for the next scene
+	sne	d7
+	clr.b	port_substep_omit
 	tst.b	d7
 	rts
 

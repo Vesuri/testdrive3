@@ -68,7 +68,6 @@ uint8_t port_substep_radar = 1; /* 0 (a harness's plant): use the last draw's de
 uint8_t port_substep_car_clock; /* 0: guest cadence, 1: first fixed step, 2: later fixed step */
 uint16_t port_substep_scaled = 0xFFFF; /* bit n clear (a harness's plant): hook n not taken f */
 uint32_t port_substep_frames;    /* drawn runs ended (the frame end told the runtime: rt_video_frame) */
-extern uint8_t port_frames;
 
 static uint8_t once_saved[PS_ONCE_BYTES];
 static uint8_t started;
@@ -227,7 +226,6 @@ static void head(void)
     }
     if (!started) {
         started = 1;
-        port_frames = 0;        /* frames come from the runs, not between them */
         acc = 0;
     } else {
         int32_t t = *at(PS_DGROUP + 0xB6C2, 1);
@@ -306,7 +304,6 @@ static void head_fixed(void)
     }
     if (!started) {
         started = 1;
-        port_frames = 0;
         debt = 0;
         steps = 0;
         undrawn = 0;
