@@ -369,13 +369,17 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    f. Fixed-step fidelity beyond the tested routes. The fixed step is the default, with
       the game's world run in tenths of a pass and the drawing left out while steps are
       owed ([source inventory](source-inventory.md), "The fixed step"). Left:
-      - The surface search lives in the background draw (0E0A:367A, 397B and 64E0).
-        Physics uses the last drawn surface (BA4F, BC90, BC91). The host drive with
-        right held diverges off the road, where the same surface can feed several
-        steps before the next draw. Over 2,900 ticks the fixed step was 1,005 off in
+      - The background draw (0E0A:367A and 397B) selects the surface and writes BA39,
+        BA4F and its vertex indices BA3D–BA42. The road draw calls 0E0A:6320 at 76F4
+        and uses those indices to compute BC90 and BC91. Physics uses the last
+        drawn values, so the same surface can feed several steps before the next
+        draw. With right held over 2,900 host ticks, the fixed step was 1,005 off in
         position and 830 off in heading, against limits of 811 and 669 (MEASURED).
-        Isolate the search and check its outputs against
-        the original, including the slope and surface changes. The span from 6610
+        Replaying the original pass's BA39, BA4F, BC90 and BC91 at the steering call
+        put both errors inside those limits (747 and 467, 910 fixed steps supplied
+        from 92 original passes, MEASURED). Isolate the search so the world can
+        compute those inputs from its own position on undrawn steps. Check the
+        result against the original on the same route. The span from 6610
         read by 0E0A:13F9D also differs on undrawn steps, with no effect measured yet.
       - The nearby records from 0E0A:4C5F still need to be built every step. Restricting
         them to drawn steps and steps completing a pass stalled the start under held

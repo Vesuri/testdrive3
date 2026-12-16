@@ -603,6 +603,9 @@ a pass completes are in `src/port/port_substep.c` and `annotations/substep-state
 The dashboard, steering wheel, discrete key dispatch and nearby-object check keep their
 once-a-pass cadence. The scenery tables are built in drawn steps.
 
+On `a1200-030` the race clock advanced by 46 fifths of a second over a 450-field
+uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
+
 - **Climb speed.** DS:CE5A–CE5D stores the starting height at 096F:01C0–01C3. The drag at
   096F:0D04 subtracts it from the current height. The fixed step keeps the first height
   through the pass that commits the speed change. Refreshing the height every step made
