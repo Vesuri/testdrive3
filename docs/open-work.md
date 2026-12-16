@@ -397,9 +397,14 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         `a1200-fast`. The latter still adds 86.42 ms against using the cached
         terrain. The display check passed after a natural rebuild. The race clock
         advanced 7.0 seconds in 9.0 emulated seconds in both the rebuild and cached
-        runs ([source inventory](source-inventory.md), "The fixed step"). Reduce
-        the remaining projection and depth-key work and retest race timing before
-        enabling the query.
+        runs. A depth-only projection and a direct key writer passed the same host
+        routes and reduced the matched natural rebuild from 91.95 to 87.67 ms on
+        `a1200-fast`. The race clock again advanced 7.0 seconds in 9.0 emulated
+        seconds in both rebuild arms and the cached control. The rebuild still
+        adds 69.25 ms against cached terrain ([source inventory](source-inventory.md),
+        "The fixed step"). Measure whether combining the bounds and key scans and
+        replacing the companion pointer initialization can bring the query's cost
+        down further.
       - Keep the nearby polygon records available to the world readers if their writes
         are deferred. The record indexes and the first polygon's vertex also feed the
         world ([source inventory](source-inventory.md), "The fixed step"). Restricting

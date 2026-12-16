@@ -763,6 +763,38 @@ uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
   `a1200-fast` matched all 64,000 pixels and 256 colours with the real video.
   The rebuild run and cached control each advanced the race clock by 35 fifths
   over 450 fields (7.0 seconds in 9.0 seconds of emulated time, MEASURED).
+- **Preparing depths and keys on a missed-draw rebuild.** The experimental
+  68k projection writes the original DS:6338 distances using the original
+  angle and divisor tables. The bounds scan projects headings only for
+  candidate polygons. At 0E0A:3538 the key writer uses the original eight
+  forms, including the wrapped intermediate sums and guest offsets. The
+  full renderer agreed with the fixture on 265 samples across four host
+  routes, including all 20 rebuilds, their point depths, sorted keys, record
+  order, reset state, raw pitch and terrain and contact effects. The
+  synthetic check matched 8,036 keys across the eight forms and a separate
+  guest-offset wrap case. Corrupting one depth or one key was caught in the
+  rebuild comparison (MEASURED).
+  A C version that reused planar projections in the bounds pass took
+  21.366 ms with its depth loop against 20.604 ms for the control on its
+  matched `a1200-030` pose. Its C key loop alone took 20.603 ms. The follow-up
+  68k depth loop and direct key dispatch took 19.667 ms and 19.881 ms
+  individually, and 19.158 ms together, against 20.382 ms for the control
+  with native sort and compact traversal on the later matched pose. The
+  cached control took 2.701 ms. Each arm ran twice on identical entry bytes
+  with 570 polygons and 635 points (MEASURED).
+  At a natural missed-draw rebuild on the 14 MHz `a1200-fast`, the scenery
+  pass left 615 records and 649 points. The control with native sort and
+  compact traversal took 91.953 ms through the road call. The new depth and
+  key paths took 87.675 ms and the cached control took 18.430 ms. The two
+  deterministic runs per arm started on identical guest bytes. Both rebuild
+  arms produced the same depths, keys, companion pointers and 19 terrain and
+  contact fields (MEASURED). In the new path the bounds scan took 11.305 ms,
+  the key writer 11.190 ms and the 1,600 companion pointers at 0E0A:34F8
+  3.928 ms of profiled instruction time. The old and new rebuild arms and the
+  cached control advanced the race clock by 35 fifths over the 450 fields
+  following the sample. The display check on the new path matched all
+  64,000 pixels and 256 colours with the real video. The query remains in
+  the experimental image.
 - **Scenery and nearby objects.** The host checks run with the same IRQ0 and draw schedule
   on both sides. They compare world state and count calls to the scenery tables and the
   nearby-object check. Posting IRQ0 every N translated instructions in these comparisons
