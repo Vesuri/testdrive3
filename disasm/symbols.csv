@@ -28,6 +28,7 @@ TD3.EXE,0x13405,object_yaw_step,code,DERIVED,"0E0A:5365, moves the rendered yaw 
 TD3.EXE,0x13ddd,object_record_vertex_read,code,MEASURED,"0E0A:5D3D, reads the first polygon's first vertex using the object's B1EF index; changing it by one shifts both point-array stores by one vertex"
 TD3.EXE,0x13f38,near_object_record_vertex_read,code,DERIVED,"0E0A:5E98, uses the first polygon's first vertex to index the point arrays"
 TD3.EXE,0x14064,radar_depth_read,code,MEASURED,"0E0A:5FC4, reads the projected point distance at DS:6338+SI for the radar signal and pursuit decisions"
+TD3.EXE,0x14585,slope_target_difference,code,DERIVED,"0E0A:64E5, subtracts DS:9445 from the target pitch in CX before limiting the difference to 24"
 TD3.EXE,0x154a1,write_object_polygons,code,DERIVED,"0E0A:7401, writes polygon records after updating object record indexes at 73D6 and 73DA"
 TD3.EXE,0x1568b,drive_pass_a,code,MEASURED,"0E0A:75EB, called at 07AFA: the race clock, the steering and 0E0A:33C2, about 88,000 instructions a pass (make pass-map)"
 TD3.EXE,0x15774,drive_pass_b,code,MEASURED,"0E0A:76D4, called at 07B09: 0E0A:313D and 0E0A:45BF, about 167,000 instructions a pass (make pass-map)"

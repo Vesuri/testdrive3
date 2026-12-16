@@ -613,6 +613,14 @@ uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
   12,046 over the original climb and to 12,420 with the fixed step (MEASURED, DS:124A).
   The climb checks the closing speed and pitch, with the per-step store as its plant
   (`make substep-check`).
+- **Slope target.** 0E0A:64E5 subtracts the current pitch DS:9445 from the road's
+  target before limiting the correction DS:BC91 to 24 units in either direction.
+  The fixed step keeps that target from the driving loop's draw and recalculates
+  the correction at the start of each pass. With a target of 0 and a starting pitch
+  of −64, reconstructing the target from the clipped correction gave −40. At
+  pitch −46 on the second undrawn pass, that gave a correction of 6 where the
+  original target calls for 24. The slope-target fixture matched both original
+  corrections of 24 and caught the plant giving 24 then 6 (MEASURED).
 - **Screen shake.** From the driving loop's 078C:023A call, the guest update at 0E0A:75FE
   runs on the first step of each pass. The port carries the resulting DS:9432 countdown
   across restores of the pass's state. The guest still selects its own CRTC start.

@@ -53,6 +53,8 @@ uint8_t port_substep_skip;
 uint8_t port_substep_omit;
 uint8_t port_substep_near = 1;    /* 0 (a harness's plant): 0E0A:5EFD every step */
 uint8_t port_substep_surface = 1; /* 0 (a harness's plant): the slope left as the last drawn run's search found it */
+uint8_t port_substep_raw_slope = 1; /* 0 (a harness's plant): infer the target from the limited correction */
+uint8_t port_substep_road_active; /* inside the main driving loop's drawn call of 0E0A:76D4 */
 uint8_t port_substep_alone = 1;  /* 0 (a harness's control): every fixed step drawn */
 uint16_t port_substep_long = PS_LONG; /* PS_TICKS (a harness's plant): a frame of a pass or more not caught up */
 uint8_t port_substep_restart = 1; /* 0 (a harness's plant): the restart's run put back as any step's */
@@ -81,6 +83,7 @@ static uint16_t undrawn;        /* steps run without a drawing in a row */
 static int32_t slope_target;    /* the pitch the last drawn run's surface search aimed at */
 static int32_t slope_pass;      /* the slope for this pass, taken at its first step */
 static uint8_t slope_known;
+static uint8_t slope_sampled;    /* the last road draw supplied its target before the clamp */
 static uint8_t grade_height_saved; /* CE5A is the height before the first physics update of this pass */
 static uint8_t shake_after_start, shake_saved;
 static uint8_t drive_update;   /* inside the main driving loop's call of 0E0A:75EB */
@@ -246,9 +249,9 @@ static void head(void)
  * part every step. Left as found, a run of steps without a drawing kept adding the drawn run's
  * difference, past the road's pitch, and the next drawn run took it back (the owner's drive on
  * a1200-fast, 2026-12-10: the nose up in some frames, more the longer a frame). So the drawn
- * run's aim is kept (BC91 plus the pitch at the next head) and the difference taken again from
- * the pitch at the first step of each pass, as the original's search once a pass, and given to
- * every step of the pass (the pitch hooks take f of it); the aim itself is the last drawn run's. */
+ * run's aim is kept before the clamp at 64E5 and the difference taken again from the pitch at
+ * the first step of each pass, as in the original search. Every step takes its part of that
+ * difference. A draw that did not calculate the aim keeps the existing BC91-based behavior. */
 static int32_t clamp24(int32_t d)
 {
     return d > 24 ? 24 : d < -24 ? -24 : d;
@@ -256,11 +259,14 @@ static int32_t clamp24(int32_t d)
 
 static void slope_step(void)
 {
+    uint8_t sampled = slope_sampled;
+    slope_sampled = 0;
     if (!port_substep_surface || !port_substep_alone)
         return;
     int32_t pitch = get16(0x9445);
     if (!port_substep_skip) {   /* the last run drew: its search set BC91 */
-        slope_target = get16(0xBC91) + pitch;
+        if (!sampled)
+            slope_target = get16(0xBC91) + pitch;
         if (!slope_known)
             slope_pass = get16(0xBC91);
         slope_known = 1;
@@ -536,6 +542,12 @@ int port_substep_hook(uint32_t id)
             rt_r.si < 2u * (uint16_t)get16(0xBA8E)) {
             rt_r.ax = radar_depth(rt_r.si);
             return 1;
+        }
+        return 0;
+    case 28:                    /* 0E0A:64E5, the road's desired pitch before limiting the difference */
+        if (port_substep_road_active && port_substep_raw_slope) {
+            slope_target = (int16_t)rt_r.cx;
+            slope_sampled = 1;
         }
         return 0;
     }

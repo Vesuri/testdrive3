@@ -22,6 +22,8 @@ scene calls see the latest drawn material. --plant contact disables the restore
 of the first material for steering.
 --radar checks the projected distance and radar signal against the full guest
 projection at the same pose. --plant radar reuses the last drawn distance.
+--slope-target checks the original road pitch target across undrawn passes after
+a capped correction. --plant slope-target reconstructs the target from the cap.
 --skid crosses the original's grip threshold within a pass and checks that the fixed
 step enters the skid and keeps its turn limiter. --plant steering uses the smaller
 sub-step target for the skid decision again.
@@ -440,6 +442,60 @@ def radar(keys, a):
         print('SUBSTEP CHECK FAIL' + tag + ': ' + '; '.join(bad))
         return 1
     print(f'SUBSTEP CHECK PASS{tag}: {drawn_reads} drawn and {undrawn_reads} undrawn reads match the full projection')
+    return 0
+
+
+def slope_target(keys, a):
+    m = S.Machine(keys, a.start, a.tick)
+    h = m.h
+    step_clock = StepClock(m)
+    step_clock.DRAW_TICKS = 65   # leave two whole-pass boundaries without another draw
+    h.e.write(h.syms['port_substep'], b'\2')
+    if a.plant == 'slope-target':
+        h.e.write(h.syms['port_substep_raw_slope'], b'\0')
+    captures = []
+    corrections = []
+    steps = h.syms['steps']
+
+    @U.CODE_CB
+    def tilt_car(uc, addr, size, user):
+        if not captures:
+            m.put(0x9445, 2, -64)
+
+    @U.CODE_CB
+    def read_target(uc, addr, size, user):
+        captures.append((S.signed(h.r('d1'), 1 << 16), pitch(m)))
+
+    @U.CODE_CB
+    def read_correction(uc, addr, size, user):
+        if captures and h.mem(steps, 1) == b'\0' and h.mem(step_clock.skip, 1)[0]:
+            corrections.append((pitch(m), S.signed(m.get(0xBC91, 2), 1 << 16)))
+
+    for label, callback in (('T_07B09', tilt_car), ('T_14585', read_target),
+                            ('T_07AFA', read_correction)):
+        at = h.syms[label]
+        h.e.hook_range(U.HOOK_CODE, callback, at, at)
+        h.e.drop_blocks(at, at + 2)
+
+    for _ in range(30):
+        step_clock.step()
+
+    tag = ' (slope target)' + (' (plant slope-target)' if a.plant else '')
+    if len(captures) != 1 or len(corrections) < 2:
+        print('SUBSTEP CHECK FAIL' + tag + ': expected one draw and two undrawn pass boundaries')
+        return 1
+    target, original_pitch = captures[0]
+    limited = lambda change: max(-24, min(24, change))
+    capped_target = original_pitch + limited(target - original_pitch)
+    expected = [limited(target - p) for p, _ in corrections]
+    if capped_target == target or expected == [limited(capped_target - p) for p, _ in corrections]:
+        print('SUBSTEP CHECK FAIL' + tag + ': the fixture did not distinguish the capped target')
+        return 1
+    measured = [change for _, change in corrections]
+    if measured != expected:
+        print('SUBSTEP CHECK FAIL' + tag + f': the pitch target was shortened, corrections {measured} against {expected}')
+        return 1
+    print(f'SUBSTEP CHECK PASS{tag}: the road target {target} gives corrections {measured} on undrawn passes')
     return 0
 
 
@@ -902,7 +958,7 @@ def main() -> int:
     ap.add_argument('--ticks', type=int, default=2900)
     ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long',
                                        'slope', 'scenery', 'near', 'restart', 'grade', 'shake', 'animation',
-                                       'contact', 'steering', 'radar'])
+                                       'contact', 'steering', 'radar', 'slope-target'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview, host instructions')
@@ -917,6 +973,7 @@ def main() -> int:
     ap.add_argument('--skid', action='store_true', help='keeps the original grip threshold and turn limit')
     ap.add_argument('--contact', action='store_true', help='holds the pass material for physics and restores the scene material')
     ap.add_argument('--radar', action='store_true', help='compares radar distance and signal with a full projection')
+    ap.add_argument('--slope-target', action='store_true', help='checks a capped slope correction on later undrawn passes')
     ap.add_argument('--shake', action='store_true', help='the driving loop keeps the shake on the whole-pass clock')
     ap.add_argument('--animation', action='store_true', help='the car animation clocks advance once per whole pass')
     ap.add_argument('--pause', type=int, default=300_000_000, help='with --crash, host instructions a pass runs before its pause is answered')
@@ -931,6 +988,8 @@ def main() -> int:
         return contact(keys, a)
     if a.radar:
         return radar(keys, a)
+    if a.slope_target:
+        return slope_target(keys, a)
     if a.shake:
         return shake(keys, a)
     if a.animation:

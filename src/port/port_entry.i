@@ -672,6 +672,9 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_grip_target
 	xdef	rt_hle_substep_grip_state
 	xdef	rt_hle_substep_radar_depth
+	xdef	rt_hle_substep_slope_target
+	xdef	rt_hle_substep_road_end
+	xref	port_substep_road_active
 	xdef	rt_hle_substep_animation
 	xdef	rt_hle_substep_car_draw
 	xref	port_substep_car_clock
@@ -705,6 +708,11 @@ rt_hle_frame_site_cars:
 .clock:
 	rts				; EQ: run the animation even when drawing is skipped
 rt_hle_frame_site_road:
+	cmp.b	#2,port_substep
+	bne.s	.road_site
+	tst.b	port_substep_omit
+	seq	port_substep_road_active
+.road_site:
 	moveq	#5,d7
 	bra.s	frame_site
 rt_hle_frame_site_copy:
@@ -876,6 +884,9 @@ rt_hle_substep_grip_state:
 	bra.s	substep
 rt_hle_substep_radar_depth:
 	moveq	#27,d7
+	bra.s	substep
+rt_hle_substep_slope_target:
+	moveq	#28,d7
 substep:
 	tst.b	port_substep
 	beq.s	.run
@@ -890,6 +901,11 @@ substep:
 	tst.l	d7
 	rts
 .run:	cmp.w	d7,d7
+	rts
+
+rt_hle_substep_road_end:
+	sf	port_substep_road_active
+	cmp.w	d7,d7
 	rts
 
 rt_hle_substep_animation:
