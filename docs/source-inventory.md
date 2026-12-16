@@ -711,8 +711,32 @@ uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
   polygon and 2.061–2.063 ms checking each point once on the straight input
   (490 polygons, 463 points). The climb input (529 polygons, 541 points) took
   3.548 ms and 2.200–2.203 ms respectively. Both loops returned the same
-  candidate on each input (MEASURED). The complete in-game query, including
-  contact selection, compaction and rebuild work, still needs an Amiga price.
+  candidate on each input (MEASURED).
+- **In-game terrain query cost.** A compiled fixed-step fixture compared the
+  query with the full generated renderer on 265 wholly undrawn host passes.
+  Terrain and contact effects matched through 0E0A:7781, including the raw
+  pitch targets, 20 list rebuilds and a held-left contact with a sound request.
+  Dropping a terrain candidate changed the road material and lost the pitch
+  sample. Dropping a contact candidate lost its point and polygon writes,
+  sound and shake at two matched poses (MEASURED). The contact scan rejects
+  records whose vertices all have lower bounds above the cutoff when every
+  point is within the non-wrapping range of the key arithmetic. The remaining
+  keys use the original arithmetic. On `a1200-030` with the MMU off, the cost from the
+  scenery call through the road call's return was 2.751 ms for the cached
+  control, 9.388 ms with the query and 10.931 ms with the query's early contact
+  rejection disabled. All 176 contact records were rejected early. Forcing a
+  rebuild at the same pose took 32.059 ms with the original projection, sort
+  and full terrain traversal. Each arm ran twice on the same 570 polygons and
+  635 points, with the captured data-group bytes identical at entry (MEASURED).
+  In a separate matched A1200 replay, the full renderer and the query agreed
+  on all 19 checked terrain, pitch and contact fields at the road call's return.
+  The timed sample was requested explicitly on an undrawn tenth step. On two
+  unforced runs per arm the 68030 drove 750 fields through straight and held-left
+  driving without missing a whole pass's draw, so the query was never requested
+  there. On `a1200-fast` (14 MHz 68020), the same scripted inputs over 750 fields
+  reached 28 queries, including eight rebuilds. That run drew seven frames and
+  the cached control drew nine. Both elapsed 2,188 game ticks and the routes
+  diverged once the query ran (MEASURED). The query is in the experimental image.
 - **Scenery and nearby objects.** The host checks run with the same IRQ0 and draw schedule
   on both sides. They compare world state and count calls to the scenery tables and the
   nearby-object check. Posting IRQ0 every N translated instructions in these comparisons
@@ -740,8 +764,11 @@ uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
   writes at 7401 on undrawn steps. It skipped seven builds on the climb and matched
   the position, speed, object tables, polygon reads and all 96 drawn frames over 350
   steps. It reached no such writes in 660 steps straight and 1,010 steps with right
-  held (MEASURED). Those windows did not reach either world reader. Skipping the
-  writes on an arbitrary undrawn step can leave the index pointing at an older record.
+  held (MEASURED). Those windows did not reach either world reader. The 285 DOS
+  reference coverage maps include 258 runs reaching the polygon writer at 7401
+  and zero reaching the readers or the type 0Fh and 10h registrations at 73FD and
+  73EC (MEASURED). Skipping the writes on an arbitrary undrawn step can leave the
+  index pointing at an older record.
 
 ## Copy protection
 

@@ -387,10 +387,14 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         record dropped the held-left contact effects. The follow-up preserves the
         original projection and sort on rebuilds, and compacts the terrain traversal
         in the original order. Both changes passed on 265 matched poses and their
-        omission plants were caught. The native terrain bounds loop took 2.06–2.20 ms
-        per call on two standalone `a1200-030` inputs ([source inventory](source-inventory.md),
-        "The fixed step"). Price the complete in-game query on the Amiga before
-        enabling it.
+        omission plants were caught. On `a1200-030` the complete in-game probe
+        added 6.64 ms on an ordinary sample and 29.31 ms when the fixture forced a
+        rebuild on the same pose. The scripted straight and held-left drive never
+        went a whole pass without drawing on that preset. On `a1200-fast` the
+        probe reached 28 samples and eight rebuilds over the same scripted inputs
+        ([source inventory](source-inventory.md), "The fixed step"). Check race
+        timing and the display on a matched missed-draw route, and reduce the
+        rebuild cost before enabling the query.
       - Keep the nearby polygon records available to the world readers if their writes
         are deferred. The record indexes and the first polygon's vertex also feed the
         world ([source inventory](source-inventory.md), "The fixed step"). Restricting
@@ -399,7 +403,9 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         (MEASURED). A probe skipping only polygon writes reached seven builds on
         undrawn steps of the climb, with no change in its reads or pixels. Exercise
         the world readers at 5D3D and 5E98 on a natural route and price that narrower
-        deferral before changing the update.
+        deferral before changing the update. The 285 DOS trace coverage maps have
+        zero visits to either reader. A route reaching object types 0Fh or 10h
+        would exercise their setup at 73FD and 73EC.
       - Reproduce the owner's idle shake and joystick wheel jumps, and check state
         carried on a jump, police stop or finish. The random generator DS:00D2
         advances in the cap wait and follows its timing, which differs with the
