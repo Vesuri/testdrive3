@@ -422,6 +422,7 @@ SUBSTEP_QUIT := $(HOST_PLAY_KEYS),@28000=esc,@28700=y
 # put back. The fixed step's climb also compares the speed lost over the full pass's rise.
 # The shake and animation probes compare the guest countdowns against a whole pass a frame.
 # Their plants return to the sub-step or draw cadence, respectively.
+# With right held the terrain plant lets extra draws change the physics inputs mid-pass.
 SUBSTEP_HOLD := @15000=enter,@16500=enter,@19000=a,@19300=a,@19600=a,@20000=up+
 substep-check: host
 	@$(ENV) ulimit -t 6000; ok=0; pids=; \
@@ -436,14 +437,16 @@ substep-check: host
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --mode fixed --plant clock \
 		> tmp/work/substep-check-fixed-plant.log 2>&1 & fplant=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_RIGHT)' --mode fixed \
-		> tmp/work/substep-check-fixed-right.log 2>&1 & fright=$$!; \
+		> tmp/work/substep-check-fixed-right.log 2>&1 & pids="$$pids $$!"; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --climb \
 		> tmp/work/substep-check-climb.log 2>&1 & pids="$$pids $$!"; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --climb --mode fixed \
 		> tmp/work/substep-check-fixed-climb.log 2>&1 & pids="$$pids $$!"; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --climb --mode fixed --plant pitch \
 		> tmp/work/substep-check-climb-plant.log 2>&1 & cplant=$$!; \
-	for q in $$pids; do wait $$q || ok=1; done; wait $$plant && ok=1; wait $$fplant && ok=1; wait $$cplant && ok=1; wait $$fright; \
+	for q in $$pids; do wait $$q || ok=1; done; wait $$plant && ok=1; wait $$fplant && ok=1; wait $$cplant && ok=1; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_RIGHT)' --mode fixed --plant contact \
+		> tmp/work/substep-check-contact-plant.log 2>&1 & contact_plant=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --climb --mode fixed --plant grade \
 		> tmp/work/substep-check-grade-plant.log 2>&1 & grade_plant=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --mode fixed --plant dash \
@@ -457,6 +460,7 @@ substep-check: host
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --start-race --tick 160000 --ticks 6000 --plant keys \
 		> tmp/work/substep-check-start-plant.log 2>&1 & splant=$$!; \
 	wait $$preview || ok=1; wait $$start || ok=1; wait $$dplant && ok=1; wait $$pplant && ok=1; wait $$splant && ok=1; wait $$grade_plant && ok=1; \
+	wait $$contact_plant && ok=1; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_HOLD)' --start-race --tick 160000 --ticks 7000 \
 		> tmp/work/substep-check-hold.log 2>&1 & hold=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_HOLD)' --start-race --tick 160000 --ticks 7000 --plant speed \
@@ -501,7 +505,10 @@ substep-check: host
 	wait $$crash || ok=1; wait $$aplant && ok=1; wait $$shake || ok=1; wait $$shake_plant && ok=1; \
 	wait $$anim || ok=1; wait $$anim_plant && ok=1; \
 	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant grade-plant dash-plant preview preview-plant start start-plant hold speed-plant floor level-plant slow long-plant slow-climb slope-plant scenery scenery-plant near near-right near-plant crash crash-plant shake shake-plant animation animation-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
-	echo 'the fixed step with right held (measured, open work 2f):'; grep -v '^log:' tmp/work/substep-check-fixed-right.log | tail -n 4; \
+	for r in fixed-right contact-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
+	grep -q '^SUBSTEP CHECK FAIL (fixed step) (plant contact)' tmp/work/substep-check-contact-plant.log \
+		&& grep -Eq '^  the (position|heading) .* off' tmp/work/substep-check-contact-plant.log \
+		&& echo 'substep check contact plant: caught' || { echo 'substep check contact plant: not caught'; ok=1; }; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-plant.log && echo 'substep check plant: caught' \
 		|| { echo 'substep check plant: not caught'; ok=1; }; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-fixed-plant.log && echo 'substep check fixed plant: caught' \

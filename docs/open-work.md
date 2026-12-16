@@ -369,25 +369,30 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    f. Fixed-step fidelity beyond the tested routes. The fixed step is the default, with
       the game's world run in tenths of a pass and the drawing left out while steps are
       owed ([source inventory](source-inventory.md), "The fixed step"). Left:
-      - The background draw (0E0A:367A and 397B) selects the surface and writes BA39,
-        BA4F and its vertex indices BA3D–BA42. The road draw calls 0E0A:6320 at 76F4
-        and uses those indices to compute BC90 and BC91. Physics uses the last
-        drawn values, so the same surface can feed several steps before the next
-        draw. With right held over 2,900 host ticks, the fixed step was 1,005 off in
-        position and 830 off in heading, against limits of 811 and 669 (MEASURED).
-        Replaying the original pass's BA39, BA4F, BC90 and BC91 at the steering call
-        put both errors inside those limits (747 and 467, 910 fixed steps supplied
-        from 92 original passes, MEASURED). Forcing the scenery, projection,
-        background and road calls on undrawn pass boundaries instead increased
-        the errors to 1,283 and 1,004 and reduced drawn steps from 169 to 122
-        over the same 2,900 host ticks (MEASURED). Isolate the search so the world
-        can compute those inputs from its own position on undrawn steps. Check
-        the result against the original on the same route. The span from 6610
-        read by 0E0A:13F9D also differs on undrawn steps, with no effect measured yet.
-      - The nearby records from 0E0A:4C5F still need to be built every step. Restricting
-        them to drawn steps and steps completing a pass stalled the start under held
-        throttle and capped the speed at 227,760 against 284,010 (MEASURED). Identify
-        the reader before trying to defer the builds again.
+      - With left held from pass 380 and the fixed step tested from pass 400 for
+        2,900 host ticks, the position is 636 off against a limit of 1,116 and the
+        heading is 1,000 off against 925 (MEASURED). Both runs complete 100 passes
+        and advance the race clock by 20.0 s. In the surface-input probe the heading
+        is 2,022 off when physics takes the latest material every draw (MEASURED).
+      - Sample terrain for a whole pass that goes by without a draw. The steering now
+        holds the material for a whole pass and passes the held-right route within its
+        existing tolerances ([source inventory](source-inventory.md), "The fixed step").
+        On a long run without a draw it still takes the latest surface the game found.
+        The background resets BA39 and BA4F at 0E0A:367A–367E. The road's triangle traversal
+        selects the surface and vertex indices at 397B, then 76F4 calls 6320 to compute
+        BC90 and BC91. A probe that omitted rasterization and the unrelated object
+        passes reproduced these fields on 160 passes each of the held-right route and
+        the climb (MEASURED). Even with that work omitted and only the heading projected
+        by 384B, refreshing the surface on undrawn pass boundaries reduced the drawn
+        steps from 168 to 153 across 2,900 host ticks, with the pass's surface held in
+        both runs (MEASURED). Isolate and price a cheaper surface query on the same pose.
+        The span from 6610 read by 0E0A:13F9D also differs on undrawn steps, with no
+        effect measured yet.
+      - Isolate the nearby record builds from object motion. The call at 0E0A:4C5F
+        also runs 4F9A, which advances the objects' positions at 50BA–50E7 every
+        step (DERIVED). Restricting the entire call to drawn steps and steps completing
+        a pass stalled the start under held throttle and capped the speed at 227,760
+        against 284,010 (MEASURED). Identify the record readers before deferring the builds.
       - Reproduce the owner's idle shake and joystick wheel jumps, and check state
         carried on a jump, police stop or finish. The random generator DS:00D2
         advances in the cap wait and follows its timing, which differs with the

@@ -667,6 +667,8 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_shake_save
 	xdef	rt_hle_substep_drive_begin
 	xdef	rt_hle_substep_drive_end
+	xdef	rt_hle_substep_contact_begin
+	xdef	rt_hle_substep_contact_end
 	xdef	rt_hle_substep_animation
 	xdef	rt_hle_substep_car_draw
 	xref	port_substep_car_clock
@@ -856,6 +858,12 @@ rt_hle_substep_drive_begin:
 	bra.s	substep
 rt_hle_substep_drive_end:
 	moveq	#22,d7
+	bra.s	substep
+rt_hle_substep_contact_begin:
+	moveq	#23,d7
+	bra.s	substep
+rt_hle_substep_contact_end:
+	moveq	#24,d7
 substep:
 	tst.b	port_substep
 	beq.s	.run

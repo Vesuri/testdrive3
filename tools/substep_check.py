@@ -17,6 +17,8 @@ pace over the same time:
 
 --mode fixed runs the fixed step instead (port_substep 2, open work 2f: each run a tenth of a
 pass, the drawing left out while steps are owed), the same checks, and reports the drawn runs.
+With right held, --plant contact lets the steering take every frame's material again.
+The route must leave the position or heading tolerance when the plant is present.
 --floor sets its frame's least ticks (port_substep_ticks, the host image's 6 unless set): 0 draws as soon as the
 last frame is done, and with --tick large (a fast machine's short runs, shorter than a step's 2.9
 ticks) the drawn run must still wait until its step is owed; --plant level leaves that wait out
@@ -116,6 +118,9 @@ def run(keys, start, ticks, on, plant, mode=1, alone=True, tick=40_000, floor=No
             plant = False
         if plant == 'long':
             h.e.write(h.syms['port_substep_long'], struct.pack('>H', 29))
+            plant = False
+        if plant == 'contact':
+            h.e.write(h.syms['port_substep_contact'], b'\0')
             plant = False
         if not alone:
             h.e.write(h.syms['port_substep_alone'], b'\0')
@@ -706,7 +711,7 @@ def main() -> int:
     ap.add_argument('--start', type=int, default=400)
     ap.add_argument('--ticks', type=int, default=2900)
     ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long',
-                                       'slope', 'scenery', 'near', 'restart', 'grade', 'shake', 'animation'])
+                                       'slope', 'scenery', 'near', 'restart', 'grade', 'shake', 'animation', 'contact'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview, host instructions')
@@ -741,7 +746,7 @@ def main() -> int:
     if a.start_race:
         return start_race(keys, a)
     o = run(keys, a.start, a.ticks, False, False, tick=a.tick)
-    s = run(keys, a.start, a.ticks, True, a.plant if a.plant in ('clock', 'dash', 'level', 'long') else False,
+    s = run(keys, a.start, a.ticks, True, a.plant if a.plant in ('clock', 'dash', 'level', 'long', 'contact') else False,
             2 if a.mode == 'fixed' else 1,
             not a.draw_all, a.tick, a.floor, a.slow)
     per_pass = o['moved'] / max(o['passes'], 1)

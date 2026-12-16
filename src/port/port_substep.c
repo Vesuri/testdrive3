@@ -60,6 +60,7 @@ uint8_t port_substep_level = 1;  /* 0 (a harness's plant): the drawn run's wait 
 uint8_t port_substep_grade = 1;  /* 0 (a harness's plant): measure the rise over each step */
 uint8_t port_substep_shake = 1;  /* 0 (a harness's plant): repeat the display start every step */
 uint8_t port_substep_animation = 1; /* 0 (a harness's plant): use the renderer's frame clock */
+uint8_t port_substep_contact = 1; /* 0 (a harness's plant): take material changes mid-pass */
 uint8_t port_substep_car_clock; /* 0: guest cadence, 1: first fixed step, 2: later fixed step */
 uint16_t port_substep_scaled = 0xFFFF; /* bit n clear (a harness's plant): hook n not taken f */
 uint32_t port_substep_frames;    /* drawn runs ended (the frame end told the runtime: rt_video_frame) */
@@ -81,6 +82,8 @@ static uint8_t slope_known;
 static uint8_t grade_height_saved; /* CE5A is the height before the first physics update of this pass */
 static uint8_t shake_after_start, shake_saved;
 static uint8_t drive_update;   /* inside the main driving loop's call of 0E0A:75EB */
+static uint8_t pass_material, draw_material;
+static uint8_t contact_valid, contact_borrowed;
 static uint8_t dashed, dash_owed; /* the dashboard ran in this run; owed by a long run */
 static int8_t dash_run = -1;    /* this run draws the dashboard and the wheel (dash_now) */
 static int32_t rem_pos[3], rem_target, rem_heading, rem_pitch, rem_filter, rem_fall, rem_spring;
@@ -92,6 +95,7 @@ int16_t port_rem_obj[160][3];
 static uint8_t *at(uint32_t lin, uint32_t n) { return rt_guest - (lin + n - 1); }
 static int32_t get16(uint32_t off) { const uint8_t *p = at(PS_DGROUP + off, 2); return (int16_t)(p[0] << 8 | p[1]); }
 static void put16(uint32_t off, int32_t v) { uint8_t *p = at(PS_DGROUP + off, 2); p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
+
 static int32_t get32(uint32_t off)
 {
     const uint8_t *p = at(PS_DGROUP + off, 4);
@@ -294,6 +298,7 @@ static void head_fixed(void)
     if (steps == 0) {
         grade_height_saved = 0;
         shake_saved = 0;
+        contact_valid = 0;
     }
     slope_step();
     debt -= PS_TICKS;
@@ -443,6 +448,25 @@ int port_substep_hook(uint32_t id)
     case 22:                    /* 078C:023F, leave shared scene code with its guest cadence */
         drive_update = 0;
         port_substep_car_clock = 0;
+        return 0;
+    case 23:                    /* 0E0A:7625, physics reads one material for the whole pass */
+        if (drive_update && port_substep_contact) {
+            uint8_t *material = at(PS_DGROUP + 0xBA4F, 1);
+            if (!contact_valid) {
+                pass_material = *material;
+                contact_valid = 1;
+            } else if (*material != pass_material) {
+                draw_material = *material;
+                *material = pass_material;
+                contact_borrowed = 1;
+            }
+        }
+        return 0;
+    case 24:                    /* 0E0A:762A, subsequent scene calls get the latest draw's state */
+        if (contact_borrowed) {
+            *at(PS_DGROUP + 0xBA4F, 1) = draw_material;
+            contact_borrowed = 0;
+        }
         return 0;
     }
     return 0;

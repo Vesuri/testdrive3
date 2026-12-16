@@ -628,6 +628,16 @@ uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
   passes starting undrawn (MEASURED). Fourteen consecutive passes of the DOS D-to-2
   route show BC75 and BC85 each advancing by one and the blink switching from phase 2
   to 3 with its nine-pass reload (MEASURED).
+- **Road material.** The steering call at 0E0A:7625 reads one material (BA4F)
+  throughout a fixed-step pass. The first physics call takes the latest computed
+  material. Later calls temporarily see that value, and the scene gets its latest
+  value back after each call. Replaying the original surface inputs first isolated
+  the drift. Varying the inputs separately then isolated BA4F (MEASURED). With
+  right held over 2,900 host ticks, the fixed step ended 625 position units and
+  483 heading units from the original, within limits of 811 and 669. Both ran
+  92 passes and advanced the race clock by 19.2 seconds. The plant restoring its
+  per-draw material changes ends 988 and 846 off (MEASURED, the held-right case
+  of `make substep-check`).
 - **Scenery and nearby objects.** The host checks run with the same IRQ0 and draw schedule
   on both sides. They compare world state and count calls to the scenery tables and the
   nearby-object check. Posting IRQ0 every N translated instructions in these comparisons
