@@ -560,8 +560,8 @@ transfers and far transfers whose segment field is a relocated word:
   harness syncs or leaves out; the key byte DS:9111 when keys come by IRQ0 tick, as the
   route's accelerator taps do, since a pass that does less work meets a given tick at
   another point (the gate's windows press their keys by pass); and the 10 side-effect
-  bytes, which carry everything else: the background starts a search (0E0A:367A sets BA39
-  and BA4F to FFh), 0E0A:397B keeps its minimum in BA39 and the type in BA4F while it
+  bytes, which carry everything else: the background starts a search (0E0A:367A clears BA39
+  and 367E sets BA4F to FFh), 0E0A:397B keeps the highest unsigned value in BA39 and the type in BA4F while it
   draws (0E0A:3C61-3C76), 0E0A:76D4 compares it again (7705), and the steering reads it in
   the next pass (BA4F against 10h, 12h and 14h at 096F:00C0-00D4; BC91 in its products at
   096F:0568-05BF), so the world's physics takes what the drawing finds under the car. With
@@ -650,6 +650,21 @@ uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
   has eight steps where physics sees the pass's material and the scene sees its
   changed value afterward. The contact plant lets physics see the changed value
   and is caught at that call (MEASURED).
+- **Terrain query on an undrawn pass.** The search at 0E0A:397B tests the projected
+  headings of a polygon's vertices before interpolating the height at 6215. A
+  host probe rejected faces whose horizontal bounds excluded the camera and kept
+  the original traversal order. Across 640 poses on straight, climb, held-left and
+  held-right routes, the bounds left 2,687 candidate point projections from 290,332
+  original projections. The terrain outputs matched. The plant discarding candidates
+  inside the bounds changed the surface on all twelve poses tested per route
+  (MEASURED).
+  Projecting headings just for those candidates reduced the generated work from
+  402,318–565,273 m68k instructions to 172,277–241,523 per four matched poses per
+  route, from the projection site through the terrain calculation. These counts
+  cover the generated path. The probe computes the bounds and headings in Python.
+  Replay through the full renderer at the same pose confirmed the terrain values
+  in 265 wholly undrawn passes. The held-left route also reached two writes to the
+  shake countdown at 4499 that the reduced path missed (MEASURED).
 - **Scenery and nearby objects.** The host checks run with the same IRQ0 and draw schedule
   on both sides. They compare world state and count calls to the scenery tables and the
   nearby-object check. Posting IRQ0 every N translated instructions in these comparisons

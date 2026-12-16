@@ -380,7 +380,12 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         the climb (MEASURED). Even with that work omitted and only the heading projected
         by 384B, refreshing the surface on undrawn pass boundaries reduced the drawn
         steps from 168 to 153 across 2,900 host ticks, with the pass's surface held in
-        both runs (MEASURED). Isolate and price a cheaper surface query on the same pose.
+        both runs (MEASURED). The bounds and sparse-heading probe reproduced the
+        full renderer's terrain values on 265 wholly undrawn passes across four
+        routes. The left route exposed two shake writes at 4499 that the reduced
+        path misses ([source inventory](source-inventory.md), "The fixed step").
+        Identify the roadside-object contact inputs and price the complete query
+        on the Amiga before enabling it.
       - Keep the nearby polygon records available to the world readers if their writes
         are deferred. The record indexes and the first polygon's vertex also feed the
         world ([source inventory](source-inventory.md), "The fixed step"). Restricting
