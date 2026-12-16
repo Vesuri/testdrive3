@@ -381,8 +381,6 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         by 384B, refreshing the surface on undrawn pass boundaries reduced the drawn
         steps from 168 to 153 across 2,900 host ticks, with the pass's surface held in
         both runs (MEASURED). Isolate and price a cheaper surface query on the same pose.
-        The span from 6610 read by 0E0A:13F9D also differs on undrawn steps, with no
-        effect measured yet.
       - Keep the nearby polygon records available to the world readers if their writes
         are deferred. The record indexes and the first polygon's vertex also feed the
         world ([source inventory](source-inventory.md), "The fixed step"). Restricting

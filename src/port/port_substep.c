@@ -62,6 +62,7 @@ uint8_t port_substep_shake = 1;  /* 0 (a harness's plant): repeat the display st
 uint8_t port_substep_animation = 1; /* 0 (a harness's plant): use the renderer's frame clock */
 uint8_t port_substep_contact = 1; /* 0 (a harness's plant): take material changes mid-pass */
 uint8_t port_substep_steering = 1; /* 0 (a harness's plant): scale the gap to the target again */
+uint8_t port_substep_radar = 1; /* 0 (a harness's plant): use the last draw's depth */
 uint8_t port_substep_car_clock; /* 0: guest cadence, 1: first fixed step, 2: later fixed step */
 uint16_t port_substep_scaled = 0xFFFF; /* bit n clear (a harness's plant): hook n not taken f */
 uint32_t port_substep_frames;    /* drawn runs ended (the frame end told the runtime: rt_video_frame) */
@@ -99,7 +100,8 @@ int16_t port_rem_obj[160][3];
 
 /* Guest linear L of n bytes: a pointer to its big-endian image (guest RAM is reversed). */
 static uint8_t *at(uint32_t lin, uint32_t n) { return rt_guest - (lin + n - 1); }
-static int32_t get16(uint32_t off) { const uint8_t *p = at(PS_DGROUP + off, 2); return (int16_t)(p[0] << 8 | p[1]); }
+static uint16_t guest_word(uint32_t lin) { const uint8_t *p = at(lin, 2); return (uint16_t)(p[0] << 8 | p[1]); }
+static int32_t get16(uint32_t off) { return (int16_t)guest_word(PS_DGROUP + off); }
 static void put16(uint32_t off, int32_t v) { uint8_t *p = at(PS_DGROUP + off, 2); p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
 
 static int32_t get32(uint32_t off)
@@ -128,6 +130,32 @@ static int32_t part(int32_t v, int32_t *rem)
     int32_t q = num / den;
     *rem = num - q * den;
     return q;
+}
+
+static uint32_t point_delta(uint32_t point, uint32_t camera)
+{
+    int32_t delta = (int16_t)(get16(point) - get16(camera));
+    return (uint32_t)(delta < 0 ? -delta : delta);
+}
+
+/* The distance that 0E0A:384B would write at DS:6338+point. The radar only
+ * needs this one point. Use the same angle and depth tables as the projection. */
+static uint16_t radar_depth(uint32_t point)
+{
+    uint32_t major = point_delta(0x3138 + point, 0x9457);
+    uint32_t minor = point_delta(0x3DB8 + point, 0x9459);
+    if (major < minor) {
+        uint32_t x = major;
+        major = minor;
+        minor = x;
+    }
+    uint32_t angle = major == minor ? 0x1FF : ((minor << 16) / major) >> 7;
+    uint32_t cs = (load_segment + 0x0E0A) << 4;
+    uint32_t angle_word = guest_word(cs + 0x11F5 + 2 * angle);
+    uint32_t divisor = guest_word(cs + 0x0FF5 + (angle_word >> 4));
+    if (divisor <= major)
+        rt_stop("radar depth divide", major, divisor);
+    return (uint16_t)(((major << 16) / divisor) + point_delta(0x24B8 + point, 0x9454));
 }
 
 /* The once-a-pass spans' host bytes, found once for the guest RAM in use (rt_guest is set again
@@ -501,6 +529,13 @@ int port_substep_hook(uint32_t id)
             } else {
                 *skid = pass_skid;
             }
+        }
+        return 0;
+    case 27:                    /* 0E0A:5FC4, the radar's read of the projected distance */
+        if (drive_update && port_substep_omit && port_substep_radar &&
+            rt_r.si < 2u * (uint16_t)get16(0xBA8E)) {
+            rt_r.ax = radar_depth(rt_r.si);
+            return 1;
         }
         return 0;
     }

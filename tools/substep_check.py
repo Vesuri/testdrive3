@@ -20,6 +20,8 @@ pass, the drawing left out while steps are owed), the same checks, and reports t
 --contact checks that steering sees the first material of the pass and subsequent
 scene calls see the latest drawn material. --plant contact disables the restore
 of the first material for steering.
+--radar checks the projected distance and radar signal against the full guest
+projection at the same pose. --plant radar reuses the last drawn distance.
 --skid crosses the original's grip threshold within a pass and checks that the fixed
 step enters the skid and keeps its turn limiter. --plant steering uses the smaller
 sub-step target for the skid decision again.
@@ -369,6 +371,75 @@ def contact(keys, a):
         print('SUBSTEP CHECK FAIL' + tag + ': no material change within a pass was observed')
         return 1
     print(f'SUBSTEP CHECK PASS{tag}: physics kept its material across {changes} steps with a changed scene value')
+    return 0
+
+
+def radar(keys, a):
+    m = S.Machine(keys, a.start, a.tick)
+    h = m.h
+    checkpoint = m.save()
+    step_clock = StepClock(m)
+    omit = h.syms['port_substep_omit']
+    radar_update = h.syms['port_substep_radar']
+    full_projection = borrowed_omit = False
+    readings = []
+
+    @U.CODE_CB
+    def projection(uc, addr, size, user):
+        nonlocal borrowed_omit
+        borrowed_omit = full_projection and bool(h.mem(omit, 1)[0])
+        if borrowed_omit:
+            h.e.write(omit, b'\0')
+
+    @U.CODE_CB
+    def projection_done(uc, addr, size, user):
+        nonlocal borrowed_omit
+        if borrowed_omit:
+            h.e.write(omit, b'\1')
+            borrowed_omit = False
+
+    @U.CODE_CB
+    def read_depth(uc, addr, size, user):
+        readings.append(h.r('d0') & 0xFFFF)
+
+    for label, callback in (('T_11472', projection), ('T_11475', projection_done),
+                            ('T_14068', read_depth)):
+        at = h.syms[label]
+        h.e.hook_range(U.HOOK_CODE, callback, at, at)
+        h.e.drop_blocks(at, at + 2)
+
+    runs = []
+    for full_projection in (True, False):
+        m.restore(checkpoint)
+        h.e.write(h.syms['port_substep'], b'\2')
+        if full_projection or a.plant == 'radar':
+            h.e.write(radar_update, b'\0')
+        initial_tick = m.get(0xA0, 2)
+        schedule = []
+        results = []
+        while (m.get(0xA0, 2) - initial_tick) & 0xFFFF < a.ticks:
+            tick = m.get(0xA0, 2)
+            readings.clear()
+            waits, skipped = step_clock.step()
+            schedule.append((waits, skipped, (m.get(0xA0, 2) - tick) & 0xFFFF))
+            results.append((tuple(readings), m.get(0xB6C4, 1)))
+        runs.append((schedule, results))
+
+    tag = ' (radar)' + (' (plant radar)' if a.plant else '')
+    (expected_schedule, expected), (actual_schedule, actual) = runs
+    bad = schedule_errors(expected_schedule, actual_schedule)
+    undrawn_reads = sum(len(depths) for (_, skipped, _), (depths, _) in zip(expected_schedule, expected) if skipped)
+    drawn_reads = sum(len(depths) for (_, skipped, _), (depths, _) in zip(expected_schedule, expected) if not skipped)
+    if not drawn_reads or not undrawn_reads:
+        bad.append('the radar did not read the projection on both drawn and undrawn steps')
+    if any(signal != target for (_, signal), (_, target) in zip(actual, expected)):
+        bad.append('the radar signal differs from the full projection')
+    if any(depths != target for (depths, _), (target, _) in zip(actual, expected)):
+        bad.append('the radar distance differs from the full projection')
+    if bad:
+        print('SUBSTEP CHECK FAIL' + tag + ': ' + '; '.join(bad))
+        return 1
+    print(f'SUBSTEP CHECK PASS{tag}: {drawn_reads} drawn and {undrawn_reads} undrawn reads match the full projection')
     return 0
 
 
@@ -831,7 +902,7 @@ def main() -> int:
     ap.add_argument('--ticks', type=int, default=2900)
     ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long',
                                        'slope', 'scenery', 'near', 'restart', 'grade', 'shake', 'animation',
-                                       'contact', 'steering'])
+                                       'contact', 'steering', 'radar'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview, host instructions')
@@ -845,6 +916,7 @@ def main() -> int:
     ap.add_argument('--crash', action='store_true', help='into a crash with up held, the car after the restart (crash)')
     ap.add_argument('--skid', action='store_true', help='keeps the original grip threshold and turn limit')
     ap.add_argument('--contact', action='store_true', help='holds the pass material for physics and restores the scene material')
+    ap.add_argument('--radar', action='store_true', help='compares radar distance and signal with a full projection')
     ap.add_argument('--shake', action='store_true', help='the driving loop keeps the shake on the whole-pass clock')
     ap.add_argument('--animation', action='store_true', help='the car animation clocks advance once per whole pass')
     ap.add_argument('--pause', type=int, default=300_000_000, help='with --crash, host instructions a pass runs before its pause is answered')
@@ -857,6 +929,8 @@ def main() -> int:
         return skid(keys, a)
     if a.contact:
         return contact(keys, a)
+    if a.radar:
+        return radar(keys, a)
     if a.shake:
         return shake(keys, a)
     if a.animation:

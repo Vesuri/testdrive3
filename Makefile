@@ -494,7 +494,12 @@ substep-check: host
 		> tmp/work/substep-check-near-right.log 2>&1 & recr=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --near --plant near \
 		> tmp/work/substep-check-near-plant.log 2>&1 & rplant=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --radar --start 1008 --ticks 1020 \
+		> tmp/work/substep-check-radar.log 2>&1 & radar=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --radar --start 1008 --ticks 1020 --plant radar \
+		> tmp/work/substep-check-radar-plant.log 2>&1 & radar_plant=$$!; \
 	wait $$scen || ok=1; wait $$eplant && ok=1; wait $$recs || ok=1; wait $$recr || ok=1; wait $$rplant && ok=1; \
+	wait $$radar || ok=1; wait $$radar_plant && ok=1; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --crash --ticks 600 \
 		> tmp/work/substep-check-crash.log 2>&1 & crash=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --crash --ticks 600 --plant restart \
@@ -517,7 +522,9 @@ substep-check: host
 	wait $$anim || ok=1; wait $$anim_plant && ok=1; \
 	wait $$left || ok=1; wait $$skid || ok=1; wait $$skid_plant && ok=1; \
 	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant grade-plant dash-plant preview preview-plant start start-plant hold speed-plant floor level-plant slow long-plant slow-climb slope-plant scenery scenery-plant near near-right near-plant crash crash-plant shake shake-plant animation animation-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
-	for r in fixed-right contact contact-plant fixed-left fixed-left-plant skid skid-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
+	for r in fixed-right contact contact-plant fixed-left fixed-left-plant skid skid-plant radar radar-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
+	grep -q '^SUBSTEP CHECK FAIL (radar) (plant radar): the radar signal differs from the full projection' tmp/work/substep-check-radar-plant.log \
+		&& echo 'substep check radar plant: caught' || { echo 'substep check radar plant: not caught'; ok=1; }; \
 	grep -q '^SUBSTEP CHECK FAIL (fixed step) (plant steering)' tmp/work/substep-check-fixed-left-plant.log \
 		&& grep -q '^  the heading .* off' tmp/work/substep-check-fixed-left-plant.log \
 		&& echo 'substep check left steering plant: caught' || { echo 'substep check left steering plant: not caught'; ok=1; }; \

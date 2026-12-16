@@ -671,6 +671,7 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_contact_end
 	xdef	rt_hle_substep_grip_target
 	xdef	rt_hle_substep_grip_state
+	xdef	rt_hle_substep_radar_depth
 	xdef	rt_hle_substep_animation
 	xdef	rt_hle_substep_car_draw
 	xref	port_substep_car_clock
@@ -872,6 +873,9 @@ rt_hle_substep_grip_target:
 	bra.s	substep
 rt_hle_substep_grip_state:
 	moveq	#26,d7
+	bra.s	substep
+rt_hle_substep_radar_depth:
+	moveq	#27,d7
 substep:
 	tst.b	port_substep
 	beq.s	.run

@@ -654,6 +654,18 @@ uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
   on both sides. They compare world state and count calls to the scenery tables and the
   nearby-object check. Posting IRQ0 every N translated instructions in these comparisons
   made the test results depend on the cost of the code being changed.
+- **Radar distance.** The original computes the point distances at 0E0A:384B and
+  reads DS:6338+SI at 5FC4, where it uses the distance in its radar and pursuit
+  decisions. In the fixed step that read can run on an undrawn step. With the last
+  draw's distances, the straight-route signal DS:B6C4 was 72 at a point where the
+  current pose gave 77 (MEASURED). The hook uses the original angle and depth
+  tables to calculate the current distance of just the requested point in AX,
+  without writing the projection arrays. The radar case in `make substep-check`
+  compares the read and the signal with the original projection at the same pose
+  and with the same draw and tick schedule. The straight route matched on three
+  drawn and seven undrawn reads, and the climb on three drawn and nine undrawn
+  reads. The plant using the last draw's distance changed both the read and the
+  signal (MEASURED).
 - **Nearby polygon records.** 0E0A:4C5F calls both the object motion update at 4F9A and
   the code that builds the shared point and polygon arrays. 7386 sets the object's
   polygon start and count at DS:B1EF and B32F before writing the polygon records at
