@@ -79,6 +79,11 @@ steering bits with the stick left and right (TD3_JOY_OK), and its plant:
 Then the tick delay (amiga/delay.gdb): the introduction left 600 fields without a key, delays
 run natively and each ending at its target (TD3_DELAY_OK), with the delay plant above.
 
+The file IRQ0 check (amiga/file_irq.gdb) presses Enter on ACCOLADE PRESENTS, adds a
+controlled wait to the first eligible DATAB.DAT read under Exec, and checks that IRQ0 runs during
+the wait and that the game reaches the main select loop (TD3_FILE_IRQ_OK). Its plant
+holds IRQ0 for the wait as before and must fail the tick count after reaching the menu.
+
 Then the quit (amiga/quit.gdb; --no-quit leaves it out): Esc and Y in the drive, Esc and Y at
 the select screen, then the exit's string (amiga_console_bytes), the runtime's TD3_EXIT
 00000000 as the last log line, the result 0 to DOS and the chipset's DMA and interrupt enables
@@ -129,7 +134,8 @@ QUIT = REPO / "amiga/quit.gdb"
 DELAY = REPO / "amiga/delay.gdb"
 SHAKE = REPO / "amiga/shake.gdb"
 TD2 = REPO / "amiga/td2.gdb"
-TOKENS = {JOYSTICK: ("TD3_JOY_OK ",), QUIT: ("TD3_QUIT_OK ",), DELAY: ("TD3_DELAY_OK ",), SHAKE: ("TD3_SHAKE ", "TD3_DISPLAY_OK "), TD2: ("TD3_TD2_OK ",)}
+FILE_IRQ = REPO / "amiga/file_irq.gdb"
+TOKENS = {JOYSTICK: ("TD3_JOY_OK ",), QUIT: ("TD3_QUIT_OK ",), DELAY: ("TD3_DELAY_OK ",), SHAKE: ("TD3_SHAKE ", "TD3_DISPLAY_OK "), TD2: ("TD3_TD2_OK ",), FILE_IRQ: ("TD3_FILE_IRQ_OK ",)}
 PLANTS = {
     "missing": {"remove": "SCENE01.DAT"},
     "stop": {"cflags": "-DTD3_PLANT_STOP", "expect": "TD3_PLANT_STOP"},
@@ -141,6 +147,8 @@ PLANTS = {
     "onsets": {"cflags": "-DTD3_PLANT_FIELD_ONSETS", "expect": "passes: the note timing"},
     "kit": {"cflags": "-DTD3_PLANT_NO_KIT", "expect": "passes: the drums"},
     "delay": {"cflags": "-DTD3_PLANT_DELAY", "fixture": DELAY, "expect": "TD3_DELAY_FAIL"},
+    "file-irq-hold": {"cflags": "-DTD3_SMOKE_FILE_IRQ -DTD3_PLANT_FILE_IRQ_HOLD",
+                      "fixture": FILE_IRQ, "expect": "TD3_FILE_IRQ_FAIL during the file wait"},
     "opl": {"cflags": "-DTD3_PLANT_OPL_DELAY", "expect": "passes: the OPL delays"},
     "frame": {"cflags": "-DTD3_PLANT_FRAME_WAIT", "expect": "the frame routine's retrace wait"},
     "sort": {"cflags": "-DTD3_PLANT_SORT", "expect": "passes: the depth sort"},
@@ -328,7 +336,7 @@ def real_video(out: str, guest: bytes, dac: bytes) -> str:
 
 def lines(out: str) -> list[str]:
     return [l for l in out.splitlines()
-            if l.startswith(("TD3_SMOKE", "TD3_SHAKE", "TD3_JOY", "TD3_PLANT", "TD3_DISPLAY", "TD3_QUIT", "TD3_DELAY", "TD3_TD2", "Gate emulator"))]
+            if l.startswith(("TD3_SMOKE", "TD3_SHAKE", "TD3_JOY", "TD3_PLANT", "TD3_DISPLAY", "TD3_QUIT", "TD3_DELAY", "TD3_TD2", "TD3_FILE_IRQ", "Gate emulator"))]
 
 
 def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
@@ -347,7 +355,7 @@ def build_plant(name: str, cflags: str) -> tuple[Path, Path] | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,kit,delay,opl,frame,sort,proj,span,pair,spritedma,spriteptr,beamcon0,bplcon4", help="the plants to run ('' none)")
+    ap.add_argument("--plants", default="missing,stop,timer,c2p,palette,rows,silent,withdraw,onsets,kit,delay,opl,frame,sort,proj,span,pair,spritedma,spriteptr,beamcon0,bplcon4,file-irq-hold", help="the plants to run ('' none)")
     ap.add_argument("--no-joystick", action="store_true", help="leave out the joystick run and its plant")
     ap.add_argument("--no-quit", action="store_true", help="leave out the quit run and its plant")
     ap.add_argument("--no-shake", action="store_true", help="leave out the shake run and its plant")
@@ -373,18 +381,22 @@ def main() -> int:
             if not passed:
                 print(out[-3000:])
             ok &= passed
-        # The Workbench stand-in (Td3.cpp TD3_SMOKE_OS_DISPLAY): the OS's sprite DMA and beam
-        # timing in every I/O window, which the image must undo (the spritedma and beamcon0
-        # plants are built with it too).
-        built = build_plant("osdisplay", "-DTD3_SMOKE_OS_DISPLAY")
-        out = smoke(*built) if built else ""
-        for l in lines(out):
-            print("good osdisplay:", l)
-        passed = bool(built) and all(any(l.startswith(t) for l in out.splitlines()) for t in ("TD3_SMOKE_OK ", "TD3_DISPLAY_OK "))
-        print("good osdisplay run:", "TD3_SMOKE_OK TD3_DISPLAY_OK" if passed else "FAIL")
-        if not passed:
-            print(out[-3000:])
-        ok &= passed
+        # The Workbench stand-in changes sprite DMA and beam timing during I/O.
+        # The file IRQ0 build adds a deterministic wait to an eligible menu read.
+        probes = [
+            ("osdisplay", "-DTD3_SMOKE_OS_DISPLAY", FIXTURE, ("TD3_SMOKE_OK ", "TD3_DISPLAY_OK ")),
+            ("file-irq", "-DTD3_SMOKE_FILE_IRQ", FILE_IRQ, TOKENS[FILE_IRQ]),
+        ]
+        for name, flags, fixture, tokens in probes:
+            built = build_plant(name, flags)
+            out = smoke(*built, fixture) if built else ""
+            for l in lines(out):
+                print(f"good {name}:", l)
+            passed = all(any(l.startswith(t) for l in out.splitlines()) for t in tokens)
+            print(f"good {name} run:", " ".join(t.strip() for t in tokens) if passed else "FAIL")
+            if not passed:
+                print(out[-3000:])
+            ok &= passed
     plants = [p for p in a.plants.split(",") if p] + (["stick"] if not a.no_joystick else []) + (
         ["answer"] if not a.no_quit else []) + (["still", "waits", "frameend"] if not a.no_shake else []) + (
         ["td2"] if not a.no_td2 else [])
@@ -409,7 +421,7 @@ def main() -> int:
                   TOKENS.get(fixture, ("TD3_SMOKE_OK", "TD3_DISPLAY_OK")))
         passed = all(any(l.startswith(t) for l in out.splitlines()) for t in tokens)
         named = plant.get("expect", "TD3_SMOKE_") in "\n".join(
-            l for l in out.splitlines() if l.startswith(("TD3_SMOKE_", "TD3_SHAKE", "TD3_JOY", "TD3_DISPLAY_", "TD3_QUIT", "TD3_DELAY", "TD3_TD2")))
+            l for l in out.splitlines() if l.startswith(("TD3_SMOKE_", "TD3_SHAKE", "TD3_JOY", "TD3_DISPLAY_", "TD3_QUIT", "TD3_DELAY", "TD3_TD2", "TD3_FILE_IRQ")))
         caught = not passed and named
         print(f"plant {name}:", "caught" if caught else "MISSED")
         ok &= caught

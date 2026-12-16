@@ -197,6 +197,8 @@
 #define RT_GAMEPORT_ABSENT 0       /* the joystick is an input (design "Input") */
 #define RT_GUEST_VECTOR_TOP 1      /* the game's handlers (IRQ0 1C70:10E6, INT 09h) lie between its PSP and RT_TOP_SEG */
 #define RT_IRQ0_BIOS_TICK 1        /* the handler chains the BIOS tick every eighth IRQ0 */
+#define TD3_IRQ0_VECTOR 0x0c1510e6u /* CS relative to load_segment, then IP (annotations/irq-handlers.csv) */
+#define TD3_DGROUP_DELTA 0x1bb7u
 #define RT_IRQ_POST_RAISES 1
 #define RT_KEY_IDLE 0              /* no key wait: RT_KEY_READS is 0 */
 #define RT_MOUSE_SCALE 0           /* no mouse */

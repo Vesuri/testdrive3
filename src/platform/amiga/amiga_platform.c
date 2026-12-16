@@ -37,6 +37,7 @@ static char file_paths[MAX_FILES][PATH_BYTES];
 static uint8_t file_stamped[MAX_FILES];
 static struct DateStamp file_stamps[MAX_FILES];
 static struct file_buffer file_buffers[MAX_FILES];  /* read-ahead (file_buffer.h) */
+static volatile uint8_t file_io_irq0;
 
 /* Smoke and debugger seams (amiga/smoke.gdb): the last line logged (a stop's text),
  * and 1 once the translated program has returned or stopped. */
@@ -44,6 +45,23 @@ char amiga_last_log[160];
 volatile uint8_t amiga_guest_ended = 0;
 /* The quit seam (amiga/quit.gdb): the bytes the guest wrote to the console (INT 21h AH=09h). */
 volatile uint32_t amiga_console_bytes = 0;
+
+/* These file windows only touch native file buffers and display state. Guest
+ * copies and DOS bookkeeping are outside the window with the usual hold. */
+static void file_io_begin(int allow_irq0)
+{
+#ifdef TD3_PLANT_FILE_IRQ_HOLD
+    allow_irq0 = 0;
+#endif
+    file_io_irq0 = allow_irq0;
+    amiga_io_begin();
+}
+
+static void file_io_end(void)
+{
+    amiga_io_end();
+    file_io_irq0 = 0;
+}
 
 /* After X-Wing 00183a9 and fdd5436: the read-ahead's raw calls, each made inside an
  * I/O window. */
@@ -168,9 +186,9 @@ int32_t plat_open(const char *path, int32_t mode)
     static int opens;
     if (++opens == 3) rt_stop("TD3_PLANT_STOP the third file open", 0, 0);
 #endif
-    amiga_io_begin();
+    file_io_begin(1);
     int32_t handle = open_as(path, MODE_OLDFILE);
-    amiga_io_end();
+    file_io_end();
     return handle;
 }
 
@@ -215,6 +233,55 @@ int32_t plat_delete(const char *path)
     return result;
 }
 
+#ifdef TD3_SMOKE_FILE_IRQ
+extern volatile ULONG amiga_ticks;
+volatile uint32_t amiga_file_wait_ticks, amiga_file_wait_irq0;
+
+/* The first eligible menu data read gets a controlled wait in Exec's I/O window. */
+static void probe_file_wait(const char *path)
+{
+    static const char name[] = "DATAB.DAT";
+    if (amiga_file_wait_ticks) return;
+    for (uint32_t k = 0; k < sizeof name; ++k) {
+        if (path[k] != name[k]) return;
+    }
+    Disable();
+    uint32_t ticks = amiga_ticks, owed = rt_irq0_owed();
+    Enable();
+    Delay(8);
+    Disable();
+    amiga_file_wait_ticks = amiga_ticks - ticks;
+    uint32_t runs = rt_irq0_runs;
+    /* Deliveries already owed at entry do not count toward the test wait. */
+    amiga_file_wait_irq0 = runs > owed ? runs - owed : 0;
+    Enable();
+}
+#endif
+
+static int disjoint(uint32_t first, uint32_t end, uint32_t base, uint32_t size)
+{
+    return end <= base || first >= base + size;
+}
+
+/* dos.c read_file (overlay loading off) uses a native bounce buffer, then copies
+ * each chunk into DS:DX. A multi-chunk read can have copied some of its data by
+ * this point. Keep the hold for the whole transfer if it can touch IRQ0 memory.
+ * Bound the footprint by its DGROUP ranges and the two live segment pointers
+ * in DGROUP, as listed in the generator's irq-footprint.csv. Addresses below
+ * DGROUP include the IVT, BIOS data and the handler's code and static reads. */
+static int read_allows_irq0(void)
+{
+    uint32_t data = lin((uint16_t)(load_segment + TD3_DGROUP_DELTA), 0);
+    uint32_t first = lin(G_DS, rt_r.dx);
+    uint32_t end = first + rt_r.cx;
+    return first >= data && end <= lin(RT_IRQ_SS, 0) &&
+        disjoint(first, end, data + 0x00a0, 2) &&
+        disjoint(first, end, data + 0x9109, 0x9405 - 0x9109) &&
+        disjoint(first, end, data + 0xc4ec, 0xcbdb - 0xc4ec) &&
+        disjoint(first, end, lin(rd16(data + 0xc7f3), 0), 0x10000) &&
+        disjoint(first, end, lin(rd16(data + 0xc920), 0), 0x10000);
+}
+
 /* Through the handle's read-ahead: an I/O window only when it must read. */
 int32_t plat_read(int32_t handle, void *buffer, uint32_t length)
 {
@@ -223,9 +290,13 @@ int32_t plat_read(int32_t handle, void *buffer, uint32_t length)
     if (got == length || file_buffer_ended(b)) {
         return (int32_t)got;
     }
-    amiga_io_begin();
+    int allow_irq0 = read_allows_irq0();
+    file_io_begin(allow_irq0);
+#ifdef TD3_SMOKE_FILE_IRQ
+    if (allow_irq0) probe_file_wait(file_paths[handle]);
+#endif
     int32_t n = file_buffer_fill(b, (int32_t)files[handle], (uint8_t *)buffer, got, length);
-    amiga_io_end();
+    file_io_end();
     return n;
 }
 
@@ -236,9 +307,9 @@ int32_t plat_seek(int32_t handle, int32_t offset, int32_t whence)
     if (position >= 0) {
         return position;
     }
-    amiga_io_begin();
+    file_io_begin(1);
     position = file_buffer_seek(b, (int32_t)files[handle], offset, whence);
-    amiga_io_end();
+    file_io_end();
     return position;
 }
 
@@ -264,7 +335,7 @@ void plat_file_stamp(int32_t handle, uint32_t time, uint32_t date)
 
 void plat_close(int32_t handle)
 {
-    amiga_io_begin();
+    file_io_begin(1);
     /* After Close, so its filesystem stamp cannot overwrite the DOS timestamp. By the
      * opened path: NameFromFH needs ACTION_PARENT_FH, which kickfs lacks; the current
      * directory changes only around the run. */
@@ -272,7 +343,7 @@ void plat_close(int32_t handle)
     int closed = Close(files[handle]);
     int stamped = !file_stamped[handle] ||
                   (closed && SetFileDate((CONST_STRPTR)file_paths[handle], &file_stamps[handle]));
-    amiga_io_end();
+    file_io_end();
     files[handle] = 0;
     if (!stamped) rt_stop("cannot set file timestamp", handle, 0);
 }
@@ -384,6 +455,17 @@ static void cia_key(void)
     rt_irq1_interrupt();
     __asm__ volatile("move.w %0,%%sr" : : "d"(sr) : "memory");
 }
+
+/* At CIA interrupt level, ignore the outer DOS service's hold for this IRQ0 check
+ * during native file work. Keep every other runtime readiness check, and restore
+ * the hold before entering translated code. */
+static inline int irq0_check(int (*check)(void), int file_io)
+{
+    if (file_io) rt_irq_mask = 0;
+    int ready = check();
+    if (file_io) rt_irq_mask = 1;
+    return ready;
+}
 #endif
 
 extern void amiga_audio_tick(void);
@@ -397,8 +479,11 @@ static ULONG cia_tick(void)
     }
     /* Production has no poll checks: ticks posted while IRQ0 could not run go first,
      * then this one. */
-    int current = rt_irq0_ready();  /* else this tick waits behind posted ones */
-    if (!vblank_owed() && (current || rt_irq0_take())) {
+    /* Only the gameplay vector whose asynchronous footprint was proved. */
+    int file_io = file_io_irq0 && rt_irq_mask == 1 &&
+        rd32(8 * 4) == (load_segment << 16) + TD3_IRQ0_VECTOR;
+    int current = irq0_check(rt_irq0_ready, file_io);  /* else this tick waits behind posted ones */
+    if (!vblank_owed() && (current || irq0_check(rt_irq0_take, file_io))) {
         UWORD sr;
         exter_ack();
         __asm__ volatile("move.w %%sr,%0" : "=d"(sr) : : "memory");
@@ -407,13 +492,17 @@ static ULONG cia_tick(void)
              * this level: a nested tick never sees a decided run unclaimed. */
             rt_irq0_running = 1;
             ++amiga_ticks_async;
-            __asm__ volatile("move.w %0,%%sr" : : "d"((UWORD)((sr & ~0x0700) | 0x0200)) : "memory");
+            /* Exec owns the VBlank and software interrupt vectors in an I/O window.
+             * Stay at CIA level during this IRQ0 so those handlers cannot nest. */
+            if (!file_io) {
+                __asm__ volatile("move.w %0,%%sr" : : "d"((UWORD)((sr & ~0x0700) | 0x0200)) : "memory");
+            }
             rt_irq_interrupt();
             __asm__ volatile("move.w %0,%%sr" : : "d"(sr) : "memory");
-            if (rt_irq0_take()) {
+            if (irq0_check(rt_irq0_take, file_io)) {
                 continue;
             }
-            if (!current && rt_irq0_ready()) {
+            if (!current && irq0_check(rt_irq0_ready, file_io)) {
                 current = 1;
                 continue;
             }

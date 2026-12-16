@@ -808,8 +808,8 @@ task, and the beam position at the DMACON enable of a rhythm voice (channel `FM_
 `paula_out.c`). The audio backend's field count includes the VBlanks served by Exec
 inside I/O windows.
 
-During the load, DOS services hold guest IRQ0 across successive I/O windows. The number
-of owed deliveries above those run reaches 12 in one run and 10 in another. In the latter,
+With the service hold in force across native file I/O, the number of owed deliveries
+above those run reaches 12 in one run and 10 in another. In the latter,
 the hold spans a series of short windows of 0.5–1.7 ms each, with the count of delivered
 ticks unchanged between them. The last title drum group and first menu drum restart play
 13.74 ms apart in the first run and 68.50 ms apart in the second. The owed-tick scheduler
@@ -825,6 +825,17 @@ With `TD3_PLANT_FIELD_ONSETS` clearing the key-on stamps before the Paula queue,
 same 23 intervals miss the reference by more than one PIT tick (about 6.87 ms), with a
 34.52 ms maximum error. Seventeen miss the guest stamp differences by more than one tick.
 All Amiga runs use dummy audio. These are measured start times at the hardware interface.
+
+The Amiga platform now allows the proved gameplay IRQ0 handler during native opens,
+reads, seeks and closes. It keeps the DOS service hold for keyboard delivery and the
+copies to guest memory. An entire multi-chunk read keeps the hold if its destination
+could overlap the handler's footprint, including its two current sound data segments.
+In the guarded build, at most two ticks queue up through the same skip on `a1200-030`,
+and the first 17 intervals within the menu song match the DOS OPL trace within 1.41 ms
+(MEASURED). `make smoke` also exercises a controlled wait in an eligible `DATAB.DAT` read
+under Exec, with `amiga/file_irq.gdb` checking that the ticks ran during that wait and
+that the game reached the main select loop. The handler ran on 26 of 26 CIA ticks in
+the guarded build, and on 0 of 24 when the plant restored the hold (MEASURED).
 
 ## Not yet known
 
