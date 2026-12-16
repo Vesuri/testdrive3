@@ -386,8 +386,8 @@ sched-check: host
 # original over 2,900 of the game's ticks from pass 400, straight and with right held: the pass
 # counter within 1, the race clock within 1 s, the position within three passes of travel, the heading
 # within two passes of turn; the plant (the race clock out of the once-a-pass table) must fail.
-# The fixed step (--mode fixed, open work 2f) the same, straight, with its plant; with right held
-# it is measured and reported, not gated (its position and heading part, open work 2f). Both
+# The fixed step (--mode fixed, open work 2f) the same, straight with its plant and with either
+# turn held, using the position and heading limits for each route. Both modes are checked
 # over the climb from pass 1008 (--climb): the pitch's change between frames within the
 # original's largest in a pass; the plant (the pitch's and vertical speed's hooks untaken) must fail.
 # Every run checks the trip (the odometer, in the dashboard's calls) within three passes of the
@@ -422,7 +422,8 @@ SUBSTEP_QUIT := $(HOST_PLAY_KEYS),@28000=esc,@28700=y
 # put back. The fixed step's climb also compares the speed lost over the full pass's rise.
 # The shake and animation probes compare the guest countdowns against a whole pass a frame.
 # Their plants return to the sub-step or draw cadence, respectively.
-# With right held the terrain plant lets extra draws change the physics inputs mid-pass.
+# With right held the terrain check observes material at the physics and scene calls.
+# The fixed step also checks held left and crosses the original skid threshold.
 SUBSTEP_HOLD := @15000=enter,@16500=enter,@19000=a,@19300=a,@19600=a,@20000=up+
 substep-check: host
 	@$(ENV) ulimit -t 6000; ok=0; pids=; \
@@ -445,8 +446,12 @@ substep-check: host
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --climb --mode fixed --plant pitch \
 		> tmp/work/substep-check-climb-plant.log 2>&1 & cplant=$$!; \
 	for q in $$pids; do wait $$q || ok=1; done; wait $$plant && ok=1; wait $$fplant && ok=1; wait $$cplant && ok=1; \
-	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_RIGHT)' --mode fixed --plant contact \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_RIGHT)' --contact \
+		> tmp/work/substep-check-contact.log 2>&1 & contact=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_RIGHT)' --contact --plant contact \
 		> tmp/work/substep-check-contact-plant.log 2>&1 & contact_plant=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_LEFT)' --mode fixed --plant steering \
+		> tmp/work/substep-check-fixed-left-plant.log 2>&1 & left_plant=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --climb --mode fixed --plant grade \
 		> tmp/work/substep-check-grade-plant.log 2>&1 & grade_plant=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --mode fixed --plant dash \
@@ -460,7 +465,7 @@ substep-check: host
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --start-race --tick 160000 --ticks 6000 --plant keys \
 		> tmp/work/substep-check-start-plant.log 2>&1 & splant=$$!; \
 	wait $$preview || ok=1; wait $$start || ok=1; wait $$dplant && ok=1; wait $$pplant && ok=1; wait $$splant && ok=1; wait $$grade_plant && ok=1; \
-	wait $$contact_plant && ok=1; \
+	wait $$contact || ok=1; wait $$contact_plant && ok=1; wait $$left_plant && ok=1; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_HOLD)' --start-race --tick 160000 --ticks 7000 \
 		> tmp/work/substep-check-hold.log 2>&1 & hold=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_HOLD)' --start-race --tick 160000 --ticks 7000 --plant speed \
@@ -502,12 +507,23 @@ substep-check: host
 		> tmp/work/substep-check-animation.log 2>&1 & anim=$$!; \
 	nice -n 10 python3 tools/substep_check.py --keys '$(HOST_PLAY_KEYS)' --animation --plant animation \
 		> tmp/work/substep-check-animation-plant.log 2>&1 & anim_plant=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_LEFT)' --mode fixed \
+		> tmp/work/substep-check-fixed-left.log 2>&1 & left=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_LEFT)' --skid \
+		> tmp/work/substep-check-skid.log 2>&1 & skid=$$!; \
+	nice -n 10 python3 tools/substep_check.py --keys '$(SUBSTEP_LEFT)' --skid --plant steering \
+		> tmp/work/substep-check-skid-plant.log 2>&1 & skid_plant=$$!; \
 	wait $$crash || ok=1; wait $$aplant && ok=1; wait $$shake || ok=1; wait $$shake_plant && ok=1; \
 	wait $$anim || ok=1; wait $$anim_plant && ok=1; \
+	wait $$left || ok=1; wait $$skid || ok=1; wait $$skid_plant && ok=1; \
 	for r in straight right plant fixed fixed-plant climb fixed-climb climb-plant grade-plant dash-plant preview preview-plant start start-plant hold speed-plant floor level-plant slow long-plant slow-climb slope-plant scenery scenery-plant near near-right near-plant crash crash-plant shake shake-plant animation animation-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
-	for r in fixed-right contact-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
-	grep -q '^SUBSTEP CHECK FAIL (fixed step) (plant contact)' tmp/work/substep-check-contact-plant.log \
-		&& grep -Eq '^  the (position|heading) .* off' tmp/work/substep-check-contact-plant.log \
+	for r in fixed-right contact contact-plant fixed-left fixed-left-plant skid skid-plant; do grep -v '^log:' "tmp/work/substep-check-$$r.log" | tail -n 4; done; \
+	grep -q '^SUBSTEP CHECK FAIL (fixed step) (plant steering)' tmp/work/substep-check-fixed-left-plant.log \
+		&& grep -q '^  the heading .* off' tmp/work/substep-check-fixed-left-plant.log \
+		&& echo 'substep check left steering plant: caught' || { echo 'substep check left steering plant: not caught'; ok=1; }; \
+	grep -q '^SUBSTEP CHECK FAIL (skid, plant steering): the fixed step did not keep the original skid and turn limit' tmp/work/substep-check-skid-plant.log \
+		&& echo 'substep check skid plant: caught' || { echo 'substep check skid plant: not caught'; ok=1; }; \
+	grep -q '^SUBSTEP CHECK FAIL (contact) (plant contact): physics took a different material within the pass' tmp/work/substep-check-contact-plant.log \
 		&& echo 'substep check contact plant: caught' || { echo 'substep check contact plant: not caught'; ok=1; }; \
 	grep -q 'SUBSTEP CHECK FAIL' tmp/work/substep-check-plant.log && echo 'substep check plant: caught' \
 		|| { echo 'substep check plant: not caught'; ok=1; }; \
@@ -549,6 +565,7 @@ substep-check: host
 # pass run, put back and run again equal to the control (the restore), and a field left
 # unscaled (x) caught.
 SUBSTEP_RIGHT := $(HOST_PLAY_KEYS)$(SEAM_KEYS_right)
+SUBSTEP_LEFT := $(HOST_PLAY_KEYS),T_0794A\#380=left+
 substep-probe: host
 	@$(ENV) ulimit -t 20000; ok=0; pids=; \
 	nice -n 10 python3 tools/substep_probe.py --keys '$(HOST_PLAY_KEYS)' --start 400 --passes 300 \

@@ -61,6 +61,7 @@ uint8_t port_substep_grade = 1;  /* 0 (a harness's plant): measure the rise over
 uint8_t port_substep_shake = 1;  /* 0 (a harness's plant): repeat the display start every step */
 uint8_t port_substep_animation = 1; /* 0 (a harness's plant): use the renderer's frame clock */
 uint8_t port_substep_contact = 1; /* 0 (a harness's plant): take material changes mid-pass */
+uint8_t port_substep_steering = 1; /* 0 (a harness's plant): scale the gap to the target again */
 uint8_t port_substep_car_clock; /* 0: guest cadence, 1: first fixed step, 2: later fixed step */
 uint16_t port_substep_scaled = 0xFFFF; /* bit n clear (a harness's plant): hook n not taken f */
 uint32_t port_substep_frames;    /* drawn runs ended (the frame end told the runtime: rt_video_frame) */
@@ -84,6 +85,11 @@ static uint8_t shake_after_start, shake_saved;
 static uint8_t drive_update;   /* inside the main driving loop's call of 0E0A:75EB */
 static uint8_t pass_material, draw_material;
 static uint8_t contact_valid, contact_borrowed;
+/* Use the original pass's intended turn to decide grip. The target in guest
+ * RAM still advances a tenth a step for the steering, physics and drawing. */
+static int16_t pass_heading_gap;
+static uint8_t steering_sample; /* 0: no target, 1: gap saved, 2: skid decision saved */
+static uint8_t pass_skid;
 static uint8_t dashed, dash_owed; /* the dashboard ran in this run; owed by a long run */
 static int8_t dash_run = -1;    /* this run draws the dashboard and the wheel (dash_now) */
 static int32_t rem_pos[3], rem_target, rem_heading, rem_pitch, rem_filter, rem_fall, rem_spring;
@@ -299,6 +305,7 @@ static void head_fixed(void)
         grade_height_saved = 0;
         shake_saved = 0;
         contact_valid = 0;
+        steering_sample = 0;
     }
     slope_step();
     debt -= PS_TICKS;
@@ -379,17 +386,28 @@ int port_substep_hook(uint32_t id)
         rt_r.ax = (uint16_t)((rt_r.ax & 0xFF00) | PS_TICKS);
         return 1;
     case 3:                     /* 096F:11EB add [1248],ax */
-        put16(0x1248, get16(0x1248) + part((int16_t)rt_r.ax, &rem_target));
+    case 4: {                   /* 096F:11F5 sub [1248],ax */
+        int32_t target = get16(0x1248);
+        int32_t turn = (int16_t)rt_r.ax;
+        if (drive_update && port_substep_steering && !steering_sample) {
+            pass_heading_gap = (int16_t)(target + (id == 3 ? turn : -turn) - get16(0x1246));
+            steering_sample = 1;
+        }
+        int32_t step = part(turn, &rem_target);
+        put16(0x1248, target + (id == 3 ? step : -step));
         return 1;
-    case 4:                     /* 096F:11F5 sub [1248],ax */
-        put16(0x1248, get16(0x1248) - part((int16_t)rt_r.ax, &rem_target));
-        return 1;
+    }
     case 5:                     /* 096F:127B sub [1246],ax */
-        put16(0x1246, get16(0x1246) - part((int16_t)rt_r.ax, &rem_heading));
+    case 6: {                   /* 096F:1285 add [1246],ax */
+        if (drive_update && port_substep_steering && steering_sample == 2 && !pass_skid) {
+            put16(0x1246, get16(0x1248));
+            rem_heading = 0;
+        } else {
+            int32_t step = part((int16_t)rt_r.ax, &rem_heading);
+            put16(0x1246, get16(0x1246) + (id == 6 ? step : -step));
+        }
         return 1;
-    case 6:                     /* 096F:1285 add [1246],ax */
-        put16(0x1246, get16(0x1246) + part((int16_t)rt_r.ax, &rem_heading));
-        return 1;
+    }
     case 7: {                   /* 0E0A:50BA: the object's steps DX, CX, AX taken f */
         uint32_t s = (rt_r.bx >> 1) % 160;
         int32_t r;
@@ -466,6 +484,23 @@ int port_substep_hook(uint32_t id)
         if (contact_borrowed) {
             *at(PS_DGROUP + 0xBA4F, 1) = draw_material;
             contact_borrowed = 0;
+        }
+        return 0;
+    case 25:                    /* 096F:11F9, the target as read by the grip calculation */
+        if (drive_update && port_substep_steering && steering_sample) {
+            rt_r.ax = (uint16_t)(get16(0x1246) + pass_heading_gap);
+            return 1;
+        }
+        return 0;
+    case 26:                    /* 096F:125F, keep the pass's original grip decision */
+        if (drive_update && port_substep_steering && steering_sample) {
+            uint8_t *skid = at(PS_DGROUP + 0x129D, 1);
+            if (steering_sample == 1) {
+                pass_skid = *skid;
+                steering_sample = 2;
+            } else {
+                *skid = pass_skid;
+            }
         }
         return 0;
     }

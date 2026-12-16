@@ -603,14 +603,14 @@ a pass completes are in `src/port/port_substep.c` and `annotations/substep-state
 The dashboard, steering wheel, discrete key dispatch and nearby-object check keep their
 once-a-pass cadence. The scenery tables are built in drawn steps.
 
-On `a1200-030` the race clock advanced by 46 fifths of a second over a 450-field
+On `a1200-030` the race clock advanced by 45 fifths of a second over a 450-field
 uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
 
 - **Climb speed.** DS:CE5A–CE5D stores the starting height at 096F:01C0–01C3. The drag at
   096F:0D04 subtracts it from the current height. The fixed step keeps the first height
   through the pass that commits the speed change. Refreshing the height every step made
   the drag see only a tenth of the rise (DERIVED). The host speed fell from 14,316 to
-  12,046 over the original climb and to 12,004 with the fixed step (MEASURED, DS:124A).
+  12,046 over the original climb and to 12,420 with the fixed step (MEASURED, DS:124A).
   The climb checks the closing speed and pitch, with the per-step store as its plant
   (`make substep-check`).
 - **Screen shake.** From the driving loop's 078C:023A call, the guest update at 0E0A:75FE
@@ -628,16 +628,28 @@ uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
   passes starting undrawn (MEASURED). Fourteen consecutive passes of the DOS D-to-2
   route show BC75 and BC85 each advancing by one and the blink switching from phase 2
   to 3 with its nine-pass reload (MEASURED).
+- **Steering and skids.** The target heading DS:1248 takes a tenth of the turn at
+  096F:11EB/11F5. With grip, 127B/1285 bring the heading DS:1246 directly to that
+  target. Dividing the gap again made it lag (DERIVED). The grip calculation at
+  11F9 sees the full intended gap from the first steering update of the pass, and
+  125F retains that update's skid decision (DS:129D). In a skid the heading takes
+  a tenth of the guest's turn limit at each step. In the fixture the original
+  turned −1,516 units and the fixed step turned −1,499, skidding on all ten steps
+  across draws and skipped draws. The plant that scales the gap again reached
+  zero skidding steps (MEASURED, `make substep-check`).
 - **Road material.** The steering call at 0E0A:7625 reads one material (BA4F)
   throughout a fixed-step pass. The first physics call takes the latest computed
   material. Later calls temporarily see that value, and the scene gets its latest
   value back after each call. Replaying the original surface inputs first isolated
-  the drift. Varying the inputs separately then isolated BA4F (MEASURED). With
-  right held over 2,900 host ticks, the fixed step ended 625 position units and
-  483 heading units from the original, within limits of 811 and 669. Both ran
-  92 passes and advanced the race clock by 19.2 seconds. The plant restoring its
-  per-draw material changes ends 988 and 846 off (MEASURED, the held-right case
-  of `make substep-check`).
+  the drift. Varying the inputs separately then isolated BA4F (MEASURED). In the
+  2,900-tick held-turn checks (`make substep-check`), left ends 221 position units
+  and 214 heading units from the original, within limits of 1,116 and 925. Right
+  ends 118 and 64 units away, within limits of 811 and 669. Each pair completes
+  the same number of passes and advances the race clock by the same amount (100
+  passes and 20.0 seconds for left, 92 and 19.2 for right, MEASURED). The right route
+  has eight steps where physics sees the pass's material and the scene sees its
+  changed value afterward. The contact plant lets physics see the changed value
+  and is caught at that call (MEASURED).
 - **Scenery and nearby objects.** The host checks run with the same IRQ0 and draw schedule
   on both sides. They compare world state and count calls to the scenery tables and the
   nearby-object check. Posting IRQ0 every N translated instructions in these comparisons

@@ -1,6 +1,6 @@
 offset,size,class,evidence
 1244,2,once,"carried from pass to pass (read before written: tools/world_trace.py, passes 401-440 straight and with right held), kept once a pass (MEASURED) (widened to the code's access width, the generated IR: a word, 078C:0899; the traces see only the bytes that changed)"
-1246,2,scaled,"the heading, its step at 096F:127B/1285 taken f (DERIVED)"
+1246,2,scaled,"the heading at 096F:127B/1285 follows the scaled target in fixed-step grip and takes a fraction of the turn limit in a skid (DERIVED; make substep-check)"
 1248,2,scaled,"the target heading, its step at 096F:11EB/11F5 taken f (DERIVED)"
 124A,4,once,"the speed, a dword (096F:103E-10A6 adc/sbb its high word DS:124C; 078C:0471 tests both words): carried from pass to pass (read before written: tools/world_trace.py, passes 401-440 straight and with right held), kept once a pass (MEASURED); its high word was missing, so each step of a pass added the low word's carry (the owner's drive, 2026-12-09: the speed 50 to 100 MPH in a frame) (DERIVED)"
 1256,4,scaled,"the vertical speed, carried from pass to pass: its steps at 096F:04EF (gravity) and 071E (the road's push) taken f (DERIVED: not reached by the flat traces; the owner's drive, 2026-12-09)"

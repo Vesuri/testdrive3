@@ -369,13 +369,8 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    f. Fixed-step fidelity beyond the tested routes. The fixed step is the default, with
       the game's world run in tenths of a pass and the drawing left out while steps are
       owed ([source inventory](source-inventory.md), "The fixed step"). Left:
-      - With left held from pass 380 and the fixed step tested from pass 400 for
-        2,900 host ticks, the position is 636 off against a limit of 1,116 and the
-        heading is 1,000 off against 925 (MEASURED). Both runs complete 100 passes
-        and advance the race clock by 20.0 s. In the surface-input probe the heading
-        is 2,022 off when physics takes the latest material every draw (MEASURED).
       - Sample terrain for a whole pass that goes by without a draw. The steering now
-        holds the material for a whole pass and passes the held-right route within its
+        holds the material for a whole pass and passes both held-turn routes within their
         existing tolerances ([source inventory](source-inventory.md), "The fixed step").
         On a long run without a draw it still takes the latest surface the game found.
         The background resets BA39 and BA4F at 0E0A:367A–367E. The road's triangle traversal

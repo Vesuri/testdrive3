@@ -17,8 +17,12 @@ pace over the same time:
 
 --mode fixed runs the fixed step instead (port_substep 2, open work 2f: each run a tenth of a
 pass, the drawing left out while steps are owed), the same checks, and reports the drawn runs.
-With right held, --plant contact lets the steering take every frame's material again.
-The route must leave the position or heading tolerance when the plant is present.
+--contact checks that steering sees the first material of the pass and subsequent
+scene calls see the latest drawn material. --plant contact disables the restore
+of the first material for steering.
+--skid crosses the original's grip threshold within a pass and checks that the fixed
+step enters the skid and keeps its turn limiter. --plant steering uses the smaller
+sub-step target for the skid decision again.
 --floor sets its frame's least ticks (port_substep_ticks, the host image's 6 unless set): 0 draws as soon as the
 last frame is done, and with --tick large (a fast machine's short runs, shorter than a step's 2.9
 ticks) the drawn run must still wait until its step is owed; --plant level leaves that wait out
@@ -121,6 +125,9 @@ def run(keys, start, ticks, on, plant, mode=1, alone=True, tick=40_000, floor=No
             plant = False
         if plant == 'contact':
             h.e.write(h.syms['port_substep_contact'], b'\0')
+            plant = False
+        if plant == 'steering':
+            h.e.write(h.syms['port_substep_steering'], b'\0')
             plant = False
         if not alone:
             h.e.write(h.syms['port_substep_alone'], b'\0')
@@ -251,6 +258,118 @@ def schedule_errors(control, checked):
     if not 0 < drawn < len(checked):
         return ['the schedule did not reach both drawn and undrawn steps']
     return []
+
+
+def skid(keys, a):
+    m = S.Machine(keys, a.start, a.tick)
+    h = m.h
+    step_clock = StepClock(m)
+    heading = m.get(0x1246, 2)
+    m.put(0x1248, 2, heading)
+    m.put(0x124A, 4, 0x30000)   # a moving car within the held-throttle speed range
+    m.put(0x129D, 1, 0)
+    limits = []
+
+    @U.CODE_CB
+    def capture_limit(uc, addr, size, user):
+        limits.append(h.r('d0') & 0xFFFF)
+
+    for label in ('T_0A916', 'T_0A932'):
+        at = h.syms[label]       # 096F:1226 and 1242 compare the gap with these limits
+        h.e.hook_range(U.HOOK_CODE, capture_limit, at, at)
+        h.e.drop_blocks(at, at + 2)
+    start = m.save()
+    step_clock.step()
+    turn = S.signed(m.get(0x1248, 2) - heading, 1 << 16)
+    if len(limits) != 2 or not 0 < abs(turn) < max(limits) < 0x7FFF:
+        print('SUBSTEP CHECK FAIL (skid): the original did not reach the grip limits')
+        return 1
+    # Leave room for part of the turn before the larger threshold. A whole
+    # pass crosses it, but testing only the first tenth misses the skid.
+    gap = max(limits) - abs(turn) // 2
+    m.restore(start)
+    m.put(0x1248, 2, heading + (gap if turn > 0 else -gap))
+    start = m.save()
+    step_clock.step()
+    original = S.signed(m.get(0x1246, 2) - heading, 1 << 16)
+    if m.get(0x129D, 1) != 1 or not 0 < abs(original) < gap + abs(turn):
+        print('SUBSTEP CHECK FAIL (skid): the original did not skid and limit its turn')
+        return 1
+
+    m.restore(start)
+    h.e.write(h.syms['port_substep'], b'\2')
+    if a.plant == 'steering':
+        h.e.write(h.syms['port_substep_steering'], b'\0')
+    states = []
+    drawn = 0
+    for _ in range(10):
+        _, skipped = step_clock.step()
+        states.append(m.get(0x129D, 1))
+        drawn += not skipped
+    fixed = S.signed(m.get(0x1246, 2) - heading, 1 << 16)
+    print(f'skid turn: the original {original}, the fixed step {fixed}, {sum(states)} of 10 steps skidding')
+    tag = ' (skid, plant steering)' if a.plant else ' (skid)'
+    if states != [1] * 10 or abs(fixed - original) > (abs(original) + 9) // 10:
+        print('SUBSTEP CHECK FAIL' + tag + ': the fixed step did not keep the original skid and turn limit')
+        return 1
+    if not 0 < drawn < 10:
+        print('SUBSTEP CHECK FAIL' + tag + ': both drawn and undrawn steps must reach the skid')
+        return 1
+    print('SUBSTEP CHECK PASS' + tag)
+    return 0
+
+
+def contact(keys, a):
+    m = S.Machine(keys, a.start, a.tick)
+    h = m.h
+    h.e.write(h.syms['port_substep'], b'\2')
+    if a.plant == 'contact':
+        h.e.write(h.syms['port_substep_contact'], b'\0')
+    world, before, physics, after = (h.syms[label] for label in
+                                       ('T_1568B', 'T_156C5', 'T_096F0', 'T_0BCEE'))
+    phase = h.syms['port_substep_car_clock']
+    readings = []
+
+    @U.CODE_CB
+    def read_material(uc, addr, size, user):
+        if addr == world:
+            readings.append((addr, h.mem(phase, 1)[0]))
+        else:
+            readings.append((addr, m.get(0xBA4F, 1)))
+
+    for at in (world, before, physics, after):
+        h.e.hook_range(U.HOOK_CODE, read_material, at, at)
+        h.e.drop_blocks(at, at + 2)
+
+    tag = ' (contact)' + (' (plant contact)' if a.plant else '')
+    initial_tick = m.get(0xA0, 2)
+    held = None
+    changes = 0
+    while (m.get(0xA0, 2) - initial_tick) & 0xFFFF < a.ticks:
+        readings.clear()
+        m.run_pass()
+        if (world, 1) in readings:
+            held = None
+        if not any(at == before for at, _ in readings):
+            continue
+        if [at for at, _ in readings] != [world, before, physics, after]:
+            print('SUBSTEP CHECK FAIL' + tag + ': the physics and scene calls were not both observed')
+            return 1
+        latest, seen, restored = (value for _, value in readings[1:])
+        if held is None:
+            held = latest
+        changes += latest != held
+        if seen != held:
+            print('SUBSTEP CHECK FAIL' + tag + ': physics took a different material within the pass')
+            return 1
+        if restored != latest:
+            print('SUBSTEP CHECK FAIL' + tag + ': the scene did not get its latest material back')
+            return 1
+    if not changes:
+        print('SUBSTEP CHECK FAIL' + tag + ': no material change within a pass was observed')
+        return 1
+    print(f'SUBSTEP CHECK PASS{tag}: physics kept its material across {changes} steps with a changed scene value')
+    return 0
 
 
 def shake(keys, a):
@@ -711,7 +830,8 @@ def main() -> int:
     ap.add_argument('--start', type=int, default=400)
     ap.add_argument('--ticks', type=int, default=2900)
     ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long',
-                                       'slope', 'scenery', 'near', 'restart', 'grade', 'shake', 'animation', 'contact'])
+                                       'slope', 'scenery', 'near', 'restart', 'grade', 'shake', 'animation',
+                                       'contact', 'steering'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview, host instructions')
@@ -723,6 +843,8 @@ def main() -> int:
     ap.add_argument('--slow', type=int, help='the world run only, from the start: host instructions an IRQ0 tick (a slower machine than the original\'s --tick)')
     ap.add_argument('--floor', type=int, help="with --mode fixed, the frame's least ticks (port_substep_ticks; the host image's 6 unless set)")
     ap.add_argument('--crash', action='store_true', help='into a crash with up held, the car after the restart (crash)')
+    ap.add_argument('--skid', action='store_true', help='keeps the original grip threshold and turn limit')
+    ap.add_argument('--contact', action='store_true', help='holds the pass material for physics and restores the scene material')
     ap.add_argument('--shake', action='store_true', help='the driving loop keeps the shake on the whole-pass clock')
     ap.add_argument('--animation', action='store_true', help='the car animation clocks advance once per whole pass')
     ap.add_argument('--pause', type=int, default=300_000_000, help='with --crash, host instructions a pass runs before its pause is answered')
@@ -731,6 +853,10 @@ def main() -> int:
     keys = [tuple(x.split('=', 1)) for x in a.keys.split(',') if x]
     if a.crash:
         return crash(keys, a)
+    if a.skid:
+        return skid(keys, a)
+    if a.contact:
+        return contact(keys, a)
     if a.shake:
         return shake(keys, a)
     if a.animation:
@@ -746,7 +872,8 @@ def main() -> int:
     if a.start_race:
         return start_race(keys, a)
     o = run(keys, a.start, a.ticks, False, False, tick=a.tick)
-    s = run(keys, a.start, a.ticks, True, a.plant if a.plant in ('clock', 'dash', 'level', 'long', 'contact') else False,
+    s = run(keys, a.start, a.ticks, True,
+            a.plant if a.plant in ('clock', 'dash', 'level', 'long', 'contact', 'steering') else False,
             2 if a.mode == 'fixed' else 1,
             not a.draw_all, a.tick, a.floor, a.slow)
     per_pass = o['moved'] / max(o['passes'], 1)
