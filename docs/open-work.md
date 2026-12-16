@@ -391,10 +391,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         added 6.64 ms on an ordinary sample and 29.31 ms when the fixture forced a
         rebuild on the same pose. The scripted straight and held-left drive never
         went a whole pass without drawing on that preset. On `a1200-fast` the
-        probe reached 28 samples and eight rebuilds over the same scripted inputs
-        ([source inventory](source-inventory.md), "The fixed step"). Check race
-        timing and the display on a matched missed-draw route, and reduce the
-        rebuild cost before enabling the query.
+        probe reached 28 samples and eight rebuilds over the same scripted inputs.
+        Compact traversal and a native sort saved up to 11.81 ms in matched forced
+        rebuilds on `a1200-030` and 42.79 ms at a natural missed-draw rebuild on
+        `a1200-fast`. The latter still adds 86.42 ms against using the cached
+        terrain. The display check passed after a natural rebuild. The race clock
+        advanced 7.0 seconds in 9.0 emulated seconds in both the rebuild and cached
+        runs ([source inventory](source-inventory.md), "The fixed step"). Reduce
+        the remaining projection and depth-key work and retest race timing before
+        enabling the query.
       - Keep the nearby polygon records available to the world readers if their writes
         are deferred. The record indexes and the first polygon's vertex also feed the
         world ([source inventory](source-inventory.md), "The fixed step"). Restricting

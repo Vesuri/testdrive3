@@ -737,6 +737,32 @@ uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
   reached 28 queries, including eight rebuilds. That run drew seven frames and
   the cached control drew nine. Both elapsed 2,188 game ticks and the routes
   diverged once the query ran (MEASURED). The query is in the experimental image.
+- **Reducing the cost of a list rebuild.** The native sort probe packs each
+  key and companion pointer into one longword. It follows 0E0A:7917's first-key
+  partition order for ties and preserves 7A05's early stop on partitions of up
+  to 21 entries. Its keys and pointers matched the original on an in-game list
+  and 66 synthetic lists, including equal keys, monotonic lists and the 1,600
+  entry limit. Suppressing companion writes was caught (MEASURED). Taking the
+  reduced terrain list through traversal after the rebuild preserves the
+  original sorted lists for contact and restores them afterward. The combined
+  changes matched the full renderer on 265 host passes, including every one
+  of the 20 rebuilds. On `a1200-030` with the MMU off, two runs per arm from
+  identical entry bytes took 31.45 ms through a forced rebuild with 570
+  polygons, 23.29 ms with the compact traversal, and 21.42 ms with both the
+  compact traversal and native sort. The cached control took 2.93 ms. A
+  follow-up comparing native word keys directly instead of shifting packed
+  longwords took 20.74 ms for the combined path, 32.56 ms for the original
+  and 2.76 ms for the cached control on its own matched pose with 570 polygons
+  (two runs per arm). Omitting a terrain candidate on a rebuild was caught.
+  At a natural missed-draw rebuild on `a1200-fast` before that word-key change,
+  the scenery pass put 615 records in the sort. The original took 147.85 ms,
+  both changes took 105.06 ms, and the cached control took 18.64 ms. Both
+  target fixtures matched the original
+  rebuild's keys, companion pointers and 19 terrain and contact fields
+  (MEASURED). The existing display check after a natural rebuild on
+  `a1200-fast` matched all 64,000 pixels and 256 colours with the real video.
+  The rebuild run and cached control each advanced the race clock by 35 fifths
+  over 450 fields (7.0 seconds in 9.0 seconds of emulated time, MEASURED).
 - **Scenery and nearby objects.** The host checks run with the same IRQ0 and draw schedule
   on both sides. They compare world state and count calls to the scenery tables and the
   nearby-object check. Posting IRQ0 every N translated instructions in these comparisons
