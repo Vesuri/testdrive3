@@ -815,6 +815,34 @@ timing under headroom in the emulator.
   73EC (MEASURED). Skipping the writes on an arbitrary undrawn step can leave the
   index pointing at an older record.
 
+- **Traffic and train motion** (`make object-motion-check`). The original's route
+  controller at 0E0A:5365 uses the object's x, z and y at 56CE, 56FB and 5853
+  to compute the displacement to its next waypoint. The fixed step reruns that
+  calculation with carried route state. Reading the already advanced coordinates
+  changed the velocities within a pass (DERIVED). The fixed step saves the three
+  position tables at 4F9A on the first step and uses them at those three reads.
+  Motion at 50BA and the mesh's origin at 51A2 still use the live positions.
+  At the ends of 120 passes from the straight and climb checkpoints, the gate
+  compares three traffic slots and the three train slots against the host's
+  original cadence at the same race time. Each coordinate may differ by at most
+  its largest original change in a pass. All six vehicles match at every sampled
+  boundary on both routes, each with 327 drawn steps out of 1,200 (MEASURED).
+  Omitting the last train car's saved x coordinate in the plant reproduces
+  the 20-unit height error seen before the fix. Its largest original height
+  change in a pass was 12 (MEASURED).
+- **DOS reference sightings.** Natural DOSBox-X snapshots show the oncoming
+  traffic in slot 4 varying in height from 1508 to 2696, with the white car
+  visible in the cockpit view around the pass sampled as h35 on the 1,800-cycle
+  route. On the 25,000-cycle route the train's locomotive in slot 39 climbs
+  from 2172 to a peak of 2564 between the snapshots h1050 and h1100 while its
+  z stays at 1543 (MEASURED). At the selected snapshots the white car's model
+  origin was 337 and the locomotive's was 319, using the recorded heights
+  divided by eight (0E0A:51B0–51BA, DERIVED). A one-pass DOS replay with the
+  camera placed at each recorded x/z reported local terrain heights of 336
+  and 322 respectively in DS:BA39 (MEASURED). Foreground polygons obscure the
+  rails in the relocated train views. The owner's exact sightings still lack
+  matched captures.
+
 ## Copy protection
 
 Traced with differential runs (typed answer without and with Enter; right and wrong answers

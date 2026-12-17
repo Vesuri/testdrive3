@@ -243,14 +243,13 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         advances in the cap wait and follows its timing, which differs with the
         draw schedule.
 
-   h. Other objects out of place (the owner's drives, 2026-12-15): at least one car flying
-      and a train's locomotive off its tracks. Not yet reproduced; it may be the original's own.
-      Suspect first the fixed step: the other objects' heights or track positions stepped a
-      tenth of a pass, or kept once a pass, as annotations/substep-state.csv has them. Check a
-      route past traffic and the train against the original on the host (make substep-check's
-      way: the objects' positions and heights over the same game time, within a pass's
-      change), and the original alone on the reference for the same sight; plant: one of those
-      objects' fields left out of the carried state.
+   h. Match the owner's views of the flying car and the locomotive off its tracks
+      (2026-12-15) against the DOS reference once their route and viewpoint are known.
+      The fixed-step waypoint calculation now uses each object's start-of-pass
+      position. `make object-motion-check` compares traffic and train positions
+      at matched race times and omits one train car's saved x coordinate in its plant.
+      See "Traffic and train motion" and "DOS reference sightings" in
+      [source inventory](source-inventory.md).
 
 3. The speed work, biggest win first: towards the drawing and the present within a field on
    `a1200-030`, each change under item 2's gates. The basis (MEASURED, 2026-12-12): two aprof

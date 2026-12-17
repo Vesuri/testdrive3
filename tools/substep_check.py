@@ -87,6 +87,8 @@ and fixed-step runs. It compares countdown values, display starts and tick spaci
 --plant shake lets each sub-step call the shake as before.
 --animation compares the driving car animations at whole-pass boundaries with a changing
 draw schedule. --plant animation returns the counters to the draw clock.
+--objects compares traffic and train positions at matched race times.
+--plant object-x leaves the last train car's x coordinate out of the pass snapshot.
 --plant clock takes the race clock out of the once-a-pass table in the image
 (src/port/port_substep.c's ps_once, the span at B6BC: its length zeroed), so it is counted every
 run: the check must fail.
@@ -208,6 +210,85 @@ class StepClock:
         if not self.waits:
             raise SystemExit('substep check: no clocked wait in the fixed step')
         return tuple(self.waits), m.h.mem(self.skip, 1)[0]
+
+
+def objects(keys, a):
+    """Keep other vehicles within one original pass of motion on each axis."""
+    m = S.Machine(keys, a.start, a.tick)
+    h = m.h
+    checkpoint = m.save()
+    step_clock = StepClock(m)
+    models = {4: 0x30, 7: 0x2F, 23: 0x2E, 39: 0x12, 40: 0x14, 41: 0x13}
+    tag = ' (objects)' + (f' (plant {a.plant})' if a.plant else '')
+
+    def sample():
+        tables = struct.unpack('<640H', h.guest(DGROUP + 0xA42F, 1280))
+        if any(tables[slot] & 0x3F != model for slot, model in models.items()):
+            raise SystemExit('SUBSTEP CHECK FAIL' + tag + ': traffic or train model missing')
+        return (m.get(0xA0, 2), clock(m),
+                {slot: tuple(tables[axis * 160 + slot] for axis in (1, 2, 3)) for slot in models})
+
+    def distance(first, second):
+        return tuple(abs(S.signed(y - x, wrap))
+                     for x, y, wrap in zip(first, second, (32768, 16384, 65536)))
+
+    plant_hits = 0
+
+    @U.CODE_CB
+    def omit_object_x(*_):
+        nonlocal plant_hits
+        slot = 41
+        if mode == 2 and (h.r('d3') & 0xFFFF) == 2 * slot:
+            # Before the route calculation, replace the saved word with the live
+            # one, as if this object did not have a carried x coordinate.
+            x = m.get(0xA56F + 2 * slot, 2)
+            # The snapshot holds the three 160-word tables in reversed guest order.
+            at = h.syms['pass_object_positions'] + 2 * (479 - slot)
+            h.e.write(at, struct.pack('>H', x))
+            plant_hits += 1
+
+    if a.plant == 'object-x':
+        at = h.syms['T_13481']
+        h.e.hook_range(U.HOOK_CODE, omit_object_x, at, at)
+        h.e.drop_blocks(at, at + 2)
+
+    routes = []
+    drawn = 0
+    for mode, steps in ((0, 1), (2, 10)):
+        m.restore(checkpoint)
+        h.e.write(h.syms['port_substep'], bytes([mode]))
+        h.e.write(h.syms['port_substep_ticks'], b'\0')
+        route = [sample()]
+        for _ in range(120):
+            for _ in range(steps):
+                _, skipped = step_clock.step()
+                drawn += bool(mode and not skipped)
+            route.append(sample())
+        routes.append(route)
+
+    original, fixed = routes
+    matched = all(o[1] == f[1] and abs(S.signed(o[0] - f[0], 65536)) < 29
+                  for o, f in zip(original, fixed))
+    if not matched or not 0 < drawn < 1200 or (a.plant and not plant_hits):
+        print('SUBSTEP CHECK FAIL' + tag + ': unmatched clock or missing draw or plant coverage')
+        return 1
+    print(f'{original[-1][1] - original[0][1]:.1f} s of matched race time, {drawn}/1200 fixed steps drawn')
+    bad = []
+    for slot in models:
+        positions = [entry[2][slot] for entry in original]
+        limits = tuple(map(max, zip(*(distance(x, y) for x, y in zip(positions, positions[1:])))))
+        errors = tuple(map(max, zip(*(distance(p, f[2][slot]) for p, f in zip(positions, fixed)))))
+        print(f'slot {slot}: x/z/y errors {errors}, largest original pass {limits}')
+        changes_height = (a.start == 400 and slot == 4) or (a.start == 1008 and slot in (39, 40, 41))
+        if not any(limits[:2]) or (changes_height and not limits[2]):
+            bad.append(f'slot {slot} did not cover the expected motion')
+        if any(error > limit for error, limit in zip(errors, limits)):
+            bad.append(f'slot {slot} exceeds one original pass of motion')
+    if bad:
+        print('SUBSTEP CHECK FAIL' + tag + ':\n  ' + '\n  '.join(bad))
+        return 1
+    print('SUBSTEP CHECK PASS' + tag)
+    return 0
 
 
 def matched_steps(keys, a, label, option, disable_value, plant):
@@ -1058,10 +1139,11 @@ def main() -> int:
     ap.add_argument('--ticks', type=int, default=2900)
     ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long',
                                        'slope', 'scenery', 'near', 'restart', 'grade', 'shake', 'animation',
-                                       'contact', 'steering', 'radar', 'slope-target', 'drive-exit'])
+                                       'contact', 'steering', 'radar', 'slope-target', 'drive-exit', 'object-x'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--game-over', action='store_true', help='check the preview after a last-life crash')
+    ap.add_argument('--objects', action='store_true', help='compare traffic and train motion with the original')
     ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview or --game-over, host instructions')
     ap.add_argument('--climb', action='store_true')
     ap.add_argument('--mode', choices=['f', 'fixed'], default='f')
@@ -1083,6 +1165,8 @@ def main() -> int:
     keys = [tuple(x.split('=', 1)) for x in a.keys.split(',') if x]
     if a.game_over:
         return game_over(keys, a)
+    if a.objects:
+        return objects(keys, a)
     if a.crash:
         return crash(keys, a)
     if a.skid:

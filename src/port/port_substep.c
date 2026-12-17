@@ -65,6 +65,8 @@ uint8_t port_substep_contact = 1; /* 0 (a harness's plant): take material change
 uint8_t port_substep_steering = 1; /* 0 (a harness's plant): scale the gap to the target again */
 uint8_t port_substep_radar = 1; /* 0 (a harness's plant): use the last draw's depth */
 uint8_t port_substep_car_clock; /* 0: guest cadence, 1: first fixed step, 2: later fixed step */
+uint8_t port_substep_object_clock; /* same phases, independent of the car animation */
+uint8_t port_substep_object_borrowed;
 uint16_t port_substep_scaled = 0xFFFF; /* bit n clear (a harness's plant): hook n not taken f */
 uint32_t port_substep_frames;    /* drawn runs ended (the frame end told the runtime: rt_video_frame) */
 
@@ -73,6 +75,7 @@ static uint8_t started;
 static int32_t acc;             /* ticks of the runs since the last whole pass */
 /* The fixed step (port_substep 2, open work 2f): each run a tenth of a pass. */
 #define PS_STEPS 10
+#define PS_OBJECT_SLOTS 160u
 static int32_t debt;            /* tenths of a tick of game time not yet stepped */
 static uint16_t last_now, frame_t0;
 static uint8_t restarted;         /* the restart after a crash (078C:0879) ran in this run */
@@ -85,6 +88,9 @@ static uint8_t slope_sampled;    /* the last road draw supplied its target befor
 static uint8_t grade_height_saved; /* CE5A is the height before the first physics update of this pass */
 static uint8_t shake_after_start, shake_saved;
 static uint8_t drive_update;   /* inside the main driving loop's call of 0E0A:75EB */
+static uint8_t pass_object_positions[3 * PS_OBJECT_SLOTS * 2];
+static uint16_t live_object_position[3];
+static uint16_t route_object;
 static uint8_t pass_material, draw_material;
 static uint8_t contact_valid, contact_borrowed;
 /* Use the original pass's intended turn to decide grip. The target in guest
@@ -97,7 +103,7 @@ static int8_t dash_run = -1;    /* this run draws the dashboard and the wheel (d
 static int32_t rem_pos[3], rem_target, rem_heading, rem_pitch, rem_filter, rem_fall, rem_spring;
 /* The objects' remainders by slot (BX >> 1) % 160: port_entry.i's fast path for hook 7 (the
  * fixed step's most frequent, about 30 a step) works on them as part() does here. */
-int16_t port_rem_obj[160][3];
+int16_t port_rem_obj[PS_OBJECT_SLOTS][3];
 
 /* Guest linear L of n bytes: a pointer to its big-endian image (guest RAM is reversed). */
 static uint8_t *at(uint32_t lin, uint32_t n) { return rt_guest - (lin + n - 1); }
@@ -490,11 +496,14 @@ int port_substep_hook(uint32_t id)
         return 0;
     case 21:                    /* 078C:023A, the main driving loop's world update */
         drive_update = port_substep == 2;
+        if (drive_update)
+            port_substep_object_clock = steps == 0 ? 1 : 2;
         if (drive_update && port_substep_animation)
             port_substep_car_clock = steps == 0 ? 1 : 2;
         return 0;
     case 22:                    /* 078C:023F, leave shared scene code with its guest cadence */
         drive_update = 0;
+        port_substep_object_clock = 0;
         port_substep_car_clock = 0;
         return 0;
     case 23:                    /* 0E0A:7625, physics reads one material for the whole pass */
@@ -545,6 +554,31 @@ int port_substep_hook(uint32_t id)
             slope_target = (int16_t)rt_r.cx;
             slope_sampled = 1;
         }
+        return 0;
+    case 29: {                  /* 0E0A:4F9A, before the objects advance */
+        const uint8_t *positions = at(PS_DGROUP + 0xA56F, sizeof pass_object_positions);
+        for (unsigned i = 0; i < sizeof pass_object_positions; i += 4)
+            span_copy(pass_object_positions + i, positions + i, 4);
+        return 0;
+    }
+    case 30:                    /* 0E0A:53E1, the route countdown has expired */
+        /* The route calculation replays the pass's carried state. Use the
+         * coordinates it started with until the calculation returns. */
+        route_object = rt_r.bx;
+        if (route_object >= PS_OBJECT_SLOTS * 2)
+            return 0;
+        for (unsigned axis = 0; axis < 3; axis++) {
+            unsigned offset = axis * PS_OBJECT_SLOTS * 2 + route_object;
+            const uint8_t *position = pass_object_positions + sizeof pass_object_positions - offset - 2;
+            live_object_position[axis] = (uint16_t)get16(0xA56F + offset);
+            put16(0xA56F + offset, position[0] << 8 | position[1]);
+        }
+        port_substep_object_borrowed = 1;
+        return 0;
+    case 31:                    /* 0E0A:5036, before integrating or drawing */
+        for (unsigned axis = 0; axis < 3; axis++)
+            put16(0xA56F + axis * PS_OBJECT_SLOTS * 2 + route_object, live_object_position[axis]);
+        port_substep_object_borrowed = 0;
         return 0;
     }
     return 0;

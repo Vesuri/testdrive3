@@ -634,6 +634,11 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_grip_state
 	xdef	rt_hle_substep_radar_depth
 	xdef	rt_hle_substep_slope_target
+	xdef	rt_hle_substep_object_positions
+	xdef	rt_hle_substep_object_route_begin
+	xdef	rt_hle_substep_object_route_end
+	xref	port_substep_object_clock
+	xref	port_substep_object_borrowed
 	xdef	rt_hle_substep_road_end
 	xref	port_substep_road_active
 	xdef	rt_hle_substep_animation
@@ -824,6 +829,25 @@ rt_hle_substep_radar_depth:
 	bra.s	substep
 rt_hle_substep_slope_target:
 	moveq	#28,d7
+	bra.s	substep
+rt_hle_substep_object_positions:
+	cmp.b	#1,port_substep_object_clock
+	bne.s	object_route_run
+	moveq	#29,d7
+	bra.s	substep
+rt_hle_substep_object_route_begin:
+	cmp.b	#2,port_substep_object_clock
+	bne.s	object_route_run
+	moveq	#30,d7
+	bra.s	substep
+rt_hle_substep_object_route_end:
+	tst.b	port_substep_object_borrowed
+	beq.s	object_route_run
+	moveq	#31,d7
+	bra.s	substep
+object_route_run:
+	cmp.w	d7,d7
+	rts
 substep:
 	tst.b	port_substep
 	beq.s	.run

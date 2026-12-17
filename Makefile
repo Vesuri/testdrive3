@@ -401,7 +401,7 @@ SUBSTEP_QUIT := $(HOST_PLAY_KEYS),@28000=esc,@28700=y
 # The fixed step also checks held left and crosses the original skid threshold.
 SUBSTEP_HOLD := @15000=enter,@16500=enter,@19000=a,@19300=a,@19600=a,@20000=up+
 
-.PHONY: game-over-check
+.PHONY: game-over-check object-motion-check
 game-over-check: host
 	@$(ENV) ulimit -t 900 && mkdir -p tmp/work && \
 	probe=(python3 tools/substep_check.py --game-over --tick 30000 --budget 2400000000 --keys '$(SUBSTEP_HOLD),@27000=left+'); \
@@ -410,6 +410,16 @@ game-over-check: host
 		echo 'game over plant: escaped'; exit 1; \
 	fi && \
 	grep '^GAME OVER CHECK FAIL: returning preview differs' tmp/work/game-over-plant.log
+
+object-motion-check: host
+	@$(ENV) ulimit -t 900 && mkdir -p tmp/work && \
+	probe=(python3 tools/substep_check.py --objects --keys '$(HOST_PLAY_KEYS)'); \
+	nice -n 10 "$${probe[@]}" --start 400 && \
+	nice -n 10 "$${probe[@]}" --start 1008 && \
+	if nice -n 10 "$${probe[@]}" --start 1008 --plant object-x > tmp/work/object-x-plant.log; then \
+		echo 'object x plant: escaped'; exit 1; \
+	fi && \
+	grep '^  slot 41 exceeds one original pass of motion' tmp/work/object-x-plant.log
 
 substep-check: host
 	@$(ENV) ulimit -t 6000; ok=0; pids=; \
