@@ -59,7 +59,8 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    `annotations/hle.csv` hook at the driving pass's wait (07BE3) holds it to 29 ticks while
    `port_frame_cap` is 1 (host lockstep clears it); `make frame-cap` checks every capped pass
    at 29 ticks or more on the host image against an uncapped control. The alpha archive
-   is built under `build/package/` (0.1, 17.12.2026). `make package` checks the
+   is built in `dist/` (0.1, 17.12.2026), the owner's preinstalled copy beside it (`make
+   preinstalled`). `make package` checks the
    stripped executable, Installer 43 archive, installed Workbench icon and both sound
    choices. The exit (`make quit` on the reference, MEASURED; `amiga/quit.gdb` in `make
    smoke`): Esc and Y in the drive, then at the select screen, the exit's string by AH=09h

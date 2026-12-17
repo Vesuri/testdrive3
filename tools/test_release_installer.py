@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 # Adapted from Comanche tools/test_release_installer.py at 52b582b (manifest/references.tsv).
-"""Exercise the extracted release in real Installer 43 with scripted answers."""
+"""Exercise the extracted release in real Installer 43 with scripted answers.
+
+    python3 tools/test_release_installer.py DRAWER [mode ...] [--keep DIR]
+
+--keep copies the last mode's installed TestDrive3 drawer to DIR and its drawer icon beside
+it (DIR.info), before any Workbench launch, for tools/package_preinstalled.py (as Ultima
+Underworld's at 6df60a9)."""
 import argparse
 import hashlib
 import os
@@ -211,6 +217,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive_drawer', type=Path)
     parser.add_argument('modes', nargs='*', metavar='mode')
+    parser.add_argument('--keep', type=Path, help="copy the last mode's installed drawer here")
     args = parser.parse_args()
     if set(args.modes) - set(MODES):
         parser.error('modes must be among ' + ', '.join(MODES))
@@ -238,6 +245,12 @@ def main():
         else:
             check(directory, archive, mode, before)
             print(f'INSTALLER PASS {mode}', flush=True)
+            if args.keep and mode == (args.modes or MODES)[-1]:
+                installed = directory / 'Installed games/TestDrive3'
+                shutil.rmtree(args.keep, ignore_errors=True)
+                shutil.copytree(installed, args.keep, ignore=shutil.ignore_patterns('*.uaem'))
+                shutil.copyfile(installed.with_name('TestDrive3.info'), args.keep.with_name(args.keep.name + '.info'))
+                print('Installed drawer:', args.keep, flush=True)
             if mode == 'td2':
                 workbench(directory / 'Installed games/TestDrive3', archive)
 

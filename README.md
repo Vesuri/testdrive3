@@ -70,8 +70,9 @@ sound effects also use `tmp/donor/TestDrive2_v1.5_0588.lha`.
 make dos-install      # install and configure the reference DOS game
 make gen              # generate the translated program
 make amiga            # build amiga/out/Td3.exe
-make release-archive  # build and audit the LHa archive in build/package
+make release-archive  # build and audit the LHa archive in dist
 make package          # also run the installer, Workbench, and smoke checks
+make preinstalled     # your own installed copy in dist (never share it: it holds the game)
 make help             # all targets
 ```
 

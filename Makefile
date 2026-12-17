@@ -43,7 +43,8 @@ help:
 	@echo 'make amiga-fixed    the Amiga image with the fixed step at another FIXED_TICKS=<n> (the least ticks a frame; 0, the default image'"'"'s), build/amiga-fixed-<n>/out/Td3.exe'
 	@echo 'make amiga-pass     the Amiga image with the original'"'"'s pacing, a whole pass a frame, build/amiga-pass/out/Td3.exe'
 	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), the joystick (TD3_JOY_OK), the quit to the Shell (TD3_QUIT_OK), then the plants'
-	@echo 'make package        build and verify the alpha installer archive under build/package/'
+	@echo 'make package        build and verify the alpha installer archive in dist/'
+	@echo 'make preinstalled   the owner'"'"'s preinstalled copy in dist/ (real Installer 43, Test Drive II sounds; never published)'
 	@echo 'make amiga-play     play the Amiga image in an FS-UAE window (a1200-030; AMIGA_CPU=68040 or 68060 for another preset)'
 	@echo 'make dos-oracle     build the unpatched heavy-debug DOSBox-X, the single-step tie-breaker of make x86-diff'
 	@echo 'make x86-diff       gate 3: the IR semantics against Unicorn on the game forms and the synthetic corpora, then the sabotage plants'
@@ -661,27 +662,36 @@ native-check: host
 		nice -n 10 python3 tools/native_check.py --service $$s --keys '$(HOST_PLAY_KEYS)$(NATIVE_KEYS)' --plant || exit 1; done
 NATIVE_KEYS := ,T_0794A\#150=left+,T_0794A\#175=left-,T_0794A\#200=right+,T_0794A\#225=right-
 
-# The alpha installer archive contains translated code. Keep it under build/.
-.PHONY: release-archive release-installer-check
-PKG_LHA = build/package/TestDrive3-$(shell cat VERSION).lha
+# The release archives go to dist/ (ignored, as the earlier ports have them); their staging
+# and the extraction check under build/package/. The installer archive holds translated code and
+# the preinstalled one the installed game: never committed.
+.PHONY: release-archive release-installer-check preinstalled
+PKG_LHA = dist/TestDrive3-$(shell cat VERSION).lha
 PKG_DRAWER = build/package/x/TestDrive3 Install
 release-archive: amiga
 	@$(ENV) nice -n 10 $(MAKE) -s -C tools/install-data amiga game
 	@rm -rf build/package/x
-	@mkdir -p build/package/x build/package/plant
+	@mkdir -p build/package/x build/package/plant dist
 	@$(ENV) elf2hunk amiga/out/Td3.elf build/package/Td3.exe -s >/dev/null
-	@$(ENV) nice -n 10 python3 tools/package_release.py build/package/Td3.exe build/package
-	@$(ENV) cd build/package/x && "$$LHA" xq "../$(notdir $(PKG_LHA))"
-	@$(ENV) python3 tools/package_release.py build/package/Td3.exe build/package --check-extracted build/package/x
+	@$(ENV) nice -n 10 python3 tools/package_release.py build/package/Td3.exe dist
+	@$(ENV) cd build/package/x && "$$LHA" xq "../../../$(PKG_LHA)"
+	@$(ENV) python3 tools/package_release.py build/package/Td3.exe dist --check-extracted build/package/x
 	@$(ENV) if python3 tools/package_release.py --plant-original build/package/Td3.exe build/package/plant >build/package/plant/log 2>&1; \
 		then echo 'PACKAGE FAIL: the planted original was packaged'; exit 1; fi; \
 		grep -F 'refusing to package original game data: TD3.CFG' build/package/plant/log
 	@test ! -e build/package/plant/$(notdir $(PKG_LHA))
-	@shasum -a 256 "$(PKG_LHA)"
+	@cd dist && shasum -a 256 "$(notdir $(PKG_LHA))" > "$(notdir $(PKG_LHA)).sha256" && cat "$(notdir $(PKG_LHA)).sha256"
 
 release-installer-check: release-archive donor-sound
 	@$(ENV) nice -n 10 $(MAKE) -s -C tools/install-data test
 	@$(ENV) ulimit -t 900 && nice -n 10 python3 tools/test_release_installer.py "$(PKG_DRAWER)"
+
+# The owner's own preinstalled copy: real Installer 43 installs the release with Test Drive II's
+# sounds (the installer test's td2 answers), and that drawer is packed.
+preinstalled: release-archive donor-sound
+	@$(ENV) ulimit -t 900 && nice -n 10 python3 tools/test_release_installer.py "$(PKG_DRAWER)" td2 --keep tmp/preinstalled/TestDrive3
+	@$(ENV) python3 tools/package_preinstalled.py tmp/preinstalled/TestDrive3 dist
+	@cd dist && f="TestDrive3-$$(cat ../VERSION)-preinstalled.lha" && shasum -a 256 "$$f" > "$$f.sha256" && cat "$$f.sha256"
 
 package: release-installer-check
 	@$(ENV) ulimit -t 1800 && nice -n 10 python3 tests/amiga_smoke.py --exe "$(PKG_DRAWER)/Td3" --plants ''

@@ -2,14 +2,14 @@
 # Adapted from Ultima Underworld tools/package_release.py at be7b027 (manifest/references.tsv).
 """Create the deterministic Test Drive III alpha installer archive (LH5).
 
-    python3 tools/package_release.py build/package/Td3.exe build/package
+    python3 tools/package_release.py build/package/Td3.exe dist
 
-  build/package/TestDrive3-<version>.lha   the `TestDrive3 Install` drawer
+  dist/TestDrive3-<version>.lha   the `TestDrive3 Install` drawer
 
 The members are an explicit allowlist; none may equal an original: every hash of the
 manifests that pin the owner's archive, floppy images, their files, the installed and
 configured tree and the unpacked executables. The archive holds translated game code, so
-it stays under ignored build/ and is never committed.
+it stays in ignored dist/ and is never committed.
 """
 import argparse
 from pathlib import Path

@@ -127,3 +127,5 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `tools/install-data/install.c`, `tools/install-data/Makefile` | Secret Weapons of the Luftwaffe at 05b56c9 | share file validation and copying between the DOS game and TD2 helpers |
 | `tools/install-data/game_hashes.py` | Comanche `tools/install-data/hashes.py` at 52b582b | emit names, sizes and hashes for the configured DOS install |
 | `tools/package_release.py`, `src/platform/amiga/version.s` | Ultima Underworld at be7b027 | alpha installer's member allowlist, extracted-member validation and release version 0.1 (17.12.2026) |
+| `tools/package_preinstalled.py` | Ultima Underworld `tools/package_preinstalled.py` at 6df60a9 | back to the donor's way: the drawer real Installer 43 installed from the release (`make preinstalled`, Test Drive II's sounds), packed to `dist/`; the configured tree, `--tag` and the pins check left out |
+| `tools/test_release_installer.py` | Comanche `tools/test_release_installer.py` at 52b582b | `--keep DIR`: the last mode's installed drawer and its icon copied out (Ultima Underworld's at 6df60a9) |
