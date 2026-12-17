@@ -1,0 +1,88 @@
+; Adapted from Comanche release/Install at 52b582b and Secret Weapons of the
+; Luftwaffe release/Install at c307e80 (manifest/references.tsv).
+; $VER: Install 0.1 (17.12.2026)
+(set @app-name "Test Drive III")
+(if (< @installer-version (* 43 65536))
+  (abort "This installation requires Amiga Installer 43 or newer."))
+(welcome)
+(set #source (pathonly @icon))
+(set @execute-dir #source)
+(set #readme (tackon #source "ReadMe"))
+(if (<> 0 (run ("SYS:Utilities/MultiView \"%s\"" #readme)))
+  (run ("SYS:Utilities/More \"%s\"" #readme)))
+
+(set #parent
+  (askdir (prompt "Where should Test Drive III be installed? A TestDrive3 drawer will be created here.")
+    (help "Choose a writable hard disk drawer with at least 4 MB free for the install.")
+    (default @default-dest)))
+(set #dest (tackon #parent "TestDrive3"))
+(set #data (tackon #dest "data"))
+(set #game-helper (tackon #source "Td3InstallData"))
+(set #sound-helper (tackon #source "Td3InstallTD2"))
+(set #game-stage (tackon #parent "TestDrive3 InstallData"))
+(set #sound-stage (tackon #parent "TestDrive3 InstallSound"))
+(set #td2-data (tackon #data "TD2"))
+(set #replace-data 1)
+(if (and (exists (tackon #data "TD3.EXE"))
+         (= 0 (run ("Stack 16384\n\"%s\" \"%s\" \"%s\" VERIFY" #game-helper #data #game-stage))))
+  (set #replace-data
+    (askchoice (prompt "Use the existing Test Drive III game files or replace them?")
+      (help "Use existing keeps the DOS files and the chosen car. Replace copies them from your configured DOS installation. High-score files are kept.")
+      (choices "Use existing" "Replace") (default 0))))
+(if #replace-data
+  (set #dos
+    (askdir (prompt "Select the installed DOS Test Drive III drawer containing TD3.EXE and TD3.CFG.")
+      (help "Install the three-floppy DOS release with its own INSTALL and run SETUP for VGA/MCGA and Ad Lib/Sound Blaster first.")
+      (default #source))))
+
+(set #td2-ready 0)
+(if (and (exists (tackon #td2-data "f40engine"))
+         (= 0 (run ("Stack 16384\n\"%s\" \"%s\" \"%s\" VERIFY" #sound-helper #td2-data #sound-stage))))
+  (set #td2-ready 1))
+(set #td2
+  (askchoice (prompt "Which sound effects should Test Drive III use?")
+    (help "Original Ad Lib uses FM synthesis. Test Drive II samples require the Amiga version of Test Drive II. You can change the selection later with the TD2 tooltype on the game icon.")
+    (choices "Original Ad Lib" "Amiga Test Drive II") (default #td2-ready)))
+(set #copy-td2 (and #td2 (= #td2-ready 0)))
+(if #copy-td2
+  (set #td2-source
+    (askdir (prompt "Select your Amiga Test Drive II drawer.")
+      (help "Select the drawer holding data/sfx and data/cars, or its data drawer.")
+      (default #source))))
+
+; Validate and stage both sources before changing the installation.
+(if (or (and #replace-data (exists #game-stage)) (and #copy-td2 (exists #sound-stage)))
+  (abort "An installation staging drawer already exists. Move it out of the destination and run Install again."))
+(if #replace-data
+  ((working "Checking and copying the configured DOS game files...")
+   (if (<> 0 (run ("Stack 16384\n\"%s\" \"%s\" \"%s\"" #game-helper #dos #game-stage)))
+     (abort "The DOS game files could not be installed. Check the release and the SETUP choices in ReadMe. Existing game files were kept."))))
+(if #copy-td2
+  ((working "Checking the Amiga Test Drive II samples...")
+   (if (<> 0 (run ("Stack 16384\n\"%s\" \"%s\" \"%s\"" #sound-helper #td2-source #sound-stage)))
+     ((if #replace-data (delete #game-stage (all) (optional "force") (help @delete-help)))
+      (abort "The selected samples were refused. Use the Amiga Test Drive II drawer described in ReadMe. Existing game files were kept.")))))
+
+(if (= (exists #dest) 0) (makedir #dest (infos) (help @makedir-help)))
+(if (= (exists #data) 0) (makedir #data (help @makedir-help)))
+(if #replace-data
+  ((copyfiles (source #game-stage) (dest #data) (all) (help @copyfiles-help))
+   (delete #game-stage (all) (optional "force") (help @delete-help))))
+(if #copy-td2
+  ((if (= (exists #td2-data) 0) (makedir #td2-data (help @makedir-help)))
+   (copyfiles (source #sound-stage) (dest #td2-data) (all) (help @copyfiles-help))
+   (delete #sound-stage (all) (optional "force") (help @delete-help))))
+(copyfiles (source (tackon #source "Td3")) (dest #data) (help @copyfiles-help))
+(copyfiles (source (tackon #source "TestDrive3.inf")) (dest #dest) (newname "TestDrive3.info") (help @copyfiles-help))
+(if #td2
+  (tooltype (dest (tackon #dest "TestDrive3")) (setdefaulttool "data/Td3")
+    (settooltype "TD2" "") (setstack 16384) (noposition))
+  (tooltype (dest (tackon #dest "TestDrive3")) (setdefaulttool "data/Td3")
+    (settooltype "TD2") (setstack 16384) (noposition)))
+(copyfiles (source #readme) (dest #dest) (infos) (help @copyfiles-help))
+; Installer 43 lacks openwbobject.
+(if (>= @installer-version (+ (* 44 65536) 10))
+  (openwbobject #dest))
+(set @default-dest #dest)
+(complete 100)
+(exit)

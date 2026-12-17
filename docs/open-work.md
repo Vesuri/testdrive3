@@ -58,11 +58,10 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    another route can still stop the monitor by name. The frame cap (design "Frame rate") is in the port: an
    `annotations/hle.csv` hook at the driving pass's wait (07BE3) holds it to 29 ticks while
    `port_frame_cap` is 1 (host lockstep clears it); `make frame-cap` checks every capped pass
-   at 29 ticks or more on the host image against an uncapped control. The pre-alpha archive
-   (`make package`, `tools/package_release.py` from Ultima Underworld, `release/ReadMe`,
-   `VERSION`): the image without symbols and the ReadMe in a drawer under `build/package/`,
-   extracted and compared, a planted original refused, then the extracted image's smoke and
-   joystick runs. The exit (`make quit` on the reference, MEASURED; `amiga/quit.gdb` in `make
+   at 29 ticks or more on the host image against an uncapped control. The alpha archive
+   is built under `build/package/` (0.1, 17.12.2026). `make package` checks the
+   stripped executable, Installer 43 archive, installed Workbench icon and both sound
+   choices. The exit (`make quit` on the reference, MEASURED; `amiga/quit.gdb` in `make
    smoke`): Esc and Y in the drive, then at the select screen, the exit's string by AH=09h
    (`RT_DOS_WRITE_STRING`), INT 10h AH=03h (`RT_VIDEO_CURSOR_READ`), the C run-time's exit
    procedure at 1A9E6 (the sweep's row for the `lcall [di]` at 1936F), AH=4Ch with code 0,
@@ -352,11 +351,6 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
    The helper `Td3InstallTD2` copies the seven files into the game's `TD2` drawer, and the
    option `TD2` (Shell argument or tooltype) plays them through `td2_paula.c` in place of those
    effects' FM channels (`make smoke`'s TD2 run and its plant). Left:
-   a. `release/Install` for Installer 43 as Secret Weapons of the Luftwaffe's: the game's
-      drawer, the installed DOS game's files, the sound choice (the game's Ad Lib effects or
-      Test Drive II's), the Amiga Test Drive II drawer asked for by name with the DOS version
-      refused by the helper, the icon with the `TD2` tooltype; the package members; a gate
-      running the real Installer under FS-UAE with scripted answers and its plants.
    b. Tuning by ear: the engine's pitch, Test Drive II's period 2398600 / revs with the revs
       9 x DS:1298 as TD3's tachometer reads it (MEASURED on the host: 125, 222, 305, 500 and 772
       read 1,000, 2,000, 3,000, 4,000 and 7,000 RPM). Every sample plays at full volume, the engine on voice 3 whenever a

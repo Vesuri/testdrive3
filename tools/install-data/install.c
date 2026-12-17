@@ -11,10 +11,14 @@
 #include "sha256.h"
 #include <string.h>
 
-#define FILES 7
 struct donor { const char *dir, *name; uint32_t size; unsigned char sha[32]; };
+#ifdef TD3_INSTALL_GAME
+static const struct donor files[] = {
+#include "game_hashes.h"
+};
+#else
 /* The owner's Amiga Test Drive II (manifest/donor-sound.sha256), shasum -a 256. */
-static const struct donor files[FILES] = {
+static const struct donor files[] = {
     {"sfx", "crash", 16096UL, {0x75,0x6d,0x68,0xeb,0x81,0xf2,0xf0,0x8c,0x54,0x04,0x9a,0x84,0xfd,0xef,0x8d,0x62,
                                0xca,0x17,0xef,0x13,0x22,0x87,0x58,0xf6,0xf4,0x45,0x70,0x22,0x79,0xe9,0x0a,0xa7}},
     {"sfx", "shortcrash", 5150UL, {0x85,0x9d,0x7f,0x3d,0xf4,0x27,0x8e,0x1d,0x09,0x50,0x9e,0xfc,0x2c,0xad,0xbd,0x3e,
@@ -30,6 +34,8 @@ static const struct donor files[FILES] = {
     {"cars", "f40engine", 1578UL, {0x46,0x5e,0x66,0x22,0x97,0xb6,0x64,0x2a,0x20,0x78,0x69,0xb9,0xac,0x4b,0x8b,0x7d,
                                    0x47,0xad,0x7f,0x80,0xeb,0x6d,0x27,0x59,0xb2,0xee,0x65,0xd9,0xab,0xaf,0xa6,0xce}},
 };
+#endif
+#define FILES (sizeof files / sizeof files[0])
 
 static unsigned char buffer[4096];
 static char source_path[FILES][512];
@@ -46,9 +52,10 @@ static int path(char *out, const char *dir, const char *name)
 }
 
 /* source/dir/name or source/data/dir/name. */
-static int find(char *out, const char *source, const struct donor *d)
+static int find(char *out, const char *source, const struct donor *d, int verify)
 {
     char sub[512], rel[64];
+    if (!d->dir || verify) return path(out, source, d->name) && io_exists(out);
     unsigned k = strlen(d->dir);
     memcpy(rel, d->dir, k);
     rel[k] = '/';
@@ -64,13 +71,26 @@ static int check(const char *file, const struct donor *d)
     SHA256 sha;
     unsigned char hash[32];
     int ok = 0;
-    if (!io_open(&f, file, 0) || f.size != d->size) goto done;
-    sha_init(&sha);
-    while (f.pos < f.size) {
-        uint32_t n = f.size - f.pos;
-        if (n > sizeof buffer) n = sizeof buffer;
-        if (io_cancelled() || !io_read(&f, buffer, n)) goto done;
-        sha_update(&sha, buffer, n);
+    if (!io_open(&f, file, 0)) goto done;
+#ifdef TD3_INSTALL_GAME
+    if (f.size == d->size + 1 && strlen(d->name) == 12 && !memcmp(d->name, "PLAYDISK.DAT", 12)) {
+        /* The game saves the selected car at A6h and adds one byte. Hash the
+         * unchanged catalogue with the car index reset to its default. */
+        if (!io_read(&f, buffer, d->size) || buffer[0xA6] > 2) goto done;
+        buffer[0xA6] = 0;
+        sha_init(&sha);
+        sha_update(&sha, buffer, d->size);
+    } else
+#endif
+    {
+        if (f.size != d->size) goto done;
+        sha_init(&sha);
+        while (f.pos < f.size) {
+            uint32_t n = f.size - f.pos;
+            if (n > sizeof buffer) n = sizeof buffer;
+            if (io_cancelled() || !io_read(&f, buffer, n)) goto done;
+            sha_update(&sha, buffer, n);
+        }
     }
     sha_final(&sha, hash);
     ok = !memcmp(hash, d->sha, 32);
@@ -101,35 +121,35 @@ int install_data(const char *source, const char *dest, const char *temp)
     char target[512];
     unsigned k;
     int made = 0, ok = 0;
-    (void)temp;
-    if (io_exists(dest)) {
+    int verify = strlen(temp) == 6 && !memcmp(temp, "VERIFY", 6);
+    if (!verify && io_exists(dest)) {
         io_message("Destination exists; refusing to replace files.");
         return 20;
     }
-    io_message("Checking the Amiga Test Drive II sound files...");
     for (k = 0; k < FILES; ++k) {
         created[k] = 0;
-        if (!find(source_path[k], source, &files[k])) {
-            io_message("Test Drive II sound file missing. Select the drawer of the Amiga version of Test Drive II,");
-            io_message("the one holding data/sfx and data/cars. The DOS version has no sampled sounds.");
-            return 20;
-        }
-        if (!check(source_path[k], &files[k])) {
-            if (io_cancelled()) break;
-            io_message("Unsupported Test Drive II sound file. Use the Amiga version of Test Drive II, not a DOS copy.");
+        if (io_cancelled()) return 20;
+        if (!find(source_path[k], source, &files[k], verify) || !check(source_path[k], &files[k])) {
+#ifdef TD3_INSTALL_GAME
+            io_message("Missing or unsupported DOS game file. Run SETUP for VGA/MCGA and Ad Lib/Sound Blaster.");
+#else
+            io_message("Missing or unsupported sound file. Select the Amiga Test Drive II drawer.");
+            io_message("The DOS version has no sampled sounds.");
+#endif
+            io_message(files[k].name);
             return 20;
         }
     }
-    if (k < FILES) goto done;
+    if (verify) return 0;
     if (!io_mkdir(dest)) goto done;
     made = 1;
     for (k = 0; k < FILES; ++k) {
         if (!path(target, dest, files[k].name)) goto done;
         created[k] = 1;
-        if (!copy(source_path[k], target)) goto done;
+        if (!copy(source_path[k], target) || !check(target, &files[k])) goto done;
     }
     ok = 1;
-    io_message("Copied the Test Drive II sound effects.");
+    io_message("Copied and checked the files.");
 done:
     if (!ok) {
         for (k = 0; k < FILES; ++k)

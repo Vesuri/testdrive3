@@ -43,7 +43,7 @@ help:
 	@echo 'make amiga-fixed    the Amiga image with the fixed step at another FIXED_TICKS=<n> (the least ticks a frame; 0, the default image'"'"'s), build/amiga-fixed-<n>/out/Td3.exe'
 	@echo 'make amiga-pass     the Amiga image with the original'"'"'s pacing, a whole pass a frame, build/amiga-pass/out/Td3.exe'
 	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), the joystick (TD3_JOY_OK), the quit to the Shell (TD3_QUIT_OK), then the plants'
-	@echo 'make package        the pre-alpha archive build/package/TestDrive3-<VERSION>.lha: the image without symbols, release/ReadMe, extracted and compared, a planted original refused (never committed: it holds translated game code)'
+	@echo 'make package        build and verify the alpha installer archive under build/package/'
 	@echo 'make amiga-play     play the Amiga image in an FS-UAE window (a1200-030; AMIGA_CPU=68040 or 68060 for another preset)'
 	@echo 'make dos-oracle     build the unpatched heavy-debug DOSBox-X, the single-step tie-breaker of make x86-diff'
 	@echo 'make x86-diff       gate 3: the IR semantics against Unicorn on the game forms and the synthetic corpora, then the sabotage plants'
@@ -661,29 +661,30 @@ native-check: host
 		nice -n 10 python3 tools/native_check.py --service $$s --keys '$(HOST_PLAY_KEYS)$(NATIVE_KEYS)' --plant || exit 1; done
 NATIVE_KEYS := ,T_0794A\#150=left+,T_0794A\#175=left-,T_0794A\#200=right+,T_0794A\#225=right-
 
-# The pre-alpha archive for owners of the DOS game (tools/package_release.py, release/ReadMe):
-# the image with its symbols left out (elf2hunk -s: the same sections as amiga/out/Td3.exe),
-# then extracted by LHa and compared member for member; a member equal to an original (the
-# configured TD3.CFG, planted) must be refused; then the extracted image's own smoke and
-# joystick runs (make smoke's good runs; its plants stand for the same code with symbols).
-# It holds translated game code: build/ only.
+# The alpha installer archive contains translated code. Keep it under build/.
+.PHONY: release-archive release-installer-check
 PKG_LHA = build/package/TestDrive3-$(shell cat VERSION).lha
-package: amiga
-	@rm -f build/package/Td3.exe "$(PKG_LHA)" build/package/plant/*.lha
+PKG_DRAWER = build/package/x/TestDrive3 Install
+release-archive: amiga
+	@$(ENV) nice -n 10 $(MAKE) -s -C tools/install-data amiga game
 	@rm -rf build/package/x
 	@mkdir -p build/package/x build/package/plant
 	@$(ENV) elf2hunk amiga/out/Td3.elf build/package/Td3.exe -s >/dev/null
-	@$(ENV) python3 tools/package_release.py build/package/Td3.exe build/package
+	@$(ENV) nice -n 10 python3 tools/package_release.py build/package/Td3.exe build/package
 	@$(ENV) cd build/package/x && "$$LHA" xq "../$(notdir $(PKG_LHA))"
-	@cmp build/package/Td3.exe build/package/x/TestDrive3/Td3
-	@cmp release/ReadMe build/package/x/TestDrive3/ReadMe
-	@test -f build/package/x/TestDrive3.info && test -f build/package/x/TestDrive3/ReadMe.info
-	@$(ENV) if python3 tools/package_release.py --plant-original build/package/Td3.exe build/package/plant >/dev/null 2>&1; \
-		then echo 'PACKAGE FAIL: the planted original was packaged'; exit 1; fi
+	@$(ENV) python3 tools/package_release.py build/package/Td3.exe build/package --check-extracted build/package/x
+	@$(ENV) if python3 tools/package_release.py --plant-original build/package/Td3.exe build/package/plant >build/package/plant/log 2>&1; \
+		then echo 'PACKAGE FAIL: the planted original was packaged'; exit 1; fi; \
+		grep -F 'refusing to package original game data: TD3.CFG' build/package/plant/log
 	@test ! -e build/package/plant/$(notdir $(PKG_LHA))
-	@echo 'plant original: refused'
-	@$(ENV) ulimit -t 900; nice -n 10 python3 tests/amiga_smoke.py --exe build/package/x/TestDrive3/Td3 --plants ''
 	@shasum -a 256 "$(PKG_LHA)"
+
+release-installer-check: release-archive donor-sound
+	@$(ENV) nice -n 10 $(MAKE) -s -C tools/install-data test
+	@$(ENV) ulimit -t 900 && nice -n 10 python3 tools/test_release_installer.py "$(PKG_DRAWER)"
+
+package: release-installer-check
+	@$(ENV) ulimit -t 1800 && nice -n 10 python3 tests/amiga_smoke.py --exe "$(PKG_DRAWER)/Td3" --plants ''
 	@echo 'PACKAGE PASS'
 
 # Play the Amiga image in an FS-UAE window at normal priority (interactive play).
