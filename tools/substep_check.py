@@ -87,6 +87,8 @@ and fixed-step runs. It compares countdown values, display starts and tick spaci
 --plant shake lets each sub-step call the shake as before.
 --animation compares the driving car animations at whole-pass boundaries with a changing
 draw schedule. --plant animation returns the counters to the draw clock.
+--wipers checks the cockpit sweep and blade geometry with drawn and undrawn steps.
+--plant wipers reverts to advancing the blade on every draw.
 --objects compares traffic and train positions at matched race times.
 --plant object-x leaves the last train car's x coordinate out of the pass snapshot.
 --plant clock takes the race clock out of the once-a-pass table in the image
@@ -712,6 +714,73 @@ def animation(keys, a):
     return 0
 
 
+def wipers(keys, a):
+    m = S.Machine(keys, a.start, a.tick)
+    h = m.h
+    checkpoint = m.save()
+    step_clock = StepClock(m)
+    sweeps = 0
+    blades = []
+
+    @U.CODE_CB
+    def sweep(*_):
+        nonlocal sweeps
+        sweeps += 1
+
+    @U.CODE_CB
+    def blade(*_):
+        # Six input points for each blade, just before the original polygon draw.
+        blades.append(tuple(m.get(base, 12) for base in (0x6320, 0x632C, 0x56A0, 0x56AC)))
+
+    for label, callback in (('T_12A3C', sweep), ('T_12ACF', blade)):
+        at = h.syms[label]
+        h.e.hook_range(U.HOOK_CODE, callback, at, at)
+        h.e.drop_blocks(at, at + 2)
+
+    plant = a.plant == 'wipers'
+    tag = ' (wipers)' + (' (plant wipers)' if plant else '')
+    original = []
+    fixed = []
+    draw_count = undrawn_sweeps = 0
+    for mode, steps_per_pass, samples in ((0, 1, original), (2, 10, fixed)):
+        m.restore(checkpoint)
+        h.e.write(h.syms['port_substep'], bytes([mode]))
+        if mode and plant:
+            h.e.write(h.syms['port_substep_wipers'], b'\0')
+        for p in range(12):
+            m.put(0xBC2F, 1, int(1 <= p < 6))
+            for step in range(steps_per_pass):
+                sweeps = 0
+                blades.clear()
+                _, skipped = step_clock.step()
+                samples.append((m.get(0xBC30, 1), sweeps, tuple(blades)))
+                if mode:
+                    draw_count += not skipped
+                    undrawn_sweeps += sweeps if skipped else 0
+                    if len(blades) != int(not skipped):
+                        print('SUBSTEP CHECK FAIL' + tag + ': a step drew the wrong number of blades')
+                        return 1
+
+    if ([pose for pose, _, _ in original] != [0, 1, 2, 3, 4, 0x83, 0x82, 0x81, 0, 0, 0, 0] or
+            len({points for _, _, points in original if points}) != 5 or not 12 < draw_count < 120):
+        print('SUBSTEP CHECK FAIL' + tag + ': the fixture missed the full sweep or mixed draw cadence')
+        return 1
+    for i, (pose, sweeps, points) in enumerate(fixed):
+        expected_pose, expected_sweeps, expected_points = original[i // 10]
+        if pose != expected_pose or sweeps != (expected_sweeps if i % 10 == 0 else 0):
+            print('SUBSTEP CHECK FAIL' + tag + f': sweep cadence differs at fixed step {i + 1}')
+            return 1
+        if points and points != expected_points:
+            print('SUBSTEP CHECK FAIL' + tag + f': blade geometry differs at fixed step {i + 1}')
+            return 1
+    if not undrawn_sweeps:
+        print('SUBSTEP CHECK FAIL' + tag + ': no sweeps advanced without a draw')
+        return 1
+    print(f'SUBSTEP CHECK PASS{tag}: 12 passes, {draw_count} blade draws, '
+          f'{undrawn_sweeps} sweeps on undrawn steps')
+    return 0
+
+
 def scenery(keys, a):
     """Off the road (the keys holding right from pass 380, --start 370), the fixed step: the
     scenery's tables (0E0A:6FCC, called at 0E0A:76C9 before the drawing; 42,000 instructions a
@@ -1162,7 +1231,7 @@ def main() -> int:
     ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long',
                                        'slope', 'scenery', 'near', 'restart', 'grade', 'shake', 'animation',
                                        'contact', 'steering', 'radar', 'slope-target', 'drive-exit',
-                                       'object-x', 'object-route'])
+                                       'object-x', 'object-route', 'wipers'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--game-over', action='store_true', help='check the preview after a last-life crash')
@@ -1184,6 +1253,7 @@ def main() -> int:
     ap.add_argument('--slope-target', action='store_true', help='checks a capped slope correction on later undrawn passes')
     ap.add_argument('--shake', action='store_true', help='the driving loop keeps the shake on the whole-pass clock')
     ap.add_argument('--animation', action='store_true', help='the car animation clocks advance once per whole pass')
+    ap.add_argument('--wipers', action='store_true', help='the wiper sweeps once per pass and draws on each cockpit frame')
     ap.add_argument('--pause', type=int, default=300_000_000, help='with --crash, host instructions a pass runs before its pause is answered')
     ap.add_argument('--draw-all', action='store_true', help='with --mode fixed, every step drawn (a control)')
     a = ap.parse_args()
@@ -1206,6 +1276,8 @@ def main() -> int:
         return shake(keys, a)
     if a.animation:
         return animation(keys, a)
+    if a.wipers:
+        return wipers(keys, a)
     if a.scenery:
         return scenery(keys, a)
     if a.near:

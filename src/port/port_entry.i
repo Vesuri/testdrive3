@@ -659,6 +659,11 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_animation
 	xdef	rt_hle_substep_car_draw
 	xref	port_substep_car_clock
+	xdef	rt_hle_substep_wiper_sweep
+	xdef	rt_hle_substep_wiper_draw
+	xref	port_substep_wipers
+	xref	port_substep_wiper_hold
+	xref	port_substep_wiper_undrawn
 	xref	port_substep_hook
 	xref	port_rem_obj
 	xref	port_substep_scaled
@@ -706,6 +711,16 @@ rt_hle_frame_site_road:
 	bne.s	rt_hle_frame_site_project
 	tst.b	port_substep_omit
 	seq	port_substep_road_active
+	beq.s	.run
+	tst.b	port_substep_wiper_hold
+	bne.s	.run
+	tst.b	port_substep_wipers
+	beq.s	.skip
+	moveq	#32,d7			; first step: advance the wipers even without a road draw
+	bra.w	substep
+.skip:
+	moveq	#1,d7
+.run:
 	rts
 rt_hle_frame_site_copy:
 	tst.b	port_substep_omit	; the run's last drawing
@@ -893,6 +908,16 @@ rt_hle_substep_animation:
 	rts
 rt_hle_substep_car_draw:
 	tst.b	port_substep_omit	; NE: clocks updated, return without drawing
+	rts
+
+rt_hle_substep_wiper_sweep:
+	tst.b	port_substep_road_active
+	beq.s	.run
+	tst.b	port_substep_wiper_hold
+.run:
+	rts
+rt_hle_substep_wiper_draw:
+	tst.b	port_substep_wiper_undrawn
 	rts
 
 ; The tick delay (annotations/hle.csv tick_delay, src/port/port_delay.c): with

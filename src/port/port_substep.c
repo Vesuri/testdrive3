@@ -23,6 +23,7 @@
 #ifndef TD3_SYNC
 void plat_td3_wait_for_display(void);
 #endif
+void gc_wipers(void);
 
 #define PS_TICKS 29             /* PORT_FRAME_CAP_TICKS (port_entry.i): the original's pass */
 /* The longest run whose time is owed, 1 s of the game's 145.65 ticks a second: a slow machine's
@@ -65,6 +66,9 @@ uint8_t port_substep_level = 1;  /* 0 (a harness's plant): the drawn run's wait 
 uint8_t port_substep_grade = 1;  /* 0 (a harness's plant): measure the rise over each step */
 uint8_t port_substep_shake = 1;  /* 0 (a harness's plant): repeat the display start every step */
 uint8_t port_substep_animation = 1; /* 0 (a harness's plant): use the renderer's frame clock */
+uint8_t port_substep_wipers = 1; /* 0 (a harness's plant): advance the wipers on every draw */
+uint8_t port_substep_wiper_hold; /* later fixed steps redraw the pose without sweeping */
+uint8_t port_substep_wiper_undrawn; /* inside the guest wiper call on an undrawn step */
 uint8_t port_substep_contact = 1; /* 0 (a harness's plant): take material changes mid-pass */
 uint8_t port_substep_steering = 1; /* 0 (a harness's plant): scale the gap to the target again */
 uint8_t port_substep_radar = 1; /* 0 (a harness's plant): use the last draw's depth */
@@ -358,6 +362,7 @@ static void head_fixed(void)
     }
     last_now = now;
     restarted = 0;
+    port_substep_wiper_hold = port_substep_wipers && steps != 0;
     if (steps == 0) {
         grade_height_saved = 0;
         shake_saved = 0;
@@ -604,6 +609,15 @@ int port_substep_hook(uint32_t id)
             put16(0xA56F + axis * PS_OBJECT_SLOTS * 2 + route_object, live_object_position[axis]);
         port_substep_object_borrowed = 0;
         return 0;
+    case 32:                    /* 078C:0249, the first step of a pass without a road draw */
+        /* The road reaches the wipers only in the cockpit and outside the
+         * preview. Run the original sweep, including clearing the swept drops. */
+        if (!*at(PS_DGROUP + 0x9441, 1) && !*at(PS_DGROUP + 0x9442, 1)) {
+            port_substep_wiper_undrawn = 1;
+            rt_call_guest(gc_wipers);
+            port_substep_wiper_undrawn = 0;
+        }
+        return 1;              /* skip the road draw */
     }
     return 0;
 }

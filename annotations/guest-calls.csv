@@ -1,0 +1,2 @@
+name,module,offset,reason
+wipers,TD3.EXE,0x12673,Run the original wiper sweep on an undrawn first fixed step. The draw hook returns before composing any pixels.

@@ -569,6 +569,21 @@ uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
 The [PAL field handoff measurements](performance.md#pal-field-handoff) relate
 draw completion and the race clock to the camera pose the copper shows.
 
+- **Windshield wipers.** W toggles DS:BC2F at 0E0A:02BC. A DOSBox-X cockpit
+  trace at 1,800 cycles saw DS:BC30 advance through 1, 2, 3, 4, 83h, 82h,
+  81h, and 0 on successive passes. Switching off mid-sweep let the blades
+  return to park (MEASURED). In the fixed step, the original update at
+  0E0A:495B and the drop clearing at 4986 run on the first step of each
+  pass, even when the road draw is skipped. Every drawn cockpit frame
+  uses the current blade pose. At 29 game ticks per pass, a full sweep
+  takes about 1.6 seconds (DERIVED). `make wiper-check` compares the
+  sequence and blade coordinates with the original whole-pass renderer.
+  It matched all 12 passes with 34 blade draws and eight sweeps on
+  undrawn steps. The per-draw plant failed at step two (MEASURED).
+  On the accelerated `a1200-030` PAL preset, the cockpit rendered once
+  on each of 140 fields. Consecutive blade poses were 29 game ticks apart,
+  and the blades parked after W was pressed mid-sweep (MEASURED).
+
 - **Preview after game over.** At the last-life branch (0E0A:0489), the game
   sets DS:008A to 3. This bypasses the driving loop's frame copy at 078C:0285,
   which normally clears fixed-step draw suppression. The drive exit at
