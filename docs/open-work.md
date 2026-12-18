@@ -42,8 +42,3 @@ Reduce the cost of drawing and presenting a frame on `a1200-030`. Use
   0E0A:313D and 397B and the cost of `rt_vram_mark`. Remaining opportunities
   include `sub reg,bp` after `mov bp,[mem]` at 39DA and SI/DI arithmetic on
   address registers.
-
-## 4. Amiga Test Drive II sound effects
-
-- **4b. Engine sound.** Continue tuning the sampled engine pitch by ear.
-  [Current sample mapping](source-inventory.md#amiga-test-drive-ii-samples)
