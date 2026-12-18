@@ -29,12 +29,3 @@ CPU headroom. [Frame rate decision](design.md)
   - Reproduce the idle shake and joystick wheel jumps the owner reported.
     Check state across a jump, police stop, and finish. DS:00D2 advances in
     the cap wait, so its sequence follows the draw schedule.
-
-## 3. Performance on the 68030
-
-Reduce the cost of drawing and presenting a frame on `a1200-030`. Use
-`make speed-profile` on matched workloads and apply item 2's fidelity gates.
-[Performance measurements](performance.md)
-
-- **3g. World routines.** Revisit the object update at 0E0A:4F9A and the
-  point rotation at 0E0A:7552.

@@ -668,6 +668,26 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	port_menu_frame
 	xref	rt_video_frame
 	endm
+; Scale one signed displacement and carry the signed remainder. A numerator
+; between -9 and 9 has quotient zero and is already its own remainder.
+TD3_SCALE_OBJECT_AXIS	macro
+	ext.l	\1
+	move.w	\2(a0),d7
+	ext.l	d7
+	add.l	\1,d7
+	cmp.l	#-9,d7
+	blt.s	.divide\@
+	moveq	#0,\1
+	cmp.l	#9,d7
+	ble.s	.save\@
+.divide\@:
+	divs.w	#10,d7
+	move.w	d7,\1
+	ext.l	\1
+	swap	d7
+.save\@:
+	move.w	d7,\2(a0)
+	endm
 PORT_HLE_CALL_CODE	macro
 ; The fixed step's drawing sites (annotations/hle.csv frame_site_*). NE skips drawing while
 ; another step is owed. The cars' first step still runs the once-per-pass animation.
@@ -733,52 +753,31 @@ rt_hle_substep_heading_add:
 ; rest with the dividend's sign (divs). EQ: the guest instruction runs with the new DX, CX, AX.
 ; Without port_substep, or with its scaled bit 7 clear (a harness's plant): EQ, unchanged.
 rt_hle_substep_objects:
-	tst.b	port_substep
-	beq.s	.obj_run
+	move.b	port_substep,d7
+	beq.w	.obj_run
 	btst	#7,port_substep_scaled+1
-	beq.s	.obj_run
-	cmpi.b	#2,port_substep
-	bne.s	.obj_c			; the 25-a-second build: part() by the ticks, through C
-	movem.l	d4-d6/a0,-(a7)
-	moveq	#0,d7
+	beq.w	.obj_run
+	cmpi.b	#2,d7
+	bne.w	.obj_c			; the 25-a-second build: part() by the ticks, through C
+	move.l	a0,-(a7)
 	move.w	d3,d7
+	and.w	#$fffe,d7
+	cmp.w	#320,d7
+	blo.s	.obj_slot
+	; Keep the modulo for offsets outside the ordinary 160 slots.
+	and.l	#$ffff,d7
 	lsr.w	#1,d7
 	divu.w	#160,d7
-	swap	d7			; (BX >> 1) % 160
-	mulu.w	#6,d7
+	swap	d7
+	add.w	d7,d7
+.obj_slot:
 	lea	port_rem_obj,a0
-	adda.l	d7,a0
-	move.w	d2,d6			; DX
-	ext.l	d6
-	move.w	(a0),d4
-	ext.l	d4
-	add.l	d4,d6
-	divs.w	#10,d6
-	move.w	d6,d2
-	ext.l	d2
-	swap	d6
-	move.w	d6,(a0)+
-	move.w	d1,d6			; CX
-	ext.l	d6
-	move.w	(a0),d4
-	ext.l	d4
-	add.l	d4,d6
-	divs.w	#10,d6
-	move.w	d6,d1
-	ext.l	d1
-	swap	d6
-	move.w	d6,(a0)+
-	move.w	d0,d6			; AX
-	ext.l	d6
-	move.w	(a0),d4
-	ext.l	d4
-	add.l	d4,d6
-	divs.w	#10,d6
-	move.w	d6,d0
-	ext.l	d0
-	swap	d6
-	move.w	d6,(a0)
-	movem.l	(a7)+,d4-d6/a0
+	lea	(a0,d7.w*2),a0
+	adda.w	d7,a0			; six bytes per slot, d7 is twice the slot
+	TD3_SCALE_OBJECT_AXIS d2,0
+	TD3_SCALE_OBJECT_AXIS d1,2
+	TD3_SCALE_OBJECT_AXIS d0,4
+	movea.l	(a7)+,a0
 .obj_run:
 	cmp.w	d7,d7			; EQ
 	rts

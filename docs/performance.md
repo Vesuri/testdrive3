@@ -110,14 +110,26 @@ marks at the stores are a candidate for measurement.
 
 ### Current hotspots
 
-- **Object updates.** 0E0A:4F9A took 2.6% of its own time and 10.5% including its
-  calls, once per step on the drive profiled after the pair search.
+- **Object updates.** 0E0A:4F9A took about 11% including its calls and 2.6% on
+  its own in the two 450-field `a1200-030` controls. The fixed-step movement
+  hook at 0E0A:50BA now addresses in-range remainder slots directly and
+  retains the modulo for other indices. A numerator between −9 and 9 is
+  already its own remainder. The ordinary route went from four divisions
+  per object to about 1.3, and the hook went from 7.75 µs to 6.06 µs per
+  call across about 12,200 calls in each run (MEASURED). The baseline drew
+  103 and 104 frames, and the new image drew 104 and 103. The linked 68020
+  hook matched signed quotients, remainders and slot selection in 12,000
+  cases. Changing a divisor to 11 failed the check. The four
+  `object-motion-check` replays matched the original's sampled positions on
+  all axes for the tracked traffic and train slots.
 - **Point rotation.** 0E0A:7552 took 2.68% of its own time over 59,947 calls.
   A native probe matched all 71,297 calls in `make native-check`. It took 2.28%
   of its own time plus 0.71% for hook entry and the original `pop dx` and
   `ret`. The runs drew 104 and 105 frames against 105 and 102. The four
   multiplies took 13% of the routine. The translation already emits the loads,
-  branches, and stack store one for one.
+  branches, and stack store one for one. The current translated routine
+  still costs about 3.9 µs per call in both images used for the object
+  movement comparison (MEASURED).
 - **Translation overhead.** The drawing loops at 0E0A:313D and 397B took 7.6%
   of their own time and `rt_vram_mark` took 1.3%. AmigaXDev 693dde0 removed 32
   68k instructions from the compares at 39B4–39CB by using the known BP
