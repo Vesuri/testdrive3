@@ -1,0 +1,88 @@
+# Amiga performance measurements
+
+## Driving and rendering
+
+`make speed-profile` runs the scripted held-throttle drive for 450 fields on
+`a1200-030` with the MMU off so aprof can collect instruction profiles. Run each
+image twice on the same inputs. Two runs of one baseline image drew 72 and
+75 frames (MEASURED). These counts describe the scripted drive. Timing on faster
+presets and the fixed-step draw schedule are in the [source inventory](source-inventory.md#the-fixed-step).
+
+Two 500-field profiles of the owner's drive on the same preset provide the
+initial cost breakdown (2026-12-12, MEASURED). The road sample drew 79 frames
+and ran 503 world steps. The world outside the draw-only calls accounted for
+about 22% of the time, and draw calls took about 76%. Each drawn frame took
+4.8 fields. In the crash sample, the original's 40 one-tick delays at
+078C:0124 accounted for 19% of the time.
+
+### Rendering and world hooks
+
+These measurements were taken at the corresponding changes. Each row uses its
+own matched comparison image (MEASURED).
+
+| Path | Implementation and validation | Profile result |
+|---|---|---|
+| Retrace wait | The hook at 0C15:17CB skips the frame routine's bit 3 polling at 3DAh. | 72 frames against 66 over 450 fields. The hook removed 58,286 status reads. The poll took 7.0% in the baseline. |
+| Frame present | The drawn step's next loop head and the native tick delay end the frame with `rt_video_frame`. The dashboard's writes and the world present together. The shake fixture checks presents against drawn frames and catches the `frameend` plant. | 81 frames in both runs against 72 and 75. Presents fell from 151 to 82. |
+| Depth sort | The native sorter at 0E0A:7A05 matched registers and guest RAM for all 814 calls in `make native-check`, including both exits. | 86 frames in both runs against 81. |
+| Fixed-step bookkeeping | The native hook divides each object's movement by ten with the signed remainder carried per slot. `save_once` and `put_back_once` resolve the addresses of the restore spans once for the current guest RAM. | The movement hook ran 12,177 times. Bookkeeping fell from 4.2% to under 2.9%, with 91 frames in both runs against 86. |
+| Projection | The native projection at 0E0A:384B matched all 466 calls in `make native-check`. | Own time fell from 6.9% to 2.9%. The runs drew 94 and 97 frames against 91. |
+| Span fill | The native fill at 0E0A:40D3 reads the live screen-edge immediates. It declines the OR path before any store. `make native-check` matched all 131,391 calls, including the 694 OR calls. | 103 frames in both runs against 94 with the native fill disabled. A call took 0.68 of the original's time. |
+| Collision pair search | The native search at 0E0A:5A2D matched all 471 collision-pass calls in `make native-check`. | The collision pass fell from 3.90% to 1.98%. The search itself took 1.01% over 9,758 calls. The runs drew 104 and 105 frames against 103 and 103. |
+| Chunky-to-planar present | The platform compares marked pixel groups against its shadow and converts changed groups directly from reversed guest RAM using AmigaXDev's Kalms kernel. The host view matched all 103,054 presented rows and the final VGA frame. The display check compared the DAC and the displayed pixels. | Present plus conversion took 13.35% and 12.91% against 14.68% and 14.57%. The runs drew 106 and 104 frames against 106 and 105. |
+
+The span fill averaged 3.8 rows of about 26 bytes per call. Entry and screen-edge
+reads took 29% of the native routine, clipping and row setup 49%, stores 11%,
+and the parts and exit 10%. The part ending above the top at 0E0A:41A8 remained
+outside the scripted drive's coverage. A C version drew 85 frames and ran 610
+instructions per call against the original's 440, plus the hook's register save.
+
+The pair-search hook sits within the original loop. Disabling the native routine
+entered the hook 191,700 times and drew 96 and 97 frames. The cause of the full
+frame-count drop is untraced. With the present's shadow compare disabled,
+conversion took 11.01% across 12,784 rectangles because the dashboard rewrites
+unchanged pixels. The compare spends time reading those groups. Narrower dirty
+marks at the stores are a candidate for measurement.
+
+### Current hotspots
+
+- **Object updates.** 0E0A:4F9A took 2.6% of its own time and 10.5% including its
+  calls, once per step on the drive profiled after the pair search.
+- **Point rotation.** 0E0A:7552 took 2.68% of its own time over 59,947 calls.
+  A native probe matched all 71,297 calls in `make native-check`. It took 2.28%
+  of its own time plus 0.71% for hook entry and the original `pop dx` and
+  `ret`. The runs drew 104 and 105 frames against 105 and 102. The four
+  multiplies took 13% of the routine. The translation already emits the loads,
+  branches, and stack store one for one.
+- **Translation overhead.** The drawing loops at 0E0A:313D and 397B took 7.6%
+  of their own time and `rt_vram_mark` took 1.3%. AmigaXDev 693dde0 removed 32
+  68k instructions from the compares at 39B4–39CB by using the known BP
+  immediate. The share at 397B became 6.75% and 6.76% against 6.87% and 6.80%.
+  Frame counts of 107 and 109 against 105 and 108 were within the runs' spread.
+
+## Audio
+
+On the scripted drive, `fm_field` accounted for 3.1%, `channel_levels` for
+1.1%, and the music driver and its OPL writes for 2.4% and 1%, respectively
+(MEASURED). The original delays OPL index and data writes with 6 and 35 status
+reads, respectively, at T_1BAC2. The Amiga hooks reduce each delay to one read
+because the re-hoster accepts the write immediately. The port reads' functions went from 34.1% to
+2.3% on `a1200-fast` over 1,500 matched scripted fields (MEASURED).
+
+The following audio profiles are beam lines per field over 1,500 fields. The
+build and probe determine when the window starts, so each comparison uses its
+own workload (MEASURED unless marked).
+
+| Comparison | Preset and delay | Result |
+|---|---|---|
+| b3ab791 and 8b72642 at full throttle | `a1200-030`, delay 1 | 2.44 and 2.56 lines, zero late restarts, 42 drawn frames in each run. |
+| b3ab791 and 8b72642 at full throttle | `a1200-fast`, delay 1 | 56.0 and 60.8 lines, 47 of 450 and 54 of 494 restarts late, 122 and 123 draws. |
+| b3ab791 and 8b72642 at full throttle | `a1200-fast`, delay 0 | 56.1 and 59.2 lines, 196 of 466 and 224 of 522 restarts late. Both `a1200-030` runs had zero late restarts at delay 0. |
+| AmigaXDev bf41cd6 against 9e626d8 with rhythm enabled | `a1200-fast`, delay 1 | 58.06 against 59.71 lines, 49 of 483 against 60 of 468 restarts late. The field task reached 1,091 lines in the first build. |
+| The same rhythm comparison | `a1200-030`, delay 1 | 3.20 and 3.11 lines against 2.48 and 2.49, 38 restarts in each matched run. |
+| AmigaXDev 01dcf2b's noise-patch level calculation | `a1200-fast` | 58.90 against 58.39 lines, 441 and 481 restarts late. The title samples render byte-identically. |
+| Stepped audio at 8b72642 against b69a0f3 | `a1200-030`, delay 0 | 6.60 against 3.64 lines, 174 against 33 restarts. |
+| Stepped audio at 8b72642 | `a1200-030`, delay 1 | An initial 4.84 lines and 175 restarts, then 2.56 lines and 37 restarts. The window starts at a frame count and may cover a different part of the song (INFERRED). |
+
+In an additional `a1200-030` drive sample, 60 passes took 608 fields with the
+audio muted and 609 with it playing. Both runs stayed at the frame cap.

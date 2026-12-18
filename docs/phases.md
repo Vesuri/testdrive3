@@ -59,6 +59,17 @@ guest RAM with biased segment bases, SP/BP mirrored, virtual flags) is green aga
 on a host 68k core, and the host build runs game code in lockstep with the reference to the
 first milestones, stopping at the first difference.
 
+`make m68k-diff` checks lowering. `make host-run` compares the host image with
+the `tools/ref_loop.py --host` reference through the question, the right answer,
+and the drive. The comparison covers RAM, the frame, the DAC, and the machine
+bytes the guest reads. The host IRQ0 monitor (`tests/irq_monitor.py` and
+`tools/memwatch.c`) checks the generated handler footprint against actual
+accesses. It also checks the dead stores, table alignment, and bounds in
+`annotations/irq-bounds.csv`, `irq-load-bounds.csv` and `irq-entry-bounds.csv`.
+`annotations/irq-sync.csv` records the main-code accesses to shared state that
+the proof lowers as sync. An access outside the proved bounds or classes stops
+by name.
+
 ## P5. The vertical slice on the A1200 model
 
 Exit (gate 5): an image built from generated code boots on the shared `a1200-030` FS-UAE
@@ -66,13 +77,23 @@ preset, reaches the drive and shows its frames on an AGA 256-colour screen, with
 delivered asynchronously, the keyboard and joystick read, and a smoke check with a positive
 pass condition (a probe at a named state). Only then is the port completed or optimised.
 
+`make smoke` runs the generated Amiga build on `a1200-030`. It checks the CIA
+rate, asynchronous delivery, displayed frames, input, and audio at the 30th
+driving loop head (`TD3_SMOKE_OK`). It also checks the guest frame against the
+AGA output (`TD3_DISPLAY_OK`), joystick steering (`TD3_JOY_OK`), and quitting
+to the Shell (`TD3_QUIT_OK`). The gate passed on 2026-12-06 with each plant
+caught. [Display and input notes](source-inventory.md#amiga-display-and-input)
+
 ## After P5
 
-- The playable pre-alpha (design "Early release"): once driving works and its scenes match the
-  reference, before whole-game lockstep.
-- The copy-protection bypass validated against the original's two-minute limit (design "Copy
-  protection", `make two-minutes`: passed); whole-game lockstep against the reference's
-  right-answer run.
-- The frame cap at 5 passes a second, then the separation of simulation and rendering (design
-  "Frame rate").
-- Speed work with a deterministic cost meter, then the WHDLoad release.
+The playable 0.1 alpha ships as an Installer 43 archive. `make package` checks
+the stripped executable, archive, Workbench launch, and both sound options.
+`make preinstalled` packages the owner's installed copy.
+[Release and installation](../README.md)
+
+`make two-minutes` verifies the bypass against the DOS wrong-answer time limit.
+`make amiga-pass` supplies the original-cadence comparison build, while the
+default Amiga build uses the fixed step. [Fixed-step design and evidence](source-inventory.md#the-fixed-step)
+
+The phase plan places the WHDLoad release after the speed work.
+[Open work](open-work.md) holds the remaining validation and optimization tasks.

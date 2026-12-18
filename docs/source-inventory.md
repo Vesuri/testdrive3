@@ -646,8 +646,14 @@ timing under headroom in the emulator.
   changed value afterward. The contact plant lets physics see the changed value
   and is caught at that call (MEASURED).
 - **Terrain query on an undrawn pass.** The search at 0E0A:397B tests the projected
-  headings of a polygon's vertices before interpolating the height at 6215. A
-  host probe rejected faces whose horizontal bounds excluded the camera and kept
+  headings of a polygon's vertices before interpolating the height at 6215.
+  The background resets BA39 and BA4F at 367A–367E. The road search selects the
+  surface and vertex indices, and 76F4 calls 6320 to compute BC90 and BC91.
+  A host probe skipped rasterization and unrelated object passes and reproduced
+  these fields on 160 passes each of the held-right and climb routes. Sampling
+  on undrawn pass boundaries with heading-only projection reduced drawn steps
+  from 168 to 153 over 2,900 host ticks with the surface held in both runs
+  (MEASURED). A later probe rejected faces whose horizontal bounds excluded the camera and kept
   the original traversal order. Across 640 poses on straight, climb, held-left and
   held-right routes, the bounds left 2,687 candidate point projections from 290,332
   original projections. The terrain outputs matched. The plant discarding candidates
@@ -813,7 +819,9 @@ timing under headroom in the emulator.
   reference coverage maps include 258 runs reaching the polygon writer at 7401
   and zero reaching the readers or the type 0Fh and 10h registrations at 73FD and
   73EC (MEASURED). Skipping the writes on an arbitrary undrawn step can leave the
-  index pointing at an older record.
+  index pointing at an older record. Restricting the entire 4C5F call to drawn
+  steps and steps completing a pass stalled the start under held throttle and
+  capped the speed at 227,760 against 284,010 (MEASURED).
 
 - **Traffic and train motion** (`make object-motion-check`). The original's route
   controller at 0E0A:5365 uses the object's x, z and y at 56CE, 56FB and 5853
@@ -1071,6 +1079,80 @@ marked). Image offsets of `TD3.EXE`.
   in DS:9086) and copied to VRAM row by row by `rep movsw` at 0D703 (31.9 million words on
   the long route, about one 320 × 200 frame a pass) (MEASURED, the VGA aggregate; the buffer
   layout is DERIVED from the code).
+
+### Amiga display and input
+
+The AGA display check decodes the shown buffer using its copper list, bitplane
+pointers, moduli and BPLCON3 palette bank and LOCT bits. It compares all 64,000
+pixels and 256 colours against the guest frame and DAC. A one-field emulator
+profile also checks the video itself. A present withdraws the previously queued
+buffer. The smoke check allows a queued buffer to wait up to four fields since
+the drive began. The measured `a1200-030` run waited one field. Dropping three of
+four queued buffers was caught.
+
+The beam model for 3DAh sets bit 3 during the four-line retrace pulse and bit 0
+through vertical blank. The palette wait at 0C15:0ADE looks for six blank reads
+without retrace. On the pinned DOS fade route those status reads include
+103,055 of 05h and 34 of 0Dh. Sixteen palette loads took 19 PAL fields
+(380 ms) in the Amiga fixture and 451–461 ms in three DOS fades at 1,800 cycles
+(MEASURED from probes at 0CCA9 and 0CCD5).
+
+The collision shake's CRTC start takes byte-pair offsets from 0E0A:0E80,
+starting at DS:9432 minus one. A countdown of 4 gives F0h, 50h, 50h and 0.
+The table also gives start 1 for a four-pixel offset and reaches 282h for an
+eight-row, eight-pixel offset (DERIVED). The hooks at 1749:0085 and 00C0 skip
+the start register's retrace waits. Each write queues a present that applies
+the copper and BPLCON1 scroll at vertical blank. The shake fixture stops in
+the crash's one-tick delays and checks the actual display at a nonzero start.
+It seeds the guest's countdown value 10h when a soft crash leaves it below two.
+Display comparisons at starts 1 and 50h matched on `a1200-030` (MEASURED).
+
+The game's own INT 09h handles the keyboard. Port 2's digital joystick maps to
+gameport stick A. The Amiga joystick check sends Ctrl-J at the eleventh driving
+pass, calibrates, then checks the steering bits in a 25-field window. The
+input routine clears those bits at 01DEC before setting them at 01E44. In four
+of twelve runs one field sampled the intermediate zero (MEASURED).
+
+### Amiga audio timing
+
+The shared `fm_paula.c` re-hoster drives Paula through `Audio.cpp`. A key-on's
+restart is scheduled five CIA ticks after its `rt_opl_keyon_at` stamp. This
+keeps onset scheduling on the game's 145.6 Hz grid. The smoke check measures
+whether restarts land on that grid, with a plant that falls back to field
+timing. See [audio performance](performance.md#audio) for the timing costs.
+
+In a 1,500-field title sample on `a1200-030`, 3,166 of 4,376 ticks ran on the
+next CIA tick. INT 1Ah polling at 16D30 held delivery, with 3,154 of 3,162
+posts attributable to `rt_irq_mask` (MEASURED). `po_tick` uses `rt_irq0_owed()`
+to keep the scheduled time of the delivery. The count of consecutive key-on
+intervals that disagreed with their stamps fell from 287 of 320 to 68 of 320,
+while 125 restarts became late during longer holds. The native tick delay
+waits on the count without the service hold. In its title sample 4,326 of
+4,376 ticks ran on their scheduled CIA tick. All 278 waits ended at their
+target, and four of 261 intervals differed from their stamps (MEASURED).
+
+The rhythm kit comes from the DOS title, menu and drive OPL traces
+(`make opl-traces`). It covers 2,133 strikes with 14 sounds in 55,148 bytes
+(MEASURED). Field-level register copies can catch a patch partway through its
+writes. In that case the backend plays the kit's sound for the same drum.
+The smoke check permits such substitutions and catches a render at strike
+time through `fm_drum_renders`.
+
+### Amiga Test Drive II samples
+
+`Td3InstallTD2` verifies and copies seven files from the pinned Amiga donor
+into the installed game's `TD2` drawer. The `TD2` Shell argument or tooltype
+selects the samples for the mapped effects. Unnamed effects use FM. The
+engine takes Paula voice 3 while its effect plays, and the other samples use
+voices 2–0 at full volume. Effects 0Ah and 0Ch play `shortcrash`, and effect 6
+plays `crash`. The original effect numbers and evidence are under “The sound
+effects” in [Pacing](#pacing).
+
+The engine uses nine times DS:1298 as RPM (MEASURED against the tachometer).
+The original Test Drive II period formula is 2,398,600 divided by RPM. The
+Amiga port halves that period to raise the pitch by an octave and slides
+between successive speeds field by field. `make td2-player` checks the
+sample player, and `make smoke` checks the samples and its mute plant.
 
 ### Rhythm timing after ACCOLADE PRESENTS
 
