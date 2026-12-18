@@ -865,9 +865,8 @@ timing under headroom in the emulator.
   of 1,085 original object updates (217 seconds at five passes per second),
   the original renderer shows the Valley Farms flatcar in slot 44 on the rails
   from x 28270, z 14275, heading northwest. Disabling slot 44 removes that
-  flatcar from the view (MEASURED). The player's recorded viewpoint and the
-  identity of the flatcar in the recording still need verification, along with
-  the blue car and the separately reported locomotive sighting.
+  flatcar from the view (MEASURED). The owner's playtest of the corrected
+  Amiga build confirmed that the flying cars and off-track trains were fixed.
 
 ## Copy protection
 
