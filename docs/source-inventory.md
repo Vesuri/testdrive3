@@ -584,6 +584,22 @@ draw completion and the race clock to the camera pose the copper shows.
   on each of 140 fields. Consecutive blade poses were 29 game ticks apart,
   and the blades parked after W was pressed mid-sweep (MEASURED).
 
+- **External cameras and instant replay.** The F5 and F10 viewpoint controls
+  advance at their original once-per-pass rate. External draws interpolate
+  the orbit angle, distance, pitch and height, taking the shortest arc for
+  the heading. The driving loop records one pose per whole pass through
+  0AAD:121E, and F10 consumes the records at the same cadence. The draw
+  uses the two adjacent decoded positions and mesh orientations, then
+  restores the latest decoded values before input is read. F9 holds the
+  playback cursor while the viewpoint controls remain active. The DOS
+  route reached 17 reads, with none between the two F9 toggles (MEASURED).
+  `make view-check` matched 22 decoded records to the whole-pass build
+  and checked 105 intermediate positions. Its F5 test drew 76 camera
+  poses over eight passes, spreading the original's 12-unit turns
+  across those draws. It also checked orbit and zoom with the replay
+  paused and caught the plants that restored whole-pass poses or
+  recorded every substep (MEASURED).
+
 - **Preview after game over.** At the last-life branch (0E0A:0489), the game
   sets DS:008A to 3. This bypasses the driving loop's frame copy at 078C:0285,
   which normally clears fixed-step draw suppression. The drive exit at
@@ -976,8 +992,8 @@ all 54 executed-byte bitmaps (MEASURED unless marked). Three kinds:
   the highest word written is 0AAD:120B–120C (DERIVED, static). No byte of the ring executed
   in any trace, and every ring write lands inside it. The last ring paragraph (image 0BCD0)
   also holds code from 0AAD:120D (image 0BCDD), which is never written. 0AAD:14B7 (image
-  0BF87) reads the records back (not reached by the routes); a recording of the cars' state
-  for a replay is INFERRED.
+  0BF87) reads the player pose and the recorded objects back during F10 instant
+  replay (MEASURED on the F10 route).
 - **Patched immediates, code.** 0E0A:4004–409F (image 120A4–1213F) writes the 16-bit
   immediates of 24 instructions, 21 of them executed on the routes (`cmp ax, imm16` 11, `cmp
   cx, imm16` 8, `mov cx, imm16` 4, `add ax, imm16` 1), each by one store, at the code offsets

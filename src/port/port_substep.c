@@ -69,6 +69,11 @@ uint8_t port_substep_animation = 1; /* 0 (a harness's plant): use the renderer's
 uint8_t port_substep_wipers = 1; /* 0 (a harness's plant): advance the wipers on every draw */
 uint8_t port_substep_wiper_hold; /* later fixed steps redraw the pose without sweeping */
 uint8_t port_substep_wiper_undrawn; /* inside the guest wiper call on an undrawn step */
+uint8_t port_substep_view = 1;   /* 0 (a harness's plant): draw whole-pass external poses */
+uint8_t port_substep_replay_clock = 1; /* 0 (a harness's plant): read/write the ring every step */
+uint8_t port_substep_view_active; /* in the driving loop's external scene update */
+uint8_t port_substep_view_draw;   /* current scene has prepared an interpolated view */
+uint8_t port_substep_view_mode;   /* 0: cockpit, 1: chase, 2: playing replay, 3: crash replay */
 uint8_t port_substep_contact = 1; /* 0 (a harness's plant): take material changes mid-pass */
 uint8_t port_substep_steering = 1; /* 0 (a harness's plant): scale the gap to the target again */
 uint8_t port_substep_radar = 1; /* 0 (a harness's plant): use the last draw's depth */
@@ -131,6 +136,131 @@ static void put32(uint32_t off, int32_t v)
 {
     uint8_t *p = at(PS_DGROUP + off, 4);
     p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16); p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+}
+
+struct camera_controls {
+    uint16_t pitch, height;
+    uint8_t yaw, distance;
+};
+
+static struct camera_controls camera_previous, camera_current, camera_draw;
+static uint8_t camera_yaw_saved, camera_distance_saved;
+
+/* A replay record is decoded by the original before the camera and mesh
+ * routines. The first slot is the player, followed by the objects actually
+ * present in the record. Keep the positions at their original precision. */
+static const uint16_t replay_anchor[] = {0x9CA9, 0x9F29, 0xA1A9};
+static const uint16_t replay_fields[] = {0xA56F, 0xA6AF, 0xA7EF, 0xA92F, 0xAA6F};
+static const uint16_t replay_masks[] = {0x7FFF, 0x3FFF, 0xFFFF};
+struct replay_pose {
+    uint32_t slots[PS_OBJECT_SLOTS / 32];
+    uint16_t anchor[3];
+    uint16_t objects[PS_OBJECT_SLOTS][5];
+    uint8_t type[PS_OBJECT_SLOTS];
+};
+
+static struct replay_pose replay_poses[2];
+static uint32_t replay_slots[PS_OBJECT_SLOTS / 32];
+static uint16_t replay_cursor;
+static uint8_t replay_index, replay_valid, replay_blending, replay_borrowed;
+
+/* X and Z wrap at the course dimensions. The headings and pitch use their
+ * shortest angular difference, including across the zero angle. */
+static uint16_t blend(uint16_t from, uint16_t to, uint16_t mask, unsigned phase)
+{
+    int32_t delta = (to - from) & mask;
+    if (delta > (mask >> 1))
+        delta -= (int32_t)mask + 1;
+    return (uint16_t)((from + delta * (int32_t)phase / PS_STEPS) & mask);
+}
+
+static void read_replay_pose(void)
+{
+    replay_index ^= 1;
+    struct replay_pose *pose = &replay_poses[replay_index];
+    for (unsigned i = 0; i < 3; i++)
+        pose->anchor[i] = (uint16_t)get16(replay_anchor[i]);
+    for (unsigned i = 0; i < PS_OBJECT_SLOTS / 32; i++)
+        pose->slots[i] = replay_slots[i];
+    pose->slots[0] |= 1;         /* the player is in the record header */
+    for (unsigned slot = 0; slot < PS_OBJECT_SLOTS; slot++) {
+        if (!(pose->slots[slot / 32] & (1u << (slot % 32))))
+            continue;
+        pose->type[slot] = *at(PS_DGROUP + 0xA42F + 2 * slot, 1) & 0x3F;
+        for (unsigned i = 0; i < 5; i++)
+            pose->objects[slot][i] = (uint16_t)get16(replay_fields[i] + 2 * slot);
+    }
+    replay_blending = replay_valid;
+    replay_valid = 1;
+}
+
+static void apply_replay_pose(unsigned phase)
+{
+    const struct replay_pose *current = &replay_poses[replay_index];
+    const struct replay_pose *previous = &replay_poses[replay_index ^ 1];
+    for (unsigned i = 0; i < 3; i++)
+        put16(replay_anchor[i], phase == PS_STEPS ? current->anchor[i] :
+              blend(previous->anchor[i], current->anchor[i], replay_masks[i], phase));
+    for (unsigned slot = 0; slot < PS_OBJECT_SLOTS; slot++) {
+        if (!((current->slots[slot / 32] & previous->slots[slot / 32]) & (1u << (slot % 32))) ||
+            current->type[slot] != previous->type[slot])
+            continue;
+        for (unsigned i = 0; i < 5; i++) {
+            uint16_t to = current->objects[slot][i];
+            if (phase != PS_STEPS) {
+                uint16_t from = previous->objects[slot][i];
+                if (i < 3)
+                    to = blend(from, to, replay_masks[i], phase);
+                else
+                    to = (uint16_t)((to & 0xFF) | (blend(from >> 8, to >> 8, 0xFF, phase) << 8));
+            }
+            put16(replay_fields[i] + 2 * slot, to);
+        }
+    }
+}
+
+static void prepare_view(void)
+{
+    uint8_t mode = *at(PS_DGROUP + 0x9441, 1) ? 1 + *at(PS_DGROUP + 0x9468, 1) : 0;
+    if (!mode || !port_substep_view)
+        return;
+    if (mode != port_substep_view_mode || steps == 0) {
+        struct camera_controls live = {
+            (uint16_t)get16(0x945B), (uint16_t)get16(0x945D),
+            *at(PS_DGROUP + 0x9461, 1), *at(PS_DGROUP + 0x9462, 1)
+        };
+        camera_previous = mode == port_substep_view_mode ? camera_current : live;
+        camera_current = live;
+    }
+    if (mode != port_substep_view_mode)
+        replay_valid = replay_blending = 0;
+    port_substep_view_mode = mode;
+    if (mode == 2 && steps == PS_STEPS - 1) {
+        if (replay_cursor != (uint16_t)get16(0x16D0))
+            read_replay_pose();
+        else
+            replay_blending = 0; /* paused or waiting at the end of the replay */
+    }
+    if (port_substep_omit)
+        return;
+
+    /* The guest computes the orbit offset at 6D91, then updates the
+     * authoritative yaw before selecting the orientation at 7672. */
+    uint8_t *yaw = at(PS_DGROUP + 0x9461, 1);
+    uint8_t *distance = at(PS_DGROUP + 0x9462, 1);
+    camera_yaw_saved = *yaw;
+    camera_distance_saved = *distance;
+    *yaw = camera_draw.yaw = (uint8_t)blend(camera_previous.yaw, camera_current.yaw, 0xFF, steps);
+    *distance = (uint8_t)blend(camera_previous.distance, camera_current.distance, 0xFFFF, steps);
+    camera_draw.pitch = blend(camera_previous.pitch, camera_current.pitch, 0xFFFF, steps);
+    camera_draw.height = blend(camera_previous.height, camera_current.height, 0xFFFF, steps);
+    port_substep_view_draw = 1;
+    if (mode == 2 && replay_blending) {
+        /* The record is read on the step that commits a pass. */
+        unsigned phase = (steps + 1) % PS_STEPS;
+        apply_replay_pose(phase);
+        replay_borrowed = 1;
+    }
 }
 
 /* This run's ticks, 1..29. */
@@ -341,15 +471,17 @@ static void head_fixed(void)
     } else {
         uint16_t dt = (uint16_t)(now - last_now);
         if (dt >= port_substep_long) {   /* a long run (a load, the message box's wait): a whole */
+            port_substep_view_mode = 0;
             steps = 0;          /* pass, as the original's, its time not owed */
             debt = PS_TICKS;
             if (!dashed)
                 dash_owed = 1;  /* its dashboard comes in this run */
         } else {
             debt += (int32_t)dt * PS_STEPS;
-            if (restarted && port_substep_restart)
+            if (restarted && port_substep_restart) {
+                port_substep_view_mode = 0;
                 steps = 0;      /* the restart's run: a pass begins, its resets kept */
-            else if (++steps >= PS_STEPS)
+            } else if (++steps >= PS_STEPS)
                 steps = 0;
             else {
                 put_back_once();
@@ -525,12 +657,20 @@ int port_substep_hook(uint32_t id)
         return 0;
     case 21:                    /* 078C:023A, the main driving loop's world update */
         drive_update = port_substep == 2;
+        port_substep_view_active = drive_update && *at(PS_DGROUP + 0x9441, 1);
+        if (!port_substep_view_active)
+            port_substep_view_mode = 0;
         if (drive_update)
             port_substep_object_clock = steps == 0 ? 1 : 2;
         if (drive_update && port_substep_animation)
             port_substep_car_clock = steps == 0 ? 1 : 2;
         return 0;
     case 22:                    /* 078C:023F, leave shared scene code with its guest cadence */
+        if (replay_borrowed) {
+            apply_replay_pose(PS_STEPS);
+            replay_borrowed = 0;
+        }
+        port_substep_view_active = port_substep_view_draw = 0;
         drive_update = 0;
         port_substep_object_clock = 0;
         port_substep_car_clock = 0;
@@ -548,10 +688,19 @@ int port_substep_hook(uint32_t id)
             }
         }
         return 0;
-    case 24:                    /* 0E0A:762A, subsequent scene calls get the latest draw's state */
+    case 24:                    /* 0E0A:762A, restore material and advance the replay ring */
         if (contact_borrowed) {
             *at(PS_DGROUP + 0xBA4F, 1) = draw_material;
             contact_borrowed = 0;
+        }
+        if (!drive_update)
+            return 0;
+        if (port_substep_replay_clock && !whole_pass())
+            return 1;
+        if (port_substep_view_active && port_substep_view) {
+            replay_cursor = (uint16_t)get16(0x16D0);
+            for (unsigned i = 0; i < PS_OBJECT_SLOTS / 32; i++)
+                replay_slots[i] = 0;
         }
         return 0;
     case 25:                    /* 096F:11F9, the target as read by the grip calculation */
@@ -618,6 +767,25 @@ int port_substep_hook(uint32_t id)
             port_substep_wiper_undrawn = 0;
         }
         return 1;              /* skip the road draw */
+    case 33:                    /* 0E0A:762F, before the external camera's world position */
+        prepare_view();
+        return 0;
+    case 34:                    /* 0E0A:7632, restore the controls for the guest's follow logic */
+        *at(PS_DGROUP + 0x9461, 1) = camera_yaw_saved;
+        *at(PS_DGROUP + 0x9462, 1) = camera_distance_saved;
+        return 0;
+    case 35:                    /* 0E0A:7672, use the displayed yaw, pitch and height */
+        rt_r.ax = (uint16_t)(camera_draw.yaw << 8);
+        rt_r.bx = camera_draw.pitch;
+        rt_r.cx = camera_draw.height;
+        rt_r.dx = (uint16_t)((rt_r.dx & 0xFF00) | *at(PS_DGROUP + 0x9463, 1));
+        return 1;
+    case 36: {                  /* 0AAD:1614, note an object actually present in the record */
+        unsigned slot = rt_r.si / 2;
+        if (slot < PS_OBJECT_SLOTS)
+            replay_slots[slot / 32] |= 1u << (slot % 32);
+        return 0;
+    }
     }
     return 0;
 }

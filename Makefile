@@ -33,6 +33,7 @@ help:
 	@echo 'make substep-probe  the world in fifths of a pass against the original (open work 2e), a measurement; its restore check and plant'
 	@echo 'make substep-check  the sub-stepped world (port_substep.c) on the host image against the original over the same time: passes, clock, position, heading; then the plant'
 	@echo 'make wiper-check    compare the fixed-step wiper sweep and blade poses with the whole-pass cockpit'
+	@echo 'make view-check     check F5 camera motion and F10 replay with F9 pause and resume'
 	@echo 'make frame-cap      the frame cap on the host image: every driving pass 29 ticks or more, an uncapped control shorter; FRAME CAP PASS'
 	@echo 'make menu-spin      the select screen'"'"'s car turns one unit per PAL or NTSC field at three machine speeds; MENU SPIN PASS'
 	@echo 'make game-over-check compare the car preview before a race and after a last-life crash'
@@ -405,7 +406,10 @@ SUBSTEP_QUIT := $(HOST_PLAY_KEYS),@28000=esc,@28700=y
 # The fixed step also checks held left and crosses the original skid threshold.
 SUBSTEP_HOLD := @15000=enter,@16500=enter,@19000=a,@19300=a,@19600=a,@20000=up+
 
-.PHONY: game-over-check object-motion-check frame-cadence-check wiper-check
+.PHONY: game-over-check object-motion-check frame-cadence-check wiper-check view-check
+view-check: host
+	@$(ENV) ulimit -t 1400 && nice -n 10 python3 tools/view_check.py
+
 wiper-check: host
 	@$(ENV) ulimit -t 900 && mkdir -p tmp/work && \
 	probe=(python3 tools/substep_check.py --wipers --start 20 --keys '@15000=enter'); \

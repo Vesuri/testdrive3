@@ -645,6 +645,13 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_drive_end
 	xdef	rt_hle_substep_contact_begin
 	xdef	rt_hle_substep_contact_end
+	xdef	rt_hle_substep_view_prepare
+	xdef	rt_hle_substep_view_restore
+	xdef	rt_hle_substep_view_orientation
+	xdef	rt_hle_substep_replay_slot
+	xref	port_substep_view_active
+	xref	port_substep_view_draw
+	xref	port_substep_view_mode
 	xdef	rt_hle_substep_grip_target
 	xdef	rt_hle_substep_grip_state
 	xdef	rt_hle_substep_radar_depth
@@ -733,6 +740,7 @@ rt_hle_frame_drive_exit:
 	ifnd TD3_SYNC
 	clr.b	port_substep_frame_pending
 	endif
+	clr.b	port_substep_view_mode
 	clr.b	port_substep_omit	; EQ: run the original instruction
 	rts
 
@@ -894,6 +902,35 @@ substep:
 	tst.l	d7
 	rts
 .run:	cmp.w	d7,d7
+	rts
+
+rt_hle_substep_view_prepare:
+	tst.b	port_substep_view_active
+	beq.s	.run
+	moveq	#33,d7
+	bra.s	substep
+.run:
+	rts
+rt_hle_substep_view_restore:
+	tst.b	port_substep_view_draw
+	beq.s	.run
+	moveq	#34,d7
+	bra.s	substep
+.run:
+	rts
+rt_hle_substep_view_orientation:
+	tst.b	port_substep_view_draw
+	beq.s	.run
+	moveq	#35,d7
+	bra.s	substep
+.run:
+	rts
+rt_hle_substep_replay_slot:
+	tst.b	port_substep_view_active
+	beq.s	.run
+	moveq	#36,d7
+	bra.s	substep
+.run:
 	rts
 
 rt_hle_substep_road_end:
