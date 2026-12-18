@@ -243,12 +243,15 @@ window (`make dos-play`) ([source inventory](source-inventory.md)). The owner de
         advances in the cap wait and follows its timing, which differs with the
         draw schedule.
 
-   h. Match the owner's views of the flying car and the locomotive off its tracks
-      (2026-12-15) against the DOS reference once their route and viewpoint are known.
-      The fixed-step waypoint calculation now uses each object's start-of-pass
-      position. `make object-motion-check` compares traffic and train positions
-      at matched race times and omits one train car's saved x coordinate in its plant.
-      See "Traffic and train motion" and "DOS reference sightings" in
+   h. Match the owner's Amiga 0.1 views against the DOS reference. The recording
+      shows the blue car on Coast Hills at 07:05 (race clock 2:49, trip 12.4)
+      as the player turns back toward the road. On Valley Farms the player
+      passes the crossing gates at about race time 3:20, then turns northwest
+      toward the orange flatcar at 12:10–12:12 (race clock 3:36–3:38, trip 14.0–14.1).
+      Identify both vehicles at those viewpoints. The remembered Coast Hills
+      locomotive has no capture.
+      The fixed step now preserves later sections' vehicle route state once per
+      pass. See "Traffic and train motion" and "DOS reference sightings" in
       [source inventory](source-inventory.md).
 
 3. The speed work, biggest win first: towards the drawing and the present within a field on

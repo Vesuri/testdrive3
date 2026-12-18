@@ -214,12 +214,19 @@ class StepClock:
 
 def objects(keys, a):
     """Keep other vehicles within one original pass of motion on each axis."""
-    m = S.Machine(keys, a.start, a.tick)
+    m = S.Machine(keys, a.start, a.tick, section=a.section)
     h = m.h
+    if m.get(0xB06, 1) != a.section - 1 or m.get(0x86, 1) != 5:
+        raise SystemExit(f'SUBSTEP CHECK FAIL (objects): section {a.section} did not reach the drive')
     checkpoint = m.save()
     step_clock = StepClock(m)
-    models = {4: 0x30, 7: 0x2F, 23: 0x2E, 39: 0x12, 40: 0x14, 41: 0x13}
+    models = {
+        1: {4: 0x30, 7: 0x2F, 23: 0x2E, 39: 0x12, 40: 0x14, 41: 0x13},
+        2: {6: 0x2F, 29: 0x12, 30: 0x14, 31: 0x14, 32: 0x12, 33: 0x13, 34: 0x13},
+        3: {40: 0x12, 41: 0x13, 42: 0x14, 43: 0x12, 44: 0x14, 45: 0x13},
+    }[a.section]
     tag = ' (objects)' + (f' (plant {a.plant})' if a.plant else '')
+    print(f'Vehicle motion on course section {a.section}', flush=True)
 
     def sample():
         tables = struct.unpack('<640H', h.guest(DGROUP + 0xA42F, 1280))
@@ -258,6 +265,20 @@ def objects(keys, a):
         m.restore(checkpoint)
         h.e.write(h.syms['port_substep'], bytes([mode]))
         h.e.write(h.syms['port_substep_ticks'], b'\0')
+        if mode == 2 and a.plant == 'object-route':
+            for k in range(512):
+                entry = h.syms['ps_once'] + 6 * k
+                address, size = struct.unpack('>IH', h.mem(entry, 6))
+                if address == DGROUP + 0xAE31:
+                    # Recreate the missing countdowns for the last train slots.
+                    first_missing = 45
+                    shortened = 2 * (first_missing - 1)
+                    if size <= shortened:
+                        raise SystemExit('substep check: no later route countdowns to plant')
+                    h.e.write(entry + 4, struct.pack('>H', shortened))
+                    break
+            else:
+                raise SystemExit('substep check: no vehicle route countdowns to plant')
         route = [sample()]
         for _ in range(120):
             for _ in range(steps):
@@ -269,7 +290,7 @@ def objects(keys, a):
     original, fixed = routes
     matched = all(o[1] == f[1] and abs(S.signed(o[0] - f[0], 65536)) < 29
                   for o, f in zip(original, fixed))
-    if not matched or not 0 < drawn < 1200 or (a.plant and not plant_hits):
+    if not matched or not 0 < drawn < 1200 or (a.plant == 'object-x' and not plant_hits):
         print('SUBSTEP CHECK FAIL' + tag + ': unmatched clock or missing draw or plant coverage')
         return 1
     print(f'{original[-1][1] - original[0][1]:.1f} s of matched race time, {drawn}/1200 fixed steps drawn')
@@ -279,7 +300,8 @@ def objects(keys, a):
         limits = tuple(map(max, zip(*(distance(x, y) for x, y in zip(positions, positions[1:])))))
         errors = tuple(map(max, zip(*(distance(p, f[2][slot]) for p, f in zip(positions, fixed)))))
         print(f'slot {slot}: x/z/y errors {errors}, largest original pass {limits}')
-        changes_height = (a.start == 400 and slot == 4) or (a.start == 1008 and slot in (39, 40, 41))
+        changes_height = a.section == 1 and ((a.start == 400 and slot == 4)
+                                             or (a.start == 1008 and slot in (39, 40, 41)))
         if not any(limits[:2]) or (changes_height and not limits[2]):
             bad.append(f'slot {slot} did not cover the expected motion')
         if any(error > limit for error, limit in zip(errors, limits)):
@@ -1139,11 +1161,14 @@ def main() -> int:
     ap.add_argument('--ticks', type=int, default=2900)
     ap.add_argument('--plant', choices=['clock', 'pitch', 'dash', 'omit', 'keys', 'speed', 'level', 'long',
                                        'slope', 'scenery', 'near', 'restart', 'grade', 'shake', 'animation',
-                                       'contact', 'steering', 'radar', 'slope-target', 'drive-exit', 'object-x'])
+                                       'contact', 'steering', 'radar', 'slope-target', 'drive-exit',
+                                       'object-x', 'object-route'])
     ap.add_argument('--start-race', action='store_true')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--game-over', action='store_true', help='check the preview after a last-life crash')
     ap.add_argument('--objects', action='store_true', help='compare traffic and train motion with the original')
+    ap.add_argument('--section', type=int, choices=(1, 2, 3), default=1,
+                    help='course section for --objects')
     ap.add_argument('--budget', type=int, default=1_300_000_000, help='with --preview or --game-over, host instructions')
     ap.add_argument('--climb', action='store_true')
     ap.add_argument('--mode', choices=['f', 'fixed'], default='f')

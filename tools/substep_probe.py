@@ -81,7 +81,7 @@ def signed(v, m):
 
 
 class Machine:
-    def __init__(self, keys, start, tick):
+    def __init__(self, keys, start, tick, *, section=1):
         self.h = h = H.Host(H.ELF, H.TREE, tick)
         self.tick = tick
         _, segs, _ = H.elf_load(H.ELF)
@@ -89,7 +89,18 @@ class Machine:
         # guest RAM and the state block after it (RT_STATE_BYTES, src/runtime/runtime.h: the
         # interrupt flag G_IRQ among them), the C stack, and the heap to its end (ranges())
         self.fixed = data + [(H.BLOCK, H.BLOCK + H.GUEST_BYTES + 16), (H.STACK_TOP - 0x20000, H.STACK_TOP)]
+        if section != 1:
+            # 0000:0225 stores the initial course section in DS:0B06.
+            # Select it here so the original loader builds its scenery and object tables.
+            @U.CODE_CB
+            def select_section(*_):
+                h.e.reg_write(U.M68K['d0'], section - 1)
+
+            select = h.syms['T_00225']
+            choice = h.e.hook_range(U.HOOK_CODE, select_section, select, select)
         out = h.run(keys, f'{HEAD}#{start}', 20_000_000_000)
+        if section != 1:
+            h.e.unhook(choice)
         if not h.reached:
             raise SystemExit(f'substep probe: {HEAD}#{start} not reached: {h.stop_why or h.exit}')
         timed = [k for t, k in keys if t.startswith('@') and int(t[1:]) > out['ticks']]

@@ -830,6 +830,19 @@ timing under headroom in the emulator.
   Omitting the last train car's saved x coordinate in the plant reproduces
   the 20-unit height error seen before the fix. Its largest original height
   change in a pass was 12 (MEASURED).
+  Coast Hills and Valley Farms use different object slots from Scenic Coast.
+  The old rollback covered only the bytes seen changing on the Scenic Coast
+  traces. On Coast Hills, slot 29's waypoint countdown fell by 640 in ten
+  fixed steps while the whole-pass build subtracted 64 (MEASURED). In the
+  matched 24-second host runs the largest drift was 1,296 x units and 518
+  height units for Coast Hills slot 31, and 223 x, 235 z and 113 height units
+  for Valley Farms slot 45 (MEASURED). The rollback now preserves the flags,
+  headings, velocities, tile indices and countdowns for every non-player slot.
+  All twelve train vehicles match at each sampled pass boundary on the
+  same runs and in later windows spanning 2:44.4–3:08.4 on Coast Hills and
+  3:32–3:56 on Valley Farms (MEASURED). The later-section gate selects the
+  original section at 0000:0225 before the game's loader runs and plants the
+  missing rollback for the last Valley Farms train car.
 - **DOS reference sightings.** Natural DOSBox-X snapshots show the oncoming
   traffic in slot 4 varying in height from 1508 to 2696, with the white car
   visible in the cockpit view around the pass sampled as h35 on the 1,800-cycle
@@ -840,8 +853,21 @@ timing under headroom in the emulator.
   divided by eight (0E0A:51B0–51BA, DERIVED). A one-pass DOS replay with the
   camera placed at each recorded x/z reported local terrain heights of 336
   and 322 respectively in DS:BA39 (MEASURED). Foreground polygons obscure the
-  rails in the relocated train views. The owner's exact sightings still lack
-  matched captures.
+  rails in the relocated train views. A pinned recording of Amiga 0.1 on
+  the owner's A1200 with a 68040 at 40 MHz shows the Coast Hills blue car at
+  07:05 and the Valley Farms flatcar at 12:10–12:12
+  ([recording hash](../manifest/recordings.sha256)). Starting those sections
+  in DOS with only the initial section selector changed places their trains
+  in slots 29–34 and 40–45 (MEASURED). Starting the player at x 29214, z 12620
+  facing north in a separate Valley Farms fixture shows the gates, trees and
+  lamp from the approach at race time 3:18. The crossing is in tile (28, 12),
+  with tile coordinates counted from the world origin (DERIVED). In a replay
+  of 1,085 original object updates (217 seconds at five passes per second),
+  the original renderer shows the Valley Farms flatcar in slot 44 on the rails
+  from x 28270, z 14275, heading northwest. Disabling slot 44 removes that
+  flatcar from the view (MEASURED). The player's recorded viewpoint and the
+  identity of the flatcar in the recording still need verification, along with
+  the blue car and the separately reported locomotive sighting.
 
 ## Copy protection
 

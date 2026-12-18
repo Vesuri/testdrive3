@@ -165,9 +165,8 @@ static uint16_t radar_depth(uint32_t point)
     return (uint16_t)(((major << 16) / divisor) + point_delta(0x24B8 + point, 0x9454));
 }
 
-/* The once-a-pass spans' host bytes, found once for the guest RAM in use (rt_guest is set again
- * only by a restart); a span of 1, 2 or 4 bytes is one move (unaligned word and long moves are
- * the 68020's), the rest bytes (open work 3f: 120 spans of 262 bytes a step, 63 of one byte). */
+/* Find the once-a-pass spans in the current guest RAM. Single words and longs use one
+ * move on the 68020. Larger spans use the platform's bulk copy. */
 static uint8_t *once_at[PS_ONCE_COUNT];
 static const uint8_t *once_base;
 
@@ -193,8 +192,7 @@ static inline void span_copy(uint8_t *d, const uint8_t *s, uint16_t n)
         __asm__ volatile("move.l %1,%0" : "=m"(*(rt_u32 *)d) : "m"(*(const rt_u32 *)s));
         break;
     default:
-        for (uint16_t j = 0; j < n; j++)
-            d[j] = s[j];
+        __builtin_memcpy(d, s, n);
     }
 }
 

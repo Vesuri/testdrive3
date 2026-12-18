@@ -211,7 +211,8 @@ host: build/host/td3.elf
 
 # A development run, not a gate: the start, the select screen's two Enters (the code-wheel
 # question bypassed), out of Park and the accelerator, to the 200th driving pass.
-HOST_PLAY_KEYS := @15000=enter,@16500=enter,@19000=a,@19300=a,@19600=a$(shell for t in $$(seq 20000 150 26000); do printf ',@%s=up' $$t; done)
+HOST_START_KEYS := @15000=enter,@16500=enter,@19000=a,@19300=a,@19600=a
+HOST_PLAY_KEYS := $(HOST_START_KEYS)$(shell for t in $$(seq 20000 150 26000); do printf ',@%s=up' $$t; done)
 host-play: host
 	@mkdir -p tmp/work
 	@$(ENV) ulimit -t 1500; nice -n 10 python3 tools/host_play.py --budget 3000000000 \
@@ -415,12 +416,19 @@ game-over-check: host
 object-motion-check: host
 	@$(ENV) ulimit -t 900 && mkdir -p tmp/work && \
 	probe=(python3 tools/substep_check.py --objects --keys '$(HOST_PLAY_KEYS)'); \
+	later=(python3 tools/substep_check.py --objects --keys '$(HOST_START_KEYS)'); \
 	nice -n 10 "$${probe[@]}" --start 400 && \
 	nice -n 10 "$${probe[@]}" --start 1008 && \
+	nice -n 10 "$${later[@]}" --section 2 && \
+	nice -n 10 "$${later[@]}" --section 3 && \
 	if nice -n 10 "$${probe[@]}" --start 1008 --plant object-x > tmp/work/object-x-plant.log; then \
 		echo 'object x plant: escaped'; exit 1; \
 	fi && \
-	grep '^  slot 41 exceeds one original pass of motion' tmp/work/object-x-plant.log
+	grep '^  slot 41 exceeds one original pass of motion' tmp/work/object-x-plant.log && \
+	if nice -n 10 "$${later[@]}" --section 3 --plant object-route > tmp/work/object-route-plant.log; then \
+		echo 'object route plant: escaped'; exit 1; \
+	fi && \
+	grep '^  slot 45 exceeds one original pass of motion' tmp/work/object-route-plant.log
 
 substep-check: host
 	@$(ENV) ulimit -t 6000; ok=0; pids=; \
