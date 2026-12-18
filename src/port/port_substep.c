@@ -20,6 +20,10 @@
 #include "runtime.h"
 #include "port_substep.h"
 
+#ifndef TD3_SYNC
+void plat_td3_wait_for_display(void);
+#endif
+
 #define PS_TICKS 29             /* PORT_FRAME_CAP_TICKS (port_entry.i): the original's pass */
 /* The longest run whose time is owed, 1 s of the game's 145.65 ticks a second: a slow machine's
  * frame up to it is caught up in full (its world at true speed, few frames); a longer one is a
@@ -68,7 +72,10 @@ uint8_t port_substep_car_clock; /* 0: guest cadence, 1: first fixed step, 2: lat
 uint8_t port_substep_object_clock; /* same phases, independent of the car animation */
 uint8_t port_substep_object_borrowed;
 uint16_t port_substep_scaled = 0xFFFF; /* bit n clear (a harness's plant): hook n not taken f */
-uint32_t port_substep_frames;    /* drawn runs ended (the frame end told the runtime: rt_video_frame) */
+uint32_t port_substep_frames;    /* drawn runs ended */
+#ifndef TD3_SYNC
+uint8_t port_substep_frame_pending;
+#endif
 
 static uint8_t once_saved[PS_ONCE_BYTES];
 static uint8_t started;
@@ -279,6 +286,28 @@ static void slope_step(void)
     put16(0xBC91, slope_pass);
 }
 
+/* The guest has copied the road and finished the dashboard. Publish before its
+ * clock wait, which can otherwise keep a completed frame out of the VBL. The
+ * next head also covers a drawn step that returned by another path. The sync
+ * host has no Amiga handoff and keeps the loop head as its capture boundary. */
+#ifdef TD3_SYNC
+static inline
+#endif
+void port_substep_finish_frame(void)
+{
+#ifndef TD3_SYNC
+    port_substep_frame_pending = 0;
+#endif
+#ifndef TD3_PLANT_FRAME_END
+#ifndef TD3_SYNC
+    if (rt_present_due)
+        plat_td3_wait_for_display();
+#endif
+    rt_video_frame();
+#endif
+    ++port_substep_frames;
+}
+
 /* The fixed step's head: the game time since the last head (DGROUP:00A0, its ticks) owed in
  * tenths of a tick, this run's step of 2.9 ticks taken from it; the once-a-pass changes kept
  * every tenth step, or after a run of PS_LONG ticks or more (a load, the message box's
@@ -293,18 +322,12 @@ static void slope_step(void)
 static void head_fixed(void)
 {
     uint16_t now = (uint16_t)get16(0x00A0);
-    /* The last run drew: its frame (the 3D view, the dashboard and the wheel, each through its
-     * own driver calls) is finished here, at the loop's head, so the runtime presents it once
-     * (rt_video_frame; frames at most a second apart, its driver returns present nothing
-     * meanwhile). Without it every driver return of the run published a present, the dashboard's
-     * included, and each present converts the rows changed since its own buffer's last
-     * conversion: the 3D view twice a frame (open work 3b). */
-    if (started && !port_substep_skip) {
-#ifndef TD3_PLANT_FRAME_END   /* the frames' check's plant (tests/amiga_smoke.py): no frame end */
-        rt_video_frame();
+#ifdef TD3_SYNC
+    if (started && !port_substep_skip)
+#else
+    if (port_substep_frame_pending)
 #endif
-        ++port_substep_frames;
-    }
+        port_substep_finish_frame();
     if (!started) {
         started = 1;
         debt = 0;
@@ -350,6 +373,9 @@ static void head_fixed(void)
     port_substep_skip = port_substep_alone && debt >= PS_TICKS && undrawn < PS_LONG * PS_STEPS / PS_TICKS;
     undrawn = port_substep_skip ? undrawn + 1 : 0;
     port_substep_omit = port_substep_skip;
+#ifndef TD3_SYNC
+    port_substep_frame_pending = !port_substep_skip;
+#endif
     dashed = 0;
     if (port_substep_skip) {
         port_substep_cap = 0;

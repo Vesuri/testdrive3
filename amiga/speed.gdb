@@ -6,22 +6,7 @@
 # a1200-030 with the MMU off (aprof refuses an MMU model). The profile goes to
 # ../tmp/work/speed.txt (from amiga/, gdb's directory); the delays' count before and after
 # shows no crash fell in the window.
-source drive.gdb
-monitor fields 100
-monitor key 20 1
-monitor fields 4
-monitor key 20 0
-monitor fields 15
-monitor key 20 1
-monitor fields 4
-monitor key 20 0
-monitor fields 15
-monitor key 20 1
-monitor fields 4
-monitor key 20 0
-monitor fields 20
-monitor key 4c 1
-monitor fields 100
+source drive-throttle.gdb
 printf "TD3_SPEED_OFF %x\n", &po_tick
 printf "TD3_SPEED_BEFORE delays %u\n", *(unsigned int *)&port_tick_delay_calls
 monitor aprof start

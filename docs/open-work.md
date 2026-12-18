@@ -17,10 +17,6 @@ Compare handling and event timing with DOS over the same elapsed game time
 using `make substep-check`. Aim for a fresh frame every PAL field with enough
 CPU headroom. [Frame rate decision](design.md)
 
-- **2e. Repeated PAL fields.** Trace the queue and vertical-blank handoff
-  under extra CPU headroom. Check camera motion across bends and segment
-  boundaries against displayed frames and the race clock.
-  [Fixed-step measurements](source-inventory.md#the-fixed-step)
 - **2f. Fidelity beyond the tested routes.**
   - **Deferred.** Sample terrain for a pass that finishes without a draw.
     When revisiting the experimental query, measure combining the bounds and

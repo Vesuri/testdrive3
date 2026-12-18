@@ -43,6 +43,7 @@ help:
 	@echo 'make amiga-fixed    the Amiga image with the fixed step at another FIXED_TICKS=<n> (the least ticks a frame; 0, the default image'"'"'s), build/amiga-fixed-<n>/out/Td3.exe'
 	@echo 'make amiga-pass     the Amiga image with the original'"'"'s pacing, a whole pass a frame, build/amiga-pass/out/Td3.exe'
 	@echo 'make smoke          gate 5 smoke: headless on a1200-030 into the drive, 30 passes of T_0794A (TD3_SMOKE_OK), the joystick (TD3_JOY_OK), the quit to the Shell (TD3_QUIT_OK), then the plants'
+	@echo 'make frame-cadence-check  verify the PAL driving handoff with extra emulated CPU headroom'
 	@echo 'make package        build and verify the alpha installer archive in dist/'
 	@echo 'make preinstalled   the owner'"'"'s preinstalled copy in dist/ (real Installer 43, Test Drive II sounds; never published)'
 	@echo 'make amiga-play     play the Amiga image in an FS-UAE window (a1200-030; AMIGA_CPU=68040 or 68060 for another preset)'
@@ -403,7 +404,25 @@ SUBSTEP_QUIT := $(HOST_PLAY_KEYS),@28000=esc,@28700=y
 # The fixed step also checks held left and crosses the original skid threshold.
 SUBSTEP_HOLD := @15000=enter,@16500=enter,@19000=a,@19300=a,@19600=a,@20000=up+
 
-.PHONY: game-over-check object-motion-check
+.PHONY: game-over-check object-motion-check frame-cadence-check
+frame-cadence-check: amiga
+	@$(ENV) ulimit -t 900 && mkdir -p tmp/work build/amiga-plant-cadence && \
+	if [ ! -e build/amiga-plant-cadence/Makefile ]; then \
+		ln -s ../../amiga/Makefile build/amiga-plant-cadence/Makefile; \
+	fi && \
+	nice -n 10 $(MAKE) -s -C build/amiga-plant-cadence -j"$$AMIGA_JOBS" REPO=../.. \
+		PLANT_VASMFLAGS=-DTD3_PLANT_FRAME_AT_HEAD && \
+	export AMIGA_SETUP=a1200-030 NTSC=0 SOUND=0 SDL_AUDIODRIVER=dummy WINDOW=none WARP=1 DETERMINISTIC=1 \
+		EXTRA_ARGS='--uae_mmu_model=0 --uae_cpu_frequency=400000000' && \
+	probe=(nice -n 10 python3 tools/gate_launch.py amiga/debug.sh frame-cadence.gdb); \
+	"$${probe[@]}" > tmp/work/frame-cadence.log 2>&1 && \
+		grep '^TD3_CADENCE_OK$$' tmp/work/frame-cadence.log || { tail -n 40 tmp/work/frame-cadence.log; exit 1; }; \
+	if TD3_ELF=../build/amiga-plant-cadence/out/Td3.elf "$${probe[@]}" ../build/amiga-plant-cadence/out/Td3.exe \
+		> tmp/work/frame-cadence-plant.log 2>&1; then \
+		echo 'frame cadence plant: escaped'; exit 1; \
+	fi; \
+	grep '^TD3_CADENCE_FAIL a repeated PAL field$$' tmp/work/frame-cadence-plant.log
+
 game-over-check: host
 	@$(ENV) ulimit -t 900 && mkdir -p tmp/work && \
 	probe=(python3 tools/substep_check.py --game-over --tick 30000 --budget 2400000000 --keys '$(SUBSTEP_HOLD),@27000=left+'); \

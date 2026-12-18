@@ -579,8 +579,7 @@ void Td3::beginIO()
     // the DAC and rows the VGA would show now, and the queued list shown (at most
     // three fields).
     rt_video_flush();
-    for (uint32_t until = amiga_frames + 3; display->queue.pending >= 0 && amiga_frames < until;) {
-    }
+    waitForDisplay();
     Disable();
     AmigaHardware::setInterrupts(INTF_ALL, false);
     restoreVectors();
@@ -639,6 +638,22 @@ void Td3::endIO()
 #endif
     AmigaHardware::setInterrupts(TAKEOVER_INTERRUPTS, true);
     Enable();
+}
+
+// Give a completed buffer its next VBL before reusing the back bitmap. A late
+// conversion can straddle a VBL, leaving that buffer queued with another present
+// already due. Withdrawing it then can leave the next VBL empty as well.
+void Td3::waitForDisplay()
+{
+    const uint32_t began = amiga_frames;
+    while (display->queue.pending >= 0 && amiga_frames - began < 3) {
+    }
+}
+
+extern "C" void plat_td3_wait_for_display(void)
+{
+    if (Td3::active)
+        Td3::active->waitForDisplay();
 }
 
 // A complete palette is built only in the withdrawn back list. Palette-only

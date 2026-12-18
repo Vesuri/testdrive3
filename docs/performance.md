@@ -21,7 +21,7 @@ Within each pair, both runs started from the same straight-running checkpoint
 on Coast Hills. One run held Right and the control kept its steering centred.
 The DOS pair used the right-answer route from `make ref`, with eight
 accelerator taps and Right at the second loop head after the last tap's
-release. The Amiga pairs used the default fixed-step build and the setup from
+release. The Amiga pairs used the fixed-step build at `26f3d52` and the setup from
 `amiga/speed.gdb`, with Right injected 125 PAL fields into held throttle. The
 cars were moving at different speeds across the setups. The 400 MHz setting
 supplies extra emulated CPU headroom.
@@ -46,6 +46,39 @@ bits cleared at 096F:01A4–01AA, then copies it to DS:944E at 0E0A:767E
 heading 69 units into the turn while the camera still faced straight ahead.
 On the third, the camera had turned 128 units and the road changed.
 
+### PAL field handoff
+
+The fixed-step drive now publishes the completed road and dashboard before the
+guest's clock wait at 078C:0323. In the old loop, one road copy finished at PAL
+line 200, but the clock wait held conversion until line 284. The bitmap was
+queued on line 3 of the next field, after the vertical blank had found an empty
+queue. The next conversion withdrew it. A driving frame now gives a pending
+bitmap a chance to reach vertical blank when another present is already due.
+
+The trace matched the completed camera pose to the queue and copper handoff
+serials. The runs used the PAL `a1200-030` preset with the MMU off and the
+listed emulated CPU clocks. The same input scripts held the throttle on Coast
+Hills, with steering inputs in the turn samples (MEASURED).
+
+| Route | PAL fields | Shown before | Shown now | Game ticks and race clock advance now |
+|---|---:|---:|---:|---:|
+| Straight, 200 MHz | 450 | 430 | 448 | 1,313 ticks, 9.0 s |
+| Turn, 200 MHz | 365 | 348 | 362 | 1,065 ticks, 7.2 s |
+| Straight, 400 MHz | 450 | 435 | 450 | 1,313 ticks, 9.0 s |
+| Turn, 400 MHz | 365 | | 365 | 1,065 ticks, 7.4 s |
+
+On the 400 MHz turn, scenery changed at the displayed fields 318 and 325.
+Horizontally the camera advanced 19 units at each boundary and yaw held its
+value. Across the route, the largest changes between adjacent displayed
+fields were 64 yaw units, 2 pitch units, and 41 and 2 units in the horizontal
+coordinates. A PAL field can still repeat when conversion finishes after its
+vertical blank, as in the 200 MHz samples.
+
+`make frame-cadence-check` showed 350 of 350 buffers across the turn and
+scenery transitions, with 1,021 game ticks and 35 fifths on the race clock.
+The plant published at the next loop head and showed 341 buffers over the
+same fields and game ticks.
+
 ### Rendering and world hooks
 
 These measurements were taken at the corresponding changes. Each row uses its
@@ -54,7 +87,7 @@ own matched comparison image (MEASURED).
 | Path | Implementation and validation | Profile result |
 |---|---|---|
 | Retrace wait | The hook at 0C15:17CB skips the frame routine's bit 3 polling at 3DAh. | 72 frames against 66 over 450 fields. The hook removed 58,286 status reads. The poll took 7.0% in the baseline. |
-| Frame present | The drawn step's next loop head and the native tick delay end the frame with `rt_video_frame`. The dashboard's writes and the world present together. The shake fixture checks presents against drawn frames and catches the `frameend` plant. | 81 frames in both runs against 72 and 75. Presents fell from 151 to 82. |
+| Frame present | Grouped the dashboard and road pixels into one publication per drawn step. The native tick delay also publishes modal drawing. The shake fixture checks presents against drawn frames and catches the `frameend` plant. | 81 frames in both runs against 72 and 75. Presents fell from 151 to 82. |
 | Depth sort | The native sorter at 0E0A:7A05 matched registers and guest RAM for all 814 calls in `make native-check`, including both exits. | 86 frames in both runs against 81. |
 | Fixed-step bookkeeping | The native hook divides each object's movement by ten with the signed remainder carried per slot. `save_once` and `put_back_once` resolve the addresses of the restore spans once for the current guest RAM. | The movement hook ran 12,177 times. Bookkeeping fell from 4.2% to under 2.9%, with 91 frames in both runs against 86. |
 | Projection | The native projection at 0E0A:384B matched all 466 calls in `make native-check`. | Own time fell from 6.9% to 2.9%. The runs drew 94 and 97 frames against 91. |

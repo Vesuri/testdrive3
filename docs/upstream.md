@@ -104,6 +104,7 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `amiga/smoke.gdb` | Ultima Underworld `amiga/diag_smoke.gdb` at be7b027 | the pair search's native runs counted (`TD3_SMOKE_PAIRS`) |
 | `tests/amiga_smoke.py` | Ultima Underworld `tests/test_amiga_smoke.py` at be7b027 | the `pair` plant (`TD3_PLANT_PAIR`) |
 | `src/platform/amiga/Td3.cpp` | Ultima Underworld `src/platform/amiga/Uw.cpp` at be7b027 | the present from the runtime's view (RT_PRESENT_PATCH with RT_PRESENT_PATCH_COMPARE), each changed rectangle converted by AmigaXDev's reversed Kalms kernel in place of `c2p1x1_8_c5_bm` and the frame copy |
+| `src/platform/amiga/Td3.cpp`, `Td3.h` | Ultima Underworld `src/platform/amiga/Uw.cpp`, `Uw.h` at be7b027 | reuse the I/O handoff wait when a completed driving frame would otherwise withdraw the buffer queued for the next vertical blank |
 | `amiga/Makefile` | Ultima Underworld `amiga/Makefile` at be7b027 | `DisplayC2P.o` (the reversed Kalms adapter, its files and NDK include verified against their pins) in place of `c2p1x1_8_c5_bm.o` |
 | `tools/install-data/install.c` | Secret Weapons of the Luftwaffe `tools/install-data/install.c` at 05b56c9 | adapted: the seven Amiga Test Drive II sound files by size and SHA-256 from the drawer or its data drawer, in place of the Air Combat Classics disks and `sfx.rsc` |
 | `tools/install-data/Makefile` | Secret Weapons of the Luftwaffe `tools/install-data/Makefile` at 05b56c9 | adapted: `Td3InstallTD2`, no blast or setjmp |

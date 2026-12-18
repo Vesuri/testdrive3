@@ -554,33 +554,20 @@ transfers and far transfers whose segment field is a relocated word:
 
 The default Amiga image advances the world by a tenth of the original driving pass per
 loop. It accumulates game time in tenths of an IRQ0 tick and takes 29 of those per step.
-It leaves the drawing out while another step is owed and presents the drawn step at the
-next loop head. The frame floor defaults to zero. It catches up a slow frame for up to
-146 game ticks and treats longer waits as modal rather than owing that time. The original
-pacing is available with `make amiga-pass`. The scaled motion and the state saved until
-a pass completes are in `src/port/port_substep.c` and `annotations/substep-state.csv`.
+It leaves the drawing out while another step is owed and publishes a drawn step
+before the guest waits for the clock at 078C:0323. The frame floor defaults to zero.
+It catches up a slow frame for up to 146 game ticks and treats longer waits as modal.
+The original pacing is available with `make amiga-pass`. The scaled motion and
+the state saved until a pass completes are in `src/port/port_substep.c` and
+`annotations/substep-state.csv`.
 The dashboard, steering wheel, discrete key dispatch and nearby-object check keep their
 once-a-pass cadence. The scenery tables are built in drawn steps.
 
 On `a1200-030` the race clock advanced by 45 fifths of a second over a 450-field
 uninterrupted drive (9 seconds PAL and 1,313 game ticks, MEASURED).
 
-On the default image, a scripted straight drive with throttle held was sampled
-at every PAL field for 450 fields. `a1200-040` showed 124 frames (13.8 FPS) and
-`a1200-060` showed 130 (14.4 FPS). In each run the displayed frame count equalled
-the drawn step count, the longest run without a fresh display was four fields,
-and the race clock advanced 45 fifths over 1,313 game ticks (MEASURED in FS-UAE).
-The 68060 preset's CPU model does not reproduce accelerator timing.
-In a separate CPU-headroom check with the `a1200-030` preset and the MMU off,
-the 50 MHz run queued and showed 103 frames in 450 fields. With the emulated
-CPU clock raised to 200 MHz it queued 448 and showed 425 (47.2 FPS, MEASURED).
-These are independent counts at the Amiga display queue and the vertical-blank
-handoff. The 25 vertical blanks without a new frame had no buffer pending.
-The counter for deferrals past the beam deadline never incremented. At 400 MHz
-the first 300 fields produced 302 drawn steps and 288 shown frames (48.0 FPS),
-including two 50-field windows with a new frame every field. The debugger lost
-the connection before the planned 450 fields. The higher clocks exercise the
-timing under headroom in the emulator.
+The [PAL field handoff measurements](performance.md#pal-field-handoff) relate
+draw completion and the race clock to the camera pose the copper shows.
 
 - **Preview after game over.** At the last-life branch (0E0A:0489), the game
   sets DS:008A to 3. This bypasses the driving loop's frame copy at 078C:0285,
@@ -1085,8 +1072,10 @@ marked). Image offsets of `TD3.EXE`.
 The AGA display check decodes the shown buffer using its copper list, bitplane
 pointers, moduli and BPLCON3 palette bank and LOCT bits. It compares all 64,000
 pixels and 256 colours against the guest frame and DAC. A one-field emulator
-profile also checks the video itself. A present withdraws the previously queued
-buffer. The smoke check allows a queued buffer to wait up to four fields since
+profile also checks the video itself. If a driving frame closes with a present
+due and a completed bitmap pending, the next vertical blank gets a chance to
+show that bitmap before conversion reuses it. Other presents can coalesce.
+The smoke check allows a queued buffer to wait up to four fields since
 the drive began. The measured `a1200-030` run waited one field. Dropping three of
 four queued buffers was caught.
 

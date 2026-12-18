@@ -83,6 +83,10 @@ PORT_HLE_XREF	macro
 	xref	rt_fields
 	xref	port_substep
 	xref	port_substep_cap
+	ifnd TD3_SYNC
+	xref	port_substep_frame_pending
+	xref	port_substep_finish_frame
+	endif
 	xref	port_substep_skip
 	xref	port_substep_omit
 	xref	smc_lo
@@ -144,6 +148,17 @@ PORT_FRAME_CAP_TICKS	equ	29		; 145.65 Hz / 29 = 5.02 passes a second (owner, 202
 ; the original's 5 ends the wait at the cap (AX raised to 5 for the guest's compare: a value
 ; the original has there whenever its wait ends, and the head reads only AL's load at 008A).
 rt_hle_frame_cap:
+	ifnd TD3_SYNC
+	ifnd TD3_PLANT_FRAME_AT_HEAD
+	; Publish once, before the guest spins on its clock.
+	tst.b	port_substep_frame_pending
+	beq.s	.wait
+	movem.l	d0-d1/a0-a1,-(a7)	; guest values in caller-saved registers
+	jsr	port_substep_finish_frame
+	movem.l	(a7)+,d0-d1/a0-a1
+.wait:
+	endif
+	endif
 	tst.b	port_frame_cap
 	beq.s	.eq
 	moveq	#PORT_FRAME_CAP_TICKS,d7
@@ -680,6 +695,9 @@ rt_hle_frame_site_copy:
 	rts
 rt_hle_frame_drive_exit:
 	; Game over can leave before the frame copy. The preview shares the drawing routines.
+	ifnd TD3_SYNC
+	clr.b	port_substep_frame_pending
+	endif
 	clr.b	port_substep_omit	; EQ: run the original instruction
 	rts
 
@@ -895,7 +913,7 @@ rt_hle_tick_delay:
 
 ; The select screen's frame end (annotations/hle.csv menu_frame): at its loop's head (01EE:170D)
 ; the last pass's car view and selection box are drawn, so the runtime presents them once
-; (rt_video_frame), as the drive's head does (port_substep.c); without it every driver return
+; (rt_video_frame), as the drive does (port_substep.c); without it every driver return
 ; published a present, and each converted the rows changed since its own buffer's last
 ; conversion, the car view twice a frame. Then sample the angle for the new draw, after any
 ; wait or conversion for the last frame. Set both the target and the rendered yaw so the
