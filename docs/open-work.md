@@ -17,10 +17,6 @@ Compare handling and event timing with DOS over the same elapsed game time
 using `make substep-check`. Aim for a fresh frame every PAL field with enough
 CPU headroom. [Frame rate decision](design.md)
 
-- **2d. Steering latency.** Measure paired runs from the same state. Record
-  when the guest reads the key, the car starts turning, and the turn first
-  appears on screen. The reference draws after a pass lasting 24–50 game
-  ticks at 1,800 cycles (MEASURED).
 - **2e. Repeated PAL fields.** Trace the queue and vertical-blank handoff
   under extra CPU headroom. Check camera motion across bends and segment
   boundaries against displayed frames and the race clock.

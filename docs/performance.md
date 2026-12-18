@@ -15,6 +15,37 @@ about 22% of the time, and draw calls took about 76%. Each drawn frame took
 4.8 fields. In the crash sample, the original's 40 one-tick delays at
 078C:0124 accounted for 19% of the time.
 
+### Steering latency
+
+Within each pair, both runs started from the same straight-running checkpoint
+on Coast Hills. One run held Right and the control kept its steering centred.
+The DOS pair used the right-answer route from `make ref`, with eight
+accelerator taps and Right at the second loop head after the last tap's
+release. The Amiga pairs used the default fixed-step build and the setup from
+`amiga/speed.gdb`, with Right injected 125 PAL fields into held throttle. The
+cars were moving at different speeds across the setups. The 400 MHz setting
+supplies extra emulated CPU headroom.
+
+| Setup | First read of Right | First heading change | First completed road frame with changed pixels |
+|---|---:|---:|---:|
+| Pinned DOSBox-X, fixed 1,800 cycles | 97 ms | 245 ms | 740 ms, third VGA copy |
+| PAL `a1200-040` | Field 2 | Field 2 | Field 11, third shown buffer |
+| PAL `a1200-030`, MMU off, 400 MHz | Field 2 | Field 2 | Field 11, tenth shown buffer |
+
+The input probe reads DS:9112 at 0E0A:0710. The heading probe reads DS:1246
+after the update at 096F:1289. The road crop is rows 40–99. DOS snapshots
+capture it at 078C:028A after the VGA copy. The Amiga probe follows each buffer
+from `amiga_display_queued` to `amiga_display_shown` and compares the shown
+bitplanes. Before the first changed frame, the road crops matched the
+controls pixel for pixel. At the first change, 2,301 pixels differed on DOS,
+1,864 on the 040 and 1,236 in the headroom run (MEASURED).
+
+The guest sets camera yaw from the previous target heading, with the low six
+bits cleared at 096F:01A4–01AA, then copies it to DS:944E at 0E0A:767E
+(DERIVED). On the 040, the second shown buffer was drawn with the car's
+heading 69 units into the turn while the camera still faced straight ahead.
+On the third, the camera had turned 128 units and the road changed.
+
 ### Rendering and world hooks
 
 These measurements were taken at the corresponding changes. Each row uses its
