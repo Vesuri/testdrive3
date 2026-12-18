@@ -123,6 +123,33 @@ marks at the stores are a candidate for measurement.
   68k instructions from the compares at 39B4–39CB by using the known BP
   immediate. The share at 397B became 6.75% and 6.76% against 6.87% and 6.80%.
   Frame counts of 107 and 109 against 105 and 108 were within the runs' spread.
+  See the [translation experiments](#translation-experiments) for the later profiles.
+
+### Translation experiments
+
+Scratch builds of the fixed-step port ran the same held-throttle
+script on `a1200-030` with its MMU off. Each window covered 450 PAL fields
+(9 seconds). CPU time below comes from the affected instruction addresses,
+normalized to the smaller execution count at each compared site (MEASURED).
+The three uncapped baseline runs drew 103, 104 and 104 frames.
+
+| Experiment | CPU work saved per window | Frames drawn |
+|---|---:|---:|
+| Decode BP once for the three subtractions after 0E0A:39DA | 3.7 ms at about 9,700 visits | 103, 103 |
+| Double SI/DI in the address register at 18 shifts whose flags are dead | 46–47 ms at 348,000–356,000 visits | 93, 104 |
+| Calculate dirty columns only for single-row VRAM spans, sharing the row offset | 7.1–7.3 ms at about 16,000 marks | 103, 103 |
+| Double SI/DI with a six-byte `lea` to keep the linked addresses identical | 1.8 ms at 356,195 visits | 103, 103 |
+
+With a diagnostic minimum of 24 guest ticks between draws, all builds
+showed 54–55 buffers while the clock advanced 1,312–1,313 ticks. The local
+savings persisted at that cadence. The live samples' end-of-window positions
+varied, including between controls, so the table measures the affected
+instructions and the draw counts separately. The uncapped candidates drew
+at most 104 frames.
+
+The emitted BP and SI/DI sequences matched the original x86 register results
+over 256 states per sequence in Unicorn. A wrong subtraction source and a
+wrong shift result each failed this comparison.
 
 ## Audio
 
