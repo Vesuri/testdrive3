@@ -38,8 +38,6 @@ Reduce the cost of drawing and presenting a frame on `a1200-030`. Use
 
 - **3g. World routines.** Revisit the object update at 0E0A:4F9A and the
   point rotation at 0E0A:7552 after reducing the translation overhead in 3i.
-- **3h. Audio cost.** Share the audio profile with AmigaXDev for work on
-  `fm_field`, channel levels, and the music driver's OPL writes.
 - **3i. Translation overhead.** Work with AmigaXDev on the drawing loops at
   0E0A:313D and 397B and the cost of `rt_vram_mark`. Remaining opportunities
   include `sub reg,bp` after `mov bp,[mem]` at 39DA and SI/DI arithmetic on
