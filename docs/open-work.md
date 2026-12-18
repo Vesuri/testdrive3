@@ -38,6 +38,3 @@ Reduce the cost of drawing and presenting a frame on `a1200-030`. Use
 
 - **3g. World routines.** Revisit the object update at 0E0A:4F9A and the
   point rotation at 0E0A:7552.
-- **3i. Translation overhead. Deferred.** The measured savings in the
-  drawing loops and `rt_vram_mark` yielded no repeatable frame-rate gain on
-  `a1200-030`. [Translation experiments](performance.md#translation-experiments)
