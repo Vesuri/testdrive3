@@ -1,5 +1,5 @@
  Test Drive III: The Passion for the Amiga
- Version 0.1 (17.12.2026)
+ Version 0.2 (19.12.2026)
 
  THIS PACKAGE COMES WITHOUT WARRANTY OF ANY KIND. YOU ASSUME THE RISK OF
  USING IT AND THE COST OF ANY REPAIR OR RECOVERY.
@@ -46,7 +46,7 @@
     Ad Lib/Sound Blaster, then save. Make the installed directory,
     including TD3.CFG, accessible to the Amiga.
 
- 2. Extract TestDrive3-0.1.lha and open the TestDrive3 Install drawer.
+ 2. Extract TestDrive3-0.2.lha and open the TestDrive3 Install drawer.
     Double-click Install, choose a parent drawer and select the
     installed DOS TD3 directory when asked. The installer checks the
     game files and puts them in TestDrive3/data. A compatible existing
@@ -82,4 +82,12 @@
 
  History
  -------
+ 0.2 (19.12.2026)
+ - Smoother driving when the Amiga can keep up.
+ - Fixed flying traffic and trains straying off their tracks.
+ - Windshield wipers keep a steady pace as the frame rate changes.
+ - Smoother F5 chase camera and F10 instant replay. Fixed distorted
+   wheels and cars, and scenery that flickered in and out of view.
+ - Fixed dashboard graphics when returning from instant replay.
+
  0.1 (17.12.2026)  First alpha.

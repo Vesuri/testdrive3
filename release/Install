@@ -1,6 +1,6 @@
 ; Adapted from Comanche release/Install at 52b582b and Secret Weapons of the
 ; Luftwaffe release/Install at c307e80 (manifest/references.tsv).
-; $VER: Install 0.1 (17.12.2026)
+; $VER: Install 0.2 (19.12.2026)
 (set @app-name "Test Drive III")
 (if (< @installer-version (* 43 65536))
   (abort "This installation requires Amiga Installer 43 or newer."))

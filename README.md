@@ -7,15 +7,25 @@ The port runs the original game logic translated from x86 to 68020 code. Its
 320 × 200, 256-colour VGA graphics run on AGA, and Paula recreates the Ad Lib
 music and effects.
 
-**Current release: 0.1 (17.12.2026), an alpha.**
-[Download TestDrive3-0.1.lha](https://github.com/Vesuri/testdrive3/releases/download/0.1/TestDrive3-0.1.lha)
+**Current release: 0.2 (19.12.2026), an alpha.**
+[Download TestDrive3-0.2.lha](https://github.com/Vesuri/testdrive3/releases/download/0.2/TestDrive3-0.2.lha)
 
-## What to expect from 0.1
+## What's new in 0.2 (19.12.2026)
 
-- **Tested on an emulated A1200 with a 68030.** The title, car selection, driving,
-  keyboard and digital joystick, crashes, the return to car selection after game
-  over, and quitting have been checked. The full course and finish sequence
-  still need playtesting.
+- Driving looks smoother when the Amiga can keep up.
+- Fixed flying traffic and trains straying off their tracks on later sections.
+- Windshield wipers keep a steady pace as the frame rate changes.
+- Smoother camera rotation and zoom in F5 chase view and F10 instant replay,
+  and smoother replay playback. Fixed distorted wheels and cars and
+  flickering scenery in both views.
+- The dashboard stays intact when you return from instant replay.
+
+## What to expect from 0.2
+
+- **Tested on emulated A1200s with a 68030 and 68040.** The title, car selection,
+  driving, keyboard and digital joystick, crashes, the return to car selection
+  after game over, and quitting have been checked. The full course and finish
+  sequence still need playtesting.
 - **Speed depends on the machine and scene.** Busy scenes can draw fewer frames,
   and the race can slow down when the CPU cannot keep up. Performance on real
   Amigas is still unmeasured.
@@ -40,7 +50,7 @@ music and effects.
 
 1. On a PC or in DOSBox, install the DOS game and run `SETUP`. Select
    **VGA/MCGA (256 colours)** and **Ad Lib/Sound Blaster**, then save.
-2. Extract `TestDrive3-0.1.lha`, open **TestDrive3 Install** and double-click
+2. Extract `TestDrive3-0.2.lha`, open **TestDrive3 Install** and double-click
    **Install**. Choose a destination and point Installer at the configured DOS
    drawer containing `TD3.EXE` and `TD3.CFG`.
 3. Choose **Original Ad Lib** or **Amiga Test Drive II** effects. For Test Drive II,

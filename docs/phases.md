@@ -86,7 +86,7 @@ caught. [Display and input notes](source-inventory.md#amiga-display-and-input)
 
 ## After P5
 
-The playable 0.1 alpha ships as an Installer 43 archive. `make package` checks
+The playable alpha ships as an Installer 43 archive. `make package` checks
 the stripped executable, archive, Workbench launch, and both sound options.
 `make preinstalled` packages the owner's installed copy.
 [Release and installation](../README.md)

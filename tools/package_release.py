@@ -24,9 +24,9 @@ ORIGINAL_LISTS = [f'manifest/{n}.sha256' for n in (
 ORIGINAL_HASHES = {line.split()[0] for name in ORIGINAL_LISTS
                    for line in (ROOT / name).read_text().splitlines() if line.strip()}
 PREFIX = 'TestDrive3 Install'
-STAMP = release.dos_stamp(2026, 12, 17)
+STAMP = release.dos_stamp(2026, 12, 19)
 VERSION = (ROOT / 'VERSION').read_text().strip()
-DATE = '17.12.2026'
+DATE = '19.12.2026'
 ICONS = ROOT / 'release/icons'
 
 

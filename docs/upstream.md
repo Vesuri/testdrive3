@@ -130,3 +130,6 @@ line. The vendored translator and runtime are not listed: they come unedited fro
 | `tools/package_release.py`, `src/platform/amiga/version.s` | Ultima Underworld at be7b027 | alpha installer's member allowlist, extracted-member validation and release version 0.1 (17.12.2026) |
 | `tools/package_preinstalled.py` | Ultima Underworld `tools/package_preinstalled.py` at 6df60a9 | back to the donor's way: the drawer real Installer 43 installed from the release (`make preinstalled`, Test Drive II's sounds), packed to `dist/`; the configured tree, `--tag` and the pins check left out |
 | `tools/test_release_installer.py` | Comanche `tools/test_release_installer.py` at 52b582b | `--keep DIR`: the last mode's installed drawer and its icon copied out (Ultima Underworld's at 6df60a9) |
+| `release/Install` | Comanche `release/Install` at 52b582b and Secret Weapons of the Luftwaffe `release/Install` at c307e80 | release 0.2 version and date |
+| `src/platform/amiga/version.s` | Ultima Underworld at be7b027 | release 0.2 version and date |
+| `tools/package_release.py` | Ultima Underworld at be7b027 | release 0.2 archive and version date |
