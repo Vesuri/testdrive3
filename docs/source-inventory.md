@@ -593,12 +593,28 @@ draw completion and the race clock to the camera pose the copper shows.
   restores the latest decoded values before input is read. F9 holds the
   playback cursor while the viewpoint controls remain active. The DOS
   route reached 17 reads, with none between the two F9 toggles (MEASURED).
-  `make view-check` matched 22 decoded records to the whole-pass build
-  and checked 105 intermediate positions. Its F5 test drew 76 camera
-  poses over eight passes, spreading the original's 12-unit turns
-  across those draws. It also checked orbit and zoom with the replay
-  paused and caught the plants that restored whole-pass poses or
-  recorded every substep (MEASURED).
+  The projection uses fractional yaw and zoom with the full sine table
+  from 0E0A:0EF1. The close-orbit check measured 0.58 projection units
+  of lateral error over 76 F5 draws, down from 9.69 with the original
+  orbit rounding (MEASURED). The mesh routine at 0E0A:7552 interprets
+  pitch as a signed shift count. The replay blends the decoded slope
+  and uses the nearest representable shift. Blending the counts directly
+  between opposite signs could make intermediate slopes steeper than both
+  endpoints (DERIVED and caught by the `make view-check` plant).
+  The same check matches 22 decoded records to the whole-pass build,
+  exercises 105 intermediate positions and verifies orbit and zoom with
+  replay paused (MEASURED).
+
+- **Return to the cockpit.** F10 completion can clear DS:9441 inside the
+  scene update, before the next driving head reloads the cockpit at
+  078C:04C2. DS:EA24 still holds the old view until the reload. Fixed-step
+  drawing suppresses the partial frame and holds the dashboard draw
+  until its backing graphics are ready, then draws the road and
+  instruments together on the first resumed frame. `make view-check`
+  compares instrument and shifter pixels in that frame with the
+  whole-pass game. The plant leaving the dashboard on its ordinary
+  cadence matched only 10.6% of the shifter region. An `a1200-040` run
+  showed the rebuilt cockpit after playing 42 replay records (MEASURED).
 
 - **Preview after game over.** At the last-life branch (0E0A:0489), the game
   sets DS:008A to 3. This bypasses the driving loop's frame copy at 078C:0285,

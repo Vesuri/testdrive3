@@ -70,6 +70,7 @@ uint8_t port_substep_wipers = 1; /* 0 (a harness's plant): advance the wipers on
 uint8_t port_substep_wiper_hold; /* later fixed steps redraw the pose without sweeping */
 uint8_t port_substep_wiper_undrawn; /* inside the guest wiper call on an undrawn step */
 uint8_t port_substep_view = 1;   /* 0 (a harness's plant): draw whole-pass external poses */
+uint8_t port_substep_cockpit = 1; /* 0 (a harness's plant): keep the dashboard's ordinary cadence on return */
 uint8_t port_substep_replay_clock = 1; /* 0 (a harness's plant): read/write the ring every step */
 uint8_t port_substep_view_active; /* in the driving loop's external scene update */
 uint8_t port_substep_view_draw;   /* current scene has prepared an interpolated view */
@@ -115,6 +116,7 @@ static int16_t pass_heading_gap;
 static uint8_t steering_sample; /* 0: no target, 1: gap saved, 2: skid decision saved */
 static uint8_t pass_skid;
 static uint8_t dashed, dash_owed; /* the dashboard ran in this run; owed by a long run */
+static uint8_t cockpit_pending; /* the cockpit has been reloaded and needs a complete draw */
 static int8_t dash_run = -1;    /* this run draws the dashboard and the wheel (dash_now) */
 static int32_t rem_pos[3], rem_target, rem_heading, rem_pitch, rem_filter, rem_fall, rem_spring;
 /* The objects' remainders by slot (BX >> 1) % 160: port_entry.i's fast path for hook 7 (the
@@ -143,8 +145,9 @@ struct camera_controls {
     uint8_t yaw, distance;
 };
 
-static struct camera_controls camera_previous, camera_current, camera_draw;
+static struct camera_controls camera_previous, camera_current;
 static uint8_t camera_yaw_saved, camera_distance_saved;
+static uint16_t camera_yaw, camera_distance, camera_pitch, camera_height, camera_height_saved;
 
 /* A replay record is decoded by the original before the camera and mesh
  * routines. The first slot is the player, followed by the objects actually
@@ -172,6 +175,54 @@ static uint16_t blend(uint16_t from, uint16_t to, uint16_t mask, unsigned phase)
     if (delta > (mask >> 1))
         delta -= (int32_t)mask + 1;
     return (uint16_t)((from + delta * (int32_t)phase / PS_STEPS) & mask);
+}
+
+/* The mesh pitch byte is a signed shift count (0E0A:7582), with zero
+ * meaning level. The magnitude of the slope decreases as the count grows. */
+static int32_t mesh_slope(int8_t pitch)
+{
+    unsigned shift = pitch < 0 ? -pitch : pitch;
+    if (!shift || shift > 16)
+        return 0;
+    int32_t slope = 65536L >> shift;
+    return pitch < 0 ? -slope : slope;
+}
+
+static uint8_t blend_mesh_pitch(int8_t from, int8_t to, unsigned phase)
+{
+    if (!phase || from == to)
+        return (uint8_t)from;
+    int32_t start = mesh_slope(from);
+    int32_t slope = start + (mesh_slope(to) - start) * (int32_t)phase / PS_STEPS;
+    int32_t magnitude = slope < 0 ? -slope : slope;
+    if (!magnitude)
+        return 0;
+    int32_t level = 32768;
+    int pitch = 1;
+    while (magnitude < level - (level >> 2)) {
+        level >>= 1;
+        ++pitch;
+    }
+    return (uint8_t)(slope < 0 ? -pitch : pitch);
+}
+
+/* The original orbit uses the high byte of the quarter-wave table and
+ * rounds the offset before converting to projection coordinates. At close
+ * range that rounding makes the viewpoint wander from side to side. Use
+ * the same table at its full precision and round only the final offset. */
+static int32_t orbit_offset(uint16_t yaw, uint16_t distance)
+{
+    unsigned angle = yaw & 0x7FFF;
+    if (angle > 0x4000)
+        angle = 0x8000 - angle;
+    const uint32_t table = ((load_segment + 0x0E0A) << 4) + 0x0EF1;
+    unsigned index = (angle >> 8) * 4;
+    uint32_t wave = guest_word(table + index);
+    unsigned fraction = angle & 0xFF;
+    if (fraction)
+        wave += ((guest_word(table + index + 4) - wave) * fraction) >> 8;
+    int32_t offset = (wave * distance + (1u << 20)) >> 21;
+    return yaw & 0x8000 ? offset : -offset;
 }
 
 static void read_replay_pose(void)
@@ -211,8 +262,11 @@ static void apply_replay_pose(unsigned phase)
                 uint16_t from = previous->objects[slot][i];
                 if (i < 3)
                     to = blend(from, to, replay_masks[i], phase);
-                else
+                else if (i == 3)
                     to = (uint16_t)((to & 0xFF) | (blend(from >> 8, to >> 8, 0xFF, phase) << 8));
+                else
+                    to = (uint16_t)((to & 0xFF) |
+                         (blend_mesh_pitch((int8_t)(from >> 8), (int8_t)(to >> 8), phase) << 8));
             }
             put16(replay_fields[i] + 2 * slot, to);
         }
@@ -222,7 +276,18 @@ static void apply_replay_pose(unsigned phase)
 static void prepare_view(void)
 {
     uint8_t mode = *at(PS_DGROUP + 0x9441, 1) ? 1 + *at(PS_DGROUP + 0x9468, 1) : 0;
-    if (!mode || !port_substep_view)
+    if (!mode) {
+        /* Replay can clear the view mode inside the scene update. The
+         * cockpit and its backing graphics are loaded at the next head. */
+        if (port_substep_cockpit) {
+            port_substep_omit = port_substep_skip = 1;
+#ifndef TD3_SYNC
+            port_substep_frame_pending = 0;
+#endif
+        }
+        return;
+    }
+    if (!port_substep_view)
         return;
     if (mode != port_substep_view_mode || steps == 0) {
         struct camera_controls live = {
@@ -250,10 +315,16 @@ static void prepare_view(void)
     uint8_t *distance = at(PS_DGROUP + 0x9462, 1);
     camera_yaw_saved = *yaw;
     camera_distance_saved = *distance;
-    *yaw = camera_draw.yaw = (uint8_t)blend(camera_previous.yaw, camera_current.yaw, 0xFF, steps);
-    *distance = (uint8_t)blend(camera_previous.distance, camera_current.distance, 0xFFFF, steps);
-    camera_draw.pitch = blend(camera_previous.pitch, camera_current.pitch, 0xFFFF, steps);
-    camera_draw.height = blend(camera_previous.height, camera_current.height, 0xFFFF, steps);
+    camera_height_saved = (uint16_t)get16(0x945D);
+    camera_yaw = blend(camera_previous.yaw << 8, camera_current.yaw << 8, 0xFFFF, steps);
+    /* The zoom has a range of 16 to 248, with no wrap between the limits. */
+    int32_t zoom = (int32_t)camera_current.distance - camera_previous.distance;
+    camera_distance = (uint16_t)((camera_previous.distance << 8) + zoom * 256 * steps / PS_STEPS);
+    *yaw = (uint8_t)(camera_yaw >> 8);
+    *distance = (uint8_t)(camera_distance >> 8);
+    camera_pitch = blend(camera_previous.pitch, camera_current.pitch, 0xFFFF, steps);
+    camera_height = blend(camera_previous.height, camera_current.height, 0xFFFF, steps);
+    put16(0x945D, camera_height);
     port_substep_view_draw = 1;
     if (mode == 2 && replay_blending) {
         /* The record is read on the step that commits a pass. */
@@ -456,6 +527,10 @@ void port_substep_finish_frame(void)
 static void head_fixed(void)
 {
     uint16_t now = (uint16_t)get16(0x00A0);
+    int cockpit_return = port_substep_cockpit && *at(PS_DGROUP + 0xEA24, 1) &&
+                         !*at(PS_DGROUP + 0x9441, 1);
+    if (cockpit_return)
+        cockpit_pending = 1;
 #ifdef TD3_SYNC
     if (started && !port_substep_skip)
 #else
@@ -508,6 +583,10 @@ static void head_fixed(void)
     if (debt < -PS_TICKS * PS_STEPS)
         debt = -PS_TICKS * PS_STEPS;
     port_substep_skip = port_substep_alone && debt >= PS_TICKS && undrawn < PS_LONG * PS_STEPS / PS_TICKS;
+    if (cockpit_pending) {
+        port_substep_skip = 0;
+        dash_owed = 1;
+    }
     undrawn = port_substep_skip ? undrawn + 1 : 0;
     port_substep_omit = port_substep_skip;
 #ifndef TD3_SYNC
@@ -554,10 +633,14 @@ static int whole_pass(void)
  * them in the run (B6C2 is written after the head) and kept for the rest. */
 static int dash_now(void)
 {
+    if (port_substep == 2 && port_substep_cockpit && *at(PS_DGROUP + 0xEA24, 1))
+        return 0;               /* the cockpit backing graphics are still out of view */
     if (dash_run < 0) {
         dash_run = whole_pass() || (port_substep == 2 && dash_owed);
-        if (dash_run)
+        if (dash_run) {
+            cockpit_pending = 0;
             dash_owed = 0, dashed = 1;
+        }
     }
     return dash_run;
 }
@@ -770,14 +853,17 @@ int port_substep_hook(uint32_t id)
     case 33:                    /* 0E0A:762F, before the external camera's world position */
         prepare_view();
         return 0;
-    case 34:                    /* 0E0A:7632, restore the controls for the guest's follow logic */
+    case 34:                    /* 0E0A:7632, refine the projected orbit and restore its controls */
+        put16(0x9457, get16(0x9CA9) * 4 + orbit_offset(camera_yaw, camera_distance));
+        put16(0x9459, get16(0x9F29) * 4 + orbit_offset(camera_yaw + 0x4000, camera_distance));
         *at(PS_DGROUP + 0x9461, 1) = camera_yaw_saved;
         *at(PS_DGROUP + 0x9462, 1) = camera_distance_saved;
+        put16(0x945D, camera_height_saved);
         return 0;
     case 35:                    /* 0E0A:7672, use the displayed yaw, pitch and height */
-        rt_r.ax = (uint16_t)(camera_draw.yaw << 8);
-        rt_r.bx = camera_draw.pitch;
-        rt_r.cx = camera_draw.height;
+        rt_r.ax = camera_yaw;
+        rt_r.bx = camera_pitch;
+        rt_r.cx = camera_height;
         rt_r.dx = (uint16_t)((rt_r.dx & 0xFF00) | *at(PS_DGROUP + 0x9463, 1));
         return 1;
     case 36: {                  /* 0AAD:1614, note an object actually present in the record */
