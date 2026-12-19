@@ -651,6 +651,8 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_replay_slot
 	xdef	rt_hle_substep_view_player_mesh
 	xdef	rt_hle_substep_view_origin
+	xdef	rt_hle_sprite_screen_x
+	xdef	rt_hle_close_player_wheel
 	xref	port_substep_view_active
 	xref	port_substep_view_draw
 	xref	port_substep_view_mode
@@ -951,6 +953,19 @@ rt_hle_substep_view_origin:
 	tst.b	port_substep_view_draw
 	beq.s	.original
 	moveq	#37,d7
+	bra.w	substep
+.original:
+	rts
+
+rt_hle_sprite_screen_x:
+	lsr.w	#5,d2
+	moveq	#1,d7			; NE: DX is the pixel column
+	rts
+
+rt_hle_close_player_wheel:
+	tst.b	port_substep_road_active
+	beq.s	.original
+	moveq	#39,d7
 	bra.w	substep
 .original:
 	rts

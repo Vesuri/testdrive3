@@ -476,6 +476,114 @@ def expect_failure(run, message):
     raise Fail(f'plant escaped: {message}')
 
 
+class CloseOrbit:
+    def __init__(self, drive):
+        self.d = drive
+        self.m, self.h = drive.m, drive.h
+        self.callbacks = []
+        for label, probe in (('T_10907', self.sprite), ('T_1090F', self.sprite_column),
+                             ('T_14706', self.wheel), ('T_1474D', self.wheel_span),
+                             ('T_07B4A', self.frame)):
+            callback = U.CODE_CB(lambda *_, probe=probe: probe())
+            self.callbacks.append(callback)
+            addr = self.h.syms[label]
+            self.h.e.hook_range(U.HOOK_CODE, callback, addr, addr)
+            self.h.e.drop_blocks(addr, addr + 2)
+        self.watching = False
+
+    def sprite(self):
+        if self.watching:
+            self.angle = self.h.r('d2') & 0xFFFF
+            if self.m.get(0xB98C, 1) == 4 and 32 <= self.angle >> 5 < 288:
+                self.moon = self.angle >> 5
+
+    def sprite_column(self):
+        if self.watching:
+            angle = self.angle
+            if self.plant == 'sprite':
+                rotated = ((angle << 3) | (angle >> 13)) & 0xFFFF
+                self.h.e.reg_write(U.M68K['d2'], ((rotated << 8) | (rotated >> 8)) & 0xFFFF)
+            self.bad_columns += (self.h.r('d2') & 0xFFFF) != angle >> 5
+            self.fractional_columns += bool(angle & 31)
+
+    def wheel(self):
+        if not self.watching or self.h.r('a4') & 0xFFFF:
+            return
+        get = self.m.get
+        radius = get(0xBA75, 2) // 2
+        if radius < 12:
+            return
+        centre = S.signed(get(0xBA50, 2), 65536) + radius
+        row = min(centre - 1, get(0xBA45, 2) - 1)
+        if row < 0 or abs(row + 0.5 - centre) >= radius:
+            return
+        point = self.h.r('d3') & 0xFFFF
+        x = get(0x4A38 + point, 2) / 32
+        cosine = ((self.h.r('d5') & 0xFFFF) ^ 0x7FFF) / 65536
+        half = math.sqrt(radius ** 2 - (row + 0.5 - centre) ** 2) * cosine
+        if half < 5 or x - half < 0 or x + half >= 320:
+            return
+        line = get(0x9086, 2) * 16 + get(0xB887 + 2 * row, 2)
+        marker = 228 + self.wheel_draws % 4
+        self.pending_wheel = (line, math.floor(x - half + 0.5), math.floor(x + half + 0.5),
+                              marker, get(0xBA65, 2))
+        self.m.put(0xBA65, 2, marker * 257)
+        if self.plant == 'wheel':
+            self.d.set_native_byte('port_substep_road_active', 0)
+
+    def wheel_span(self):
+        if not self.watching or self.pending_wheel is None:
+            return
+        line, left, right, marker, pen = self.pending_wheel
+        self.pending_wheel = None
+        self.m.put(0xBA65, 2, pen)
+        if self.plant == 'wheel':
+            self.d.set_native_byte('port_substep_road_active', 1)
+        span = bytes([marker])
+        pixels = self.h.guest(line, 320)
+        self.width_error = max(self.width_error, abs(pixels.count(marker) - (right - left)),
+                               abs(pixels.find(span) - left), abs(pixels.rfind(span) + 1 - right))
+        self.wheel_draws += 1
+
+    def frame(self):
+        if self.watching and self.moon is not None:
+            left = self.moon - 8
+            self.moons += 1
+            self.missing_moons += not any(
+                14 in self.h.guest(0xA0000 + 320 * y + left, 17)
+                for y in range(16, 52))
+            self.moon = None
+
+    def run(self, checkpoint, replay=False, plant=None):
+        self.d.setup(checkpoint, 2)
+        self.d.key('f9' if replay else 'f5')
+        self.d.passes(2)
+        self.d.key('up+')
+        self.d.passes(6)
+        self.d.key('up-')
+        if self.m.get(0x9462, 1) != 16:
+            raise Fail('the close sprite and wheel fixture missed minimum zoom')
+        self.m.put(0x9461, 1, 0xEC)
+        self.d.key('left+')
+        self.d.passes(1)
+        self.plant = plant
+        self.moon = self.pending_wheel = None
+        self.wheel_draws = self.width_error = 0
+        self.moons = self.missing_moons = self.bad_columns = self.fractional_columns = 0
+        self.watching = True
+        self.d.passes(4)
+        self.watching = False
+        self.d.key('left-')
+        if self.moons < 6 or self.fractional_columns < 30 or self.wheel_draws < 8:
+            raise Fail('the close orbit did not draw the moon, fractional sprites and near wheels')
+        if self.missing_moons or self.bad_columns:
+            raise Fail(f'fractional sprite projection lost the moon in {self.missing_moons} '
+                       f'of {self.moons} frames and misplaced {self.bad_columns} sprite columns')
+        if self.width_error > 2:
+            raise Fail(f'close wheel span was off by {self.width_error} pixels')
+        return self.moons, self.wheel_draws, self.width_error
+
+
 def main():
     d = Drive()
     start = d.m.save()
@@ -536,6 +644,14 @@ def main():
     expect_failure(lambda: check_pitch(tail, frames), 'replay mesh pitch left the interval')
     _, _, cockpit = d.replay_tail(history, 2, 'port_substep_cockpit')
     expect_failure(lambda: check_cockpit(original_cockpit, cockpit), 'first cockpit frame differs')
+
+    close = CloseOrbit(d)
+    for replay in (False, True):
+        moons, wheels, error = close.run(history if replay else start, replay)
+        print(f'F{10 if replay else 5}: moon visible in all {moons} close draws, '
+              f'{wheels} wheel spans within {error} pixels of the ellipse', flush=True)
+    expect_failure(lambda: close.run(start, plant='sprite'), 'fractional sprite projection')
+    expect_failure(lambda: close.run(start, plant='wheel'), 'close wheel span was off')
     print('VIEW CHECK PASS')
 
 

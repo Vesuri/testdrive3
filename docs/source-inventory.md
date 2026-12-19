@@ -622,6 +622,29 @@ draw completion and the race clock to the camera pose the copper shows.
   origin in 32 F5 draws and 31 F10 draws. A separate roadside replay
   showed the detailed wheels, the red car and the trees together (MEASURED).
 
+- **Close-view wheels and scenery sprites.** At 0E0A:2867, the main-view
+  sprite column is the projected angle divided by 32. The DOS shift and
+  byte swap place any fractional bits in the high byte of the column.
+  The interpolated yaw can supply those bits, so the next stage clips a
+  sprite that belongs inside the view. The port shifts by five at the
+  pixel conversion. Restoring the old conversion makes the moon vanish
+  in 19 of 25 sampled F5 draws and misplaces 233 sprite columns
+  (`make view-check`, MEASURED).
+  The wheel rasteriser at 0E0A:65AC derives an angular radius and uses the
+  wheel's facing angle to foreshorten it. Its parabolic span calculation
+  truncates the curvature to whole units per scanline squared, visibly
+  narrowing close wheels. The pinned DOSBox-X reference shows the narrow
+  outlines during an F5 orbit at minimum zoom (MEASURED). The fixed-step
+  external views use ellipse spans for player wheels with projected
+  diameters of at least 24 rows.
+  The guest renderer supplies the wheel centre, radius, facing, colour
+  and polygon order. `make view-check` compares the rendered spans
+  with an ellipse to within two pixels in F5 and F10. The original spans
+  deviate by up to 22 pixels on the F5 route (MEASURED). An `a1200-040`
+  capture showed the side profile over eight consecutive draws. The
+  crescent stayed visible for seven draws and the nearest roadside tree
+  for four after each entered the viewport (MEASURED).
+
 - **Return to the cockpit.** F10 completion can clear DS:9441 inside the
   scene update, before the next driving head reloads the cockpit at
   078C:04C2. DS:EA24 still holds the old view until the reload. Fixed-step

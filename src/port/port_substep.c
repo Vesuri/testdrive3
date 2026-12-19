@@ -17,6 +17,7 @@
  * TD3_SUBSTEP_FIXED is the Amiga default. TD3_SUBSTEP (make amiga-25) selects the variable
  * step. With neither set, port_substep is zero and the world runs at the original cadence. */
 #include <stdint.h>
+#include <string.h>
 #include "runtime.h"
 #include "port_substep.h"
 
@@ -330,6 +331,54 @@ static void prepare_view(void)
         apply_replay_pose(phase);
         replay_borrowed = 1;
     }
+}
+
+/* 0E0A:6666: the guest has projected the wheel centre and looked up the
+ * cosine of its angle to the camera. Its close-up parabolic rasteriser
+ * truncates the curvature to a word in angular units per scanline squared.
+ * Draw an ellipse from the same inputs, rounding only the pixel edges. */
+static int draw_close_player_wheel(void)
+{
+    int diameter = (uint16_t)get16(0xBA75);
+    if (rt_r.si || diameter < 24 || !port_substep_view || !*at(PS_DGROUP + 0x9441, 1))
+        return 0;
+
+    uint16_t pen = (uint16_t)get16(0xBA65);
+    uint32_t buffer = (uint32_t)(uint16_t)get16(0x9086) << 4;
+    int bottom = (uint16_t)get16(0xBA45);
+    /* 0E0A:24F3 builds 96 row offsets for the main viewport. */
+    if ((pen >> 8) != (pen & 0xFF) || buffer <= smc_hi ||
+        buffer + 0x10000 > 0xA0000 || bottom > 96 || diameter > 512)
+        return 0;
+
+    int centre_x = get16(0x4A38 + rt_r.bx);
+    int centre_y = get16(0xBA50) + diameter / 2;
+    int radius_squared = diameter * diameter;
+    int x = diameter;
+    for (int y = 1; y < diameter; y += 2) {
+        int extent = radius_squared - y * y;
+        while (x * x > extent)
+            --x;
+        /* x is twice the vertical radius at this row. Convert to
+         * horizontal angle units (32 per pixel), scaled by the cosine. */
+        int half_width = (x * (uint32_t)rt_r.bp + 2048) >> 12;
+        int left = (centre_x - half_width + 16) >> 5;
+        int right = (centre_x + half_width + 16) >> 5;
+        if (left < 0)
+            left = 0;
+        if (right > 320)
+            right = 320;
+        if (left >= right)
+            continue;
+        int rows[] = {centre_y - (y + 1) / 2, centre_y + y / 2};
+        for (unsigned i = 0; i < 2; i++) {
+            if (rows[i] >= 0 && rows[i] < bottom) {
+                uint32_t row = buffer + (uint16_t)get16(0xB887 + 2 * rows[i]);
+                memset(at(row + left, right - left), (uint8_t)pen, right - left);
+            }
+        }
+    }
+    return 1;
 }
 
 /* This run's ticks, 1..29. */
@@ -877,6 +926,8 @@ int port_substep_hook(uint32_t id)
          * 0E0A:74C0 and 7386 when the scenery has nearly filled either list. */
         return (uint16_t)get16(0xBA8E) + (rt_r.cx & 0xFF) < 0x630 &&
                (uint16_t)get16(0xBA8C) + (rt_r.cx >> 8) <= 0x640;
+    case 39:
+        return draw_close_player_wheel();
     }
     return 0;
 }
