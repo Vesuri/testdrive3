@@ -146,8 +146,8 @@ struct camera_controls {
 };
 
 static struct camera_controls camera_previous, camera_current;
-static uint8_t camera_yaw_saved, camera_distance_saved;
-static uint16_t camera_yaw, camera_distance, camera_pitch, camera_height, camera_height_saved;
+static uint16_t camera_yaw, camera_pitch, camera_height, camera_height_saved;
+static int16_t camera_dx, camera_dz;
 
 /* A replay record is decoded by the original before the camera and mesh
  * routines. The first slot is the player, followed by the objects actually
@@ -221,7 +221,9 @@ static int32_t orbit_offset(uint16_t yaw, uint16_t distance)
     unsigned fraction = angle & 0xFF;
     if (fraction)
         wave += ((guest_word(table + index + 4) - wave) * fraction) >> 8;
-    int32_t offset = (wave * distance + (1u << 20)) >> 21;
+    /* The guest doubles the table product in 6E9B and again in 6D91,
+     * then multiplies by four when converting to projection units. */
+    int32_t offset = (wave * distance + (1u << 19)) >> 20;
     return yaw & 0x8000 ? offset : -offset;
 }
 
@@ -309,19 +311,15 @@ static void prepare_view(void)
     if (port_substep_omit)
         return;
 
-    /* The guest computes the orbit offset at 6D91, then updates the
-     * authoritative yaw before selecting the orientation at 7672. */
-    uint8_t *yaw = at(PS_DGROUP + 0x9461, 1);
-    uint8_t *distance = at(PS_DGROUP + 0x9462, 1);
-    camera_yaw_saved = *yaw;
-    camera_distance_saved = *distance;
+    /* The camera origin and projection both use this draw's orbit. The
+     * control values are still live for the guest's following logic. */
     camera_height_saved = (uint16_t)get16(0x945D);
     camera_yaw = blend(camera_previous.yaw << 8, camera_current.yaw << 8, 0xFFFF, steps);
     /* The zoom has a range of 16 to 248, with no wrap between the limits. */
     int32_t zoom = (int32_t)camera_current.distance - camera_previous.distance;
-    camera_distance = (uint16_t)((camera_previous.distance << 8) + zoom * 256 * steps / PS_STEPS);
-    *yaw = (uint8_t)(camera_yaw >> 8);
-    *distance = (uint8_t)(camera_distance >> 8);
+    uint16_t distance = (uint16_t)((camera_previous.distance << 8) + zoom * 256 * steps / PS_STEPS);
+    camera_dx = (int16_t)orbit_offset(camera_yaw, distance);
+    camera_dz = (int16_t)orbit_offset(camera_yaw + 0x4000, distance);
     camera_pitch = blend(camera_previous.pitch, camera_current.pitch, 0xFFFF, steps);
     camera_height = blend(camera_previous.height, camera_current.height, 0xFFFF, steps);
     put16(0x945D, camera_height);
@@ -853,11 +851,9 @@ int port_substep_hook(uint32_t id)
     case 33:                    /* 0E0A:762F, before the external camera's world position */
         prepare_view();
         return 0;
-    case 34:                    /* 0E0A:7632, refine the projected orbit and restore its controls */
-        put16(0x9457, get16(0x9CA9) * 4 + orbit_offset(camera_yaw, camera_distance));
-        put16(0x9459, get16(0x9F29) * 4 + orbit_offset(camera_yaw + 0x4000, camera_distance));
-        *at(PS_DGROUP + 0x9461, 1) = camera_yaw_saved;
-        *at(PS_DGROUP + 0x9462, 1) = camera_distance_saved;
+    case 34:                    /* 0E0A:7632, refine the projected origin and restore the height */
+        put16(0x9457, get16(0x9CA9) * 4 + camera_dx);
+        put16(0x9459, get16(0x9F29) * 4 + camera_dz);
         put16(0x945D, camera_height_saved);
         return 0;
     case 35:                    /* 0E0A:7672, use the displayed yaw, pitch and height */
@@ -872,6 +868,15 @@ int port_substep_hook(uint32_t id)
             replay_slots[slot / 32] |= 1u << (slot % 32);
         return 0;
     }
+    case 37:                    /* 0E0A:6E03, before finding the camera's world cell */
+        rt_r.cx = (uint16_t)(camera_dx >> 2);
+        rt_r.dx = (uint16_t)(camera_dz >> 2);
+        return 0;
+    case 38:                    /* 0E0A:5217, keep the detailed mesh when it fits */
+        /* CL and CH count its points and polygons. Respect the limits of
+         * 0E0A:74C0 and 7386 when the scenery has nearly filled either list. */
+        return (uint16_t)get16(0xBA8E) + (rt_r.cx & 0xFF) < 0x630 &&
+               (uint16_t)get16(0xBA8C) + (rt_r.cx >> 8) <= 0x640;
     }
     return 0;
 }

@@ -649,6 +649,8 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_view_restore
 	xdef	rt_hle_substep_view_orientation
 	xdef	rt_hle_substep_replay_slot
+	xdef	rt_hle_substep_view_player_mesh
+	xdef	rt_hle_substep_view_origin
 	xref	port_substep_view_active
 	xref	port_substep_view_draw
 	xref	port_substep_view_mode
@@ -931,6 +933,26 @@ rt_hle_substep_replay_slot:
 	moveq	#36,d7
 	bra.s	substep
 .run:
+	rts
+
+rt_hle_substep_view_player_mesh:
+	tst.b	port_substep_view_active
+	beq.s	.original
+	tst.w	d3			; BX is zero for the player
+	bne.s	.other_car
+	moveq	#38,d7
+	bra.w	substep
+.other_car:
+	cmp.w	d7,d7
+.original:
+	rts
+
+rt_hle_substep_view_origin:
+	tst.b	port_substep_view_draw
+	beq.s	.original
+	moveq	#37,d7
+	bra.w	substep
+.original:
 	rts
 
 rt_hle_substep_road_end:

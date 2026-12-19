@@ -594,16 +594,33 @@ draw completion and the race clock to the camera pose the copper shows.
   playback cursor while the viewpoint controls remain active. The DOS
   route reached 17 reads, with none between the two F9 toggles (MEASURED).
   The projection uses fractional yaw and zoom with the full sine table
-  from 0E0A:0EF1. The close-orbit check measured 0.58 projection units
+  from 0E0A:0EF1. The close-orbit check measured 0.63 projection units
   of lateral error over 76 F5 draws, down from 9.69 with the original
-  orbit rounding (MEASURED). The mesh routine at 0E0A:7552 interprets
+  orbit rounding (MEASURED). At 0E0A:6E03, scenery selection and object
+  culling use the same orbit offset as projection, with projection
+  retaining the two low bits of each coordinate. The guest doubles the
+  sine product twice before converting to projection units. Omitting one
+  doubling halved the projection distance and pulled the camera close to
+  replay traffic (DERIVED). At maximum zoom the corrected F5 radius is
+  within 0.91 projection units of the requested 3,968 (MEASURED).
+  The distance test at 0E0A:5217 selects a low-detail mesh whose wheel
+  faces appear edge-on in the side view. F5 and F10 keep the detailed
+  player mesh while it fits the original point and polygon limits. The
+  tested player mesh has 112 polygons and its far mesh has 20 (MEASURED).
+  In an F10 fixture with the opponent passing between the player and
+  camera, its longest red spans measure 30–53 pixels across 49 draws,
+  against 29–52 in the whole-pass control. The half-radius plant reaches
+  116 pixels (MEASURED).
+  The mesh routine at 0E0A:7552 interprets
   pitch as a signed shift count. The replay blends the decoded slope
   and uses the nearest representable shift. Blending the counts directly
   between opposite signs could make intermediate slopes steeper than both
   endpoints (DERIVED and caught by the `make view-check` plant).
   The same check matches 22 decoded records to the whole-pass build,
   exercises 105 intermediate positions and verifies orbit and zoom with
-  replay paused (MEASURED).
+  replay paused (MEASURED). Muted `a1200-040` runs checked the camera
+  origin in 32 F5 draws and 31 F10 draws. A separate roadside replay
+  showed the detailed wheels, the red car and the trees together (MEASURED).
 
 - **Return to the cockpit.** F10 completion can clear DS:9441 inside the
   scene update, before the next driving head reloads the cockpit at

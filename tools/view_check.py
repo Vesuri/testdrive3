@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from itertools import groupby
 
 import substep_probe as S
 import uc as U
@@ -32,10 +33,27 @@ class Drive:
         self.live = None
         self.watch_return = self.legacy_pitch = False
         self.cockpit_frame = None
+        self.orbit_plant = None
+        self.watch_orbit_geometry = False
+        self.orbit_geometry = []
+        self.saved_view_draw = None
+        self.saved_view_active = None
+        self.watch_opponent = False
+        self.opponent_frames = []
+        self.opponent_drawn = False
 
         @U.CODE_CB
         def read_record(*_):
             self.reads.append((self.m.get(0x16D0, 2), self.player()))
+            if self.watch_opponent:
+                # Keep the recorded car and move it across the view 200
+                # world units closer to the camera than the player.
+                x, z, _, _, _, height, *_ = self.player()
+                self.m.put(0xA571, 2, (x + 20 * (len(self.reads) - 3)) & 0x7FFF)
+                self.m.put(0xA6B1, 2, (z - 200) & 0x3FFF)
+                self.m.put(0xA7F1, 2, height)
+                self.m.put(0xA931, 2, 0)
+                self.m.put(0xAA71, 2, 0)
 
         @U.CODE_CB
         def write_record(*_):
@@ -57,6 +75,10 @@ class Drive:
         def before_view(*_):
             if self.m.get(0x9468, 1) == 1:
                 self.live = self.player()
+                if self.watch_opponent:
+                    self.m.put(0x16D4, 1, 1)  # hold the selected F10 heading
+                    self.m.put(0x9461, 1, 0)
+                    self.m.put(0x9462, 1, 128)
 
         @U.CODE_CB
         def after_view(*_):
@@ -75,17 +97,73 @@ class Drive:
             if (self.watch_return and self.cockpit_frame is None and len(self.reads) == 3 and
                     not self.m.get(0x9441, 1) and self.m.get(0x8A, 2) == 1):
                 self.cockpit_frame = self.h.guest(0xA0000, 320 * 200)
+            if self.opponent_drawn and 1 <= len(self.reads) <= 5:
+                frame = self.h.guest(0xA0000 + 16 * 320, (112 - 16) * 320)
+                self.opponent_frames.append(red_width(frame))
+            self.opponent_drawn = False
+
+        @U.CODE_CB
+        def orbit_origin(*_):
+            if self.orbit_plant == 'scale' and self.native_byte('port_substep_view_draw'):
+                for name in ('camera_dx', 'camera_dz'):
+                    addr = self.h.syms[name]
+                    offset = int.from_bytes(self.h.mem(addr, 2), 'big', signed=True)
+                    self.h.e.write(addr, (offset // 2).to_bytes(2, 'big', signed=True))
+            if self.orbit_plant == 'origin':
+                self.saved_view_draw = self.native_byte('port_substep_view_draw')
+                self.set_native_byte('port_substep_view_draw', 0)
+
+        @U.CODE_CB
+        def orbit_projection(*_):
+            if self.saved_view_draw is not None:
+                self.set_native_byte('port_substep_view_draw', self.saved_view_draw)
+                self.saved_view_draw = None
+
+        @U.CODE_CB
+        def mesh_select(*_):
+            if self.orbit_plant == 'mesh' and self.h.r('d3') & 0xFFFF == 0:
+                self.saved_view_active = self.native_byte('port_substep_view_active')
+                self.set_native_byte('port_substep_view_active', 0)
+
+        @U.CODE_CB
+        def mesh_selected(*_):
+            if self.saved_view_active is not None:
+                self.set_native_byte('port_substep_view_active', self.saved_view_active)
+                self.saved_view_active = None
+
+        @U.CODE_CB
+        def geometry(*_):
+            if self.watch_opponent:
+                self.opponent_drawn = (self.m.get(0x9468, 1) == 1
+                                       and not self.native_byte('port_substep_omit'))
+            if (not self.watch_orbit_geometry or not self.m.get(0x9441, 1)
+                    or self.native_byte('port_substep_omit')):
+                return
+            world = tuple(self.m.get(off, 2) for off in (0x9450, 0x9452))
+            projection = tuple(self.m.get(off, 2) for off in (0x9457, 0x9459))
+            radius = math.hypot(*(S.signed(p - 4 * a, 65536)
+                                  for p, a in zip(projection, self.player())))
+            zoom = self.m.get(0x9462, 1)
+            self.orbit_geometry.append((radius, zoom, world, projection, self.m.get(0xB32F, 2)))
 
         for label, callback in (('T_0C00F', read_record), ('T_0BD60', write_record),
                                 ('T_1576C', view), ('T_156CF', before_view),
                                 ('T_07B01', after_view), ('T_0190C', answer_replay_completed),
-                                ('T_07B4A', after_copy)):
+                                ('T_07B4A', after_copy), ('T_14EA3', orbit_origin),
+                                ('T_156D2', orbit_projection), ('T_132B7', mesh_select),
+                                ('T_132CE', mesh_selected), ('T_11472', geometry)):
             addr = self.h.syms[label]
             self.h.e.hook_range(U.HOOK_CODE, callback, addr, addr)
             self.h.e.drop_blocks(addr, addr + 2)
 
     def player(self):
         return tuple(self.m.get(off, 2) for off in PLAYER)
+
+    def native_byte(self, name):
+        return self.h.mem(self.h.syms[name], 1)[0]
+
+    def set_native_byte(self, name, value):
+        self.h.e.write(self.h.syms[name], bytes([value]))
 
     def setup(self, checkpoint, mode, plant=None):
         self.m.restore(checkpoint)
@@ -96,6 +174,7 @@ class Drive:
             self.h.e.write(self.h.syms[plant], b'\0')
         self.reads.clear()
         self.frames.clear()
+        self.orbit_geometry.clear()
         self.writes = 0
         self.bad_restore = False
         self.live = None
@@ -143,6 +222,29 @@ class Drive:
         if self.writes != 2:
             raise Fail(f'replay wrote {self.writes} records in two passes')
 
+    def far_chase_start(self, checkpoint):
+        self.setup(checkpoint, 0)
+        self.key('f5')
+        self.passes(2)
+        self.key('down+')
+        self.passes(10)
+        self.key('down-')
+        self.passes(1)
+        if self.m.get(0x9462, 1) != 248:
+            raise Fail('F5 did not reach the farthest zoom')
+        return self.m.save()
+
+    def far_chase(self, checkpoint, mode, plant=None):
+        self.setup(checkpoint, mode)
+        self.orbit_plant = plant
+        self.watch_orbit_geometry = True
+        self.key('left+')
+        self.passes(5)
+        self.key('left-')
+        self.orbit_plant = None
+        self.watch_orbit_geometry = False
+        return self.orbit_geometry[:]
+
     def open_replay(self, checkpoint, mode):
         self.setup(checkpoint, mode)
         self.key('f10')
@@ -159,6 +261,16 @@ class Drive:
                 break
         if len(self.reads) != target:
             raise Fail(f'F10 decoded {len(self.reads)} records at target {target} in mode {self.mode}')
+
+    def replay_opponent(self, checkpoint, mode, plant=None):
+        self.setup(checkpoint, mode)
+        self.opponent_frames.clear()
+        self.watch_opponent = True
+        self.orbit_plant = plant
+        self.advance_records(6)
+        self.watch_opponent = False
+        self.orbit_plant = None
+        return self.opponent_frames[:]
 
     def replay(self, checkpoint, mode, plant=None):
         self.setup(checkpoint, mode, plant)
@@ -269,6 +381,43 @@ def check_orbit(frames):
     return error
 
 
+def check_far_geometry(original, fixed):
+    if len(original) < 5 or len(fixed) < 30 or any(f[1] != 248 for f in original + fixed):
+        raise Fail('the far orbit fixture did not draw both arms at maximum zoom')
+    control_error = max(abs(radius - zoom * 16) for radius, zoom, *_ in original)
+    error = max(abs(radius - zoom * 16) for radius, zoom, *_ in fixed)
+    # Each original axis rounds the sine to eight bits and truncates the
+    # product, <32 projection units per axis at maximum zoom.
+    if not 0 < control_error < 46 or error > 2:
+        raise Fail(f'far orbit drew at the wrong radius (error {error:.2f}, original {control_error:.2f})')
+    for _, _, world, projection, _ in fixed:
+        if any((coordinate & 0x3FFF) != point >> 2
+               for coordinate, point in zip(world, projection)):
+            raise Fail('scenery selection and projection used different camera positions')
+    control_counts = {mesh for *_, mesh in original}
+    fixed_counts = {mesh for *_, mesh in fixed}
+    if len(fixed_counts) != 1 or min(fixed_counts) <= max(control_counts):
+        raise Fail(f'zoomed-out player used the reduced mesh ({fixed_counts}, original {control_counts})')
+    return error, control_counts, fixed_counts
+
+
+def red_width(frame):
+    # The two red pens in the fixture's opponent mesh. The crop excludes
+    # the title, and measuring continuous spans excludes dithered fields.
+    return max((sum(1 for _ in span)
+                for start in range(0, len(frame), 320)
+                for red, span in groupby(frame[start:start + 320], lambda pixel: pixel in (4, 12))
+                if red), default=0)
+
+
+def check_opponent(original, fixed):
+    if len(original) != 5 or len(fixed) < 40 or min(original) < 20:
+        raise Fail('the F10 opponent fixture did not draw both replay arms')
+    if min(fixed) < min(original) - 8 or max(fixed) > max(original) + 8:
+        raise Fail(f'F10 opponent left its expected width ({min(fixed)}–{max(fixed)} pixels, '
+                   f'original {min(original)}–{max(original)})')
+
+
 def check_pitch(reads, frames):
     def slope(word):
         code = S.signed(word >> 8, 256)
@@ -340,6 +489,15 @@ def main():
     expect_failure(lambda: check_chase(original, planted_chase), 'F5 camera did not interpolate')
     expect_failure(lambda: check_orbit(planted_chase), 'close orbit moved sideways')
 
+    far = d.far_chase_start(start)
+    original_far = d.far_chase(far, 0)
+    error, base_polygons, fixed_polygons = check_far_geometry(original_far, d.far_chase(far, 2))
+    print(f'F5: far orbit radius error {error:.2f}, player mesh {base_polygons} -> {fixed_polygons} polygons',
+          flush=True)
+    for plant, reason in (('scale', 'wrong radius'), ('origin', 'different camera positions'),
+                          ('mesh', 'reduced mesh')):
+        expect_failure(lambda: check_far_geometry(original_far, d.far_chase(far, 2, plant)), reason)
+
     d.recording(start)
     expect_failure(lambda: d.recording(start, 'port_substep_replay_clock'), 'records in two passes')
     d.open_replay(start, 2)
@@ -359,6 +517,14 @@ def main():
     expect_failure(lambda: check_chase(original_orbit, planted_orbit, 'F10'),
                    'F10 camera did not interpolate')
     expect_failure(lambda: check_zoom(original_zoom, planted_zoom), 'F10 zoom did not interpolate')
+
+    original_opponent = d.replay_opponent(history, 0)
+    opponent = d.replay_opponent(history, 2)
+    check_opponent(original_opponent, opponent)
+    print(f'F10: close opponent stayed within {min(opponent)}–{max(opponent)} pixels '
+          f'across {len(opponent)} draws', flush=True)
+    expect_failure(lambda: check_opponent(original_opponent, d.replay_opponent(history, 2, 'scale')),
+                   'F10 opponent left its expected width')
 
     _, _, original_cockpit = d.replay_tail(history, 0)
     tail, frames, cockpit = d.replay_tail(history, 2)
