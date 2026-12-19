@@ -264,7 +264,10 @@ static uint8_t dac_changed;      /* port writes not yet shown (present) */
 #define DAC_CHANGED 0
 #endif
 static volatile uint8_t busy;    /* the main thread presents or sets the video mode or DAC */
-#if RT_VIDEO_PLANAR || RT_PRESENT_PATCH || RT_VRAM_WINDOW
+#if RT_PRESENT_PATCH_COMPARE
+/* Ten groups in each of 200 rows can form five separate runs per row. */
+RT_ALIGNED static struct plat_rect rects[1000];
+#elif RT_VIDEO_PLANAR || RT_PRESENT_PATCH || RT_VRAM_WINDOW
 RT_ALIGNED static struct plat_rect rects[200];
 #else
 static struct plat_rect rects[1001];   /* up to 5 runs of groups a row, the pointer's box */
