@@ -12,6 +12,7 @@ TD3.EXE,0x08bb8,dashboard_element,code,MEASURED,"078C:12F8, called at 07D7B in 0
 TD3.EXE,0x096f0,steering_update,code,MEASURED,"096F:0000, called at 156C5 every driving pass; the only executed reader of DGROUP:B6C2 (the name INFERRED, source inventory ""Pacing"")"
 TD3.EXE,0x0bcdd,ring_clear,code,MEASURED,"0AAD:120D, clears the 4 KiB record ring in code segment 0AAD"
 TD3.EXE,0x0bcee,replay_update,code,MEASURED,"0AAD:121E, records the driving pose or advances the replay according to DS:9468"
+TD3.EXE,0x0be5e,replay_completion_clear,code,MEASURED,"0AAD:138E, prepares the gray fill at 0E0A:04AB before opening Replay Completed"
 TD3.EXE,0x0bf87,ring_read,code,MEASURED,"0AAD:14B7, reads a replay record after F10. F9 holds the cursor"
 TD3.EXE,0x0c012,ring_record,code,MEASURED,"0AAD:1542, writes records to the ring"
 TD3.EXE,0x0c7b2,gameport_read,code,MEASURED,"0C15:0662, one-shot then counts the axis reads"

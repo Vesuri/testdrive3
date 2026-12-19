@@ -649,6 +649,9 @@ PORT_HLE_CALL_XDEF	macro
 	xdef	rt_hle_substep_view_restore
 	xdef	rt_hle_substep_view_orientation
 	xdef	rt_hle_substep_replay_slot
+	xdef	rt_hle_replay_dialog_page
+	xref	gc_select_graphics_page
+	xref	port_substep_cockpit
 	xdef	rt_hle_substep_view_player_mesh
 	xdef	rt_hle_substep_view_origin
 	xdef	rt_hle_sprite_screen_x
@@ -960,6 +963,24 @@ rt_hle_substep_view_origin:
 rt_hle_sprite_screen_x:
 	lsr.w	#5,d2
 	moveq	#1,d7			; NE: DX is the pixel column
+	rts
+
+rt_hle_replay_dialog_page:
+	cmp.b	#2,port_substep
+	bne.s	.original
+	tst.b	port_substep_cockpit
+	beq.s	.original
+	tst.b	($7fff-$bcf4,a3)	; the graphics driver's selected page
+	beq.s	.original
+	movem.l	d0-d3/a0,-(a7)
+	clr.w	($7ffe-$009a,a3)	; the driving loop's selected page
+	addq.w	#2,d4
+	clr.w	-1(a2,d4.w)		; 16E8:0003 argument: visible page zero
+	jsr	gc_select_graphics_page
+	subq.w	#2,d4
+	movem.l	(a7)+,d0-d3/a0
+.original:
+	cmp.w	d7,d7			; run sub dx,dx before the dialog clear
 	rts
 
 rt_hle_close_player_wheel:

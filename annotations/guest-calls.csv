@@ -1,2 +1,3 @@
 name,module,offset,reason
 wipers,TD3.EXE,0x12673,Run the original wiper sweep on an undrawn first fixed step. The draw hook returns before composing any pixels.
+select_graphics_page,TD3.EXE,0x07CAA,Select the visible graphics page before the replay completion dialog as the drive exit does.

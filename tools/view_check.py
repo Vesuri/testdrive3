@@ -32,6 +32,7 @@ class Drive:
         self.frames = []
         self.live = None
         self.watch_return = self.legacy_pitch = False
+        self.steer_on_return = False
         self.cockpit_frame = None
         self.orbit_plant = None
         self.watch_orbit_geometry = False
@@ -90,6 +91,8 @@ class Drive:
         def answer_replay_completed(*_):
             if self.watch_return and len(self.reads) == 3:
                 self.key('enter')
+                if self.steer_on_return:
+                    self.key('left+')
                 self.h.key_fill()
 
         @U.CODE_CB
@@ -304,10 +307,11 @@ class Drive:
             raise Fail('a drawn pose escaped into the replay state')
         return self.reads[:], self.frames[:], orbit, zoom
 
-    def replay_tail(self, checkpoint, mode, plant=None, *, legacy_pitch=False):
+    def replay_tail(self, checkpoint, mode, plant=None, *, legacy_pitch=False, steer=False):
         self.setup(checkpoint, mode, plant)
         self.watch_return = True
         self.legacy_pitch = legacy_pitch
+        self.steer_on_return = steer
         self.cockpit_frame = None
         pos = self.m.get(0x16D2, 2)
         markers = []
@@ -336,6 +340,7 @@ class Drive:
                 for _ in range(self.clock.DRAW_TICKS):
                     self.m.post_tick()
         self.watch_return = self.legacy_pitch = False
+        self.steer_on_return = False
         if (self.cockpit_frame is None or len(self.reads) != 3 or
                 self.m.get(0x9468, 1) or self.m.get(0xEA24, 1)):
             raise Fail('the Replay Completed dialog did not return to the cockpit')
@@ -439,6 +444,56 @@ def check_cockpit(original, fixed):
         if matches < 0.98 * len(pixels) or len({original[i] for i in pixels}) < 16:
             raise Fail(f'first cockpit frame differs in dashboard region at {x0},{y0} '
                        f'({matches / len(pixels):.1%} match)')
+
+
+def check_replay_dashboard(drive, history):
+    m, h = drive.m, drive.h
+    page_seen = []
+
+    @U.CODE_CB
+    def select_backing_page(*_):
+        # Reproduce the driver page left selected in the A1200/040 run.
+        m.put(0x009A, 2, 1)
+        m.put(0xBCF4, 1, 1)
+        m.put(0xBD3C, 2, m.get(0xBD42, 2))
+        if plant:
+            drive.set_native_byte('port_substep_cockpit', 0)
+
+    @U.CODE_CB
+    def after_clear(*_):
+        page_seen.append(m.get(0xBD3C, 2))
+        drive.set_native_byte('port_substep_cockpit', 1)
+
+    _, _, original = drive.replay_tail(history, 0, steer=True)
+    if m.get(0xE512, 1) != 0:
+        raise Fail('the whole-pass control did not draw the left steering wheel')
+
+    hooks = []
+    for label, callback in (('T_0BE5E', select_backing_page), ('T_0BE65', after_clear)):
+        at = h.syms[label]
+        hooks.append(h.e.hook_range(U.HOOK_CODE, callback, at, at))
+        h.e.drop_blocks(at, at + 2)
+
+    def check():
+        page_seen.clear()
+        _, _, fixed = drive.replay_tail(history, 2, steer=True)
+        if m.get(0xE512, 1) != 0 or len(page_seen) != 1:
+            raise Fail('the replay fixture missed the dialog or the left steering wheel')
+        try:
+            check_cockpit(original, fixed)
+        except Fail as error:
+            raise Fail(f'replay dialog overwrote the dashboard backing: {error}') from error
+        if page_seen[0] != m.get(0xBD40, 2):
+            raise Fail('the replay dialog did not clear the visible page')
+
+    try:
+        plant = False
+        check()
+        plant = True
+        expect_failure(check, 'replay dialog overwrote the dashboard backing')
+    finally:
+        for hook in hooks:
+            h.e.unhook(hook)
 
 
 def mixed(a, b, phase):
@@ -644,6 +699,8 @@ def main():
     expect_failure(lambda: check_pitch(tail, frames), 'replay mesh pitch left the interval')
     _, _, cockpit = d.replay_tail(history, 2, 'port_substep_cockpit')
     expect_failure(lambda: check_cockpit(original_cockpit, cockpit), 'first cockpit frame differs')
+    check_replay_dashboard(d, history)
+    print('F10: the left steering wheel and instruments survive the replay dialog clear', flush=True)
 
     close = CloseOrbit(d)
     for replay in (False, True):

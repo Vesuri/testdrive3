@@ -655,6 +655,17 @@ draw completion and the race clock to the camera pose the copper shows.
   whole-pass game. The plant leaving the dashboard on its ordinary
   cadence matched only 10.6% of the shifter region. An `a1200-040` run
   showed the rebuilt cockpit after playing 42 replay records (MEASURED).
+  The completion dialog's clear at 0E0A:04AB uses the selected graphics
+  page. On the fixed-step `a1200-040` route, 1759:02E3 wrote gray into
+  the dashboard backing page during that clear. The turned-wheel copy
+  at 078C:149B then copied the gray over the cockpit. The fixed step
+  selects visible page zero with the original driver at 16E8:0003 before
+  the dialog clear. `make view-check` exercises that page selection and
+  compares the first left-steered cockpit frame with the whole-pass
+  image. In the `a1200-040` reproduction the two affected areas matched
+  the whole-pass control pixel for pixel over six resumed frames. Both
+  areas also matched the left-steered cockpit after replay in the pinned
+  DOSBox-X reference (MEASURED).
 
 - **Preview after game over.** At the last-life branch (0E0A:0489), the game
   sets DS:008A to 3. This bypasses the driving loop's frame copy at 078C:0285,
